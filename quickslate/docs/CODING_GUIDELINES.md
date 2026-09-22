@@ -26,6 +26,6 @@ No explanatory inline comments, comments between statements, commented-out code,
 
 ## Dependencies and review
 
-Apply Ponytail: check existing code, standard library, native platform, and current dependencies before adding anything. Use maintained libraries for difficult domains such as rich editing, cryptography, and database access. Keep one package manager and a committed lockfile. Remove experiments and unused dependencies. Simplicity means minimal complexity, not compressed code or omitted requirements.
+Apply Ponytail: check existing code, standard library, native platform, and current dependencies before adding anything. Use maintained libraries for difficult domains such as rich editing, cryptography, and database access. Keep one package manager and a committed lockfile. Remove experiments and unused dependencies; Knip must report nothing. Commit messages follow Conventional Commits. Simplicity means minimal complexity, not compressed code or omitted requirements.
 
 Test data safety, permissions, conflicts, restore, and meaningful user workflows. Run lint, formatting, typecheck, tests, and build continuously. Integration tests use real PostgreSQL; end-to-end tests use Playwright. Review error paths, mobile layout, localisation, accessibility, dead code, and security before completion. Never claim an unexecuted check passed.
