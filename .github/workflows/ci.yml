@@ -60,7 +60,7 @@ jobs:
           cache-dependency-path: quickslate/pnpm-lock.yaml
       - run: pnpm install --frozen-lockfile
       - run: pnpm exec playwright install --with-deps chromium
-      - run: pnpm setup
+      - run: pnpm run setup
       - run: docker compose up -d --build --wait
       - run: |
           set -a

@@ -4,7 +4,7 @@ Use Node 24 and pnpm 11.8.0. The committed lockfile provides reproducible depend
 
 ```sh
 pnpm install --frozen-lockfile
-pnpm setup
+pnpm run setup
 docker compose -f compose.yml -f compose.test.yml up -d postgres
 ```
 
