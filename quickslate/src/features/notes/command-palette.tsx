@@ -1,3 +1,4 @@
+import { Shortcut } from '../../components/shortcut';
 import { useState } from 'react';
 import { MagnifyingGlassIcon, ArrowElbowDownLeftIcon } from '@phosphor-icons/react';
 import { Dialog } from '../../components/dialog';
@@ -78,7 +79,7 @@ export function CommandPalette({
             onClick={() => run(command)}
           >
             <span>{command.label}</span>
-            {command.shortcut ? <kbd>{command.shortcut}</kbd> : <ArrowElbowDownLeftIcon />}
+            {command.shortcut ? <Shortcut keys={command.shortcut} /> : <ArrowElbowDownLeftIcon />}
           </button>
         ))}
         {!matches.length && <p>{t('noCommands')}</p>}

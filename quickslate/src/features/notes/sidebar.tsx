@@ -1,3 +1,4 @@
+import { Shortcut } from '../../components/shortcut';
 import {
   NotePencilIcon,
   PlusIcon,
@@ -143,7 +144,7 @@ export function Sidebar({
       <button className="new-note" onClick={onNew}>
         <PlusIcon weight="bold" />
         {t('newNote')}
-        <kbd>⌘ N</kbd>
+        <Shortcut keys="Ctrl N" />
       </button>
       <nav aria-label={t('welcome')} className="main-navigation">
         {views.map(([view, Icon]) => (
@@ -156,7 +157,7 @@ export function Sidebar({
           >
             <Icon />
             <span>{t(view as MessageKey)}</span>
-            {view === 'scratchpad' && <span className="nav-shortcut">/</span>}
+            {view === 'scratchpad' && <Shortcut className="nav-shortcut" keys="Ctrl /" />}
           </button>
         ))}
       </nav>
@@ -220,12 +221,7 @@ export function Sidebar({
             <GearSixIcon />
             {t('settings')}
           </button>
-          <button
-            className="icon-button"
-            onClick={onCommands}
-            aria-label={t('commandPalette')}
-            title="Ctrl / ⌘ K"
-          >
+          <button className="icon-button" onClick={onCommands} aria-label={t('commandPalette')}>
             <CommandIcon />
           </button>
         </div>
