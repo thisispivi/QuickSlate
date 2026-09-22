@@ -144,6 +144,7 @@ export function SettingsDialog({
               <label>
                 {t('language')}
                 <select
+                  aria-label={t('language')}
                   value={preferences.locale}
                   onChange={(event) =>
                     onPreferences({ locale: event.target.value === 'it-IT' ? 'it-IT' : 'en-GB' })
