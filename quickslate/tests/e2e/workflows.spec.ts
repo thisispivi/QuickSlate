@@ -45,8 +45,8 @@ test('capture, reload, search, organise, revision, archive and Trash', async ({ 
   await page
     .getByLabel('Move to folder', { exact: true })
     .selectOption({ label: `Projects ${title}` });
-  await page.getByRole('textbox', { name: 'Add a tag', exact: true }).fill('ideas');
-  await page.getByRole('textbox', { name: 'Add a tag', exact: true }).press('Enter');
+  await page.getByRole('combobox', { name: 'Add a tag', exact: true }).fill('ideas');
+  await page.getByRole('combobox', { name: 'Add a tag', exact: true }).press('Enter');
   await page.getByRole('button', { name: 'Pin note', exact: true }).click();
   await expect(page.locator('.sync-state')).toHaveText('Saved');
   await page
@@ -162,11 +162,11 @@ test('desktop and mobile visual review, dark theme, Italian and commands', async
   await page.getByRole('button', { name: 'Impostazioni', exact: true }).click();
   await page.getByLabel('Lingua', { exact: true }).selectOption('en-GB');
   await page.getByRole('button', { name: 'Light', exact: true }).click();
-  await page.getByRole('button', { name: 'Close', exact: true }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Close', exact: true }).click();
   await page.getByRole('button', { name: 'Hide navigation', exact: true }).click();
   await page.screenshot({ path: 'test-results/mobile-list.png', fullPage: true });
   await expect(page.locator('body')).toHaveJSProperty('scrollWidth', 390);
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.locator('.mobile-capture').click();
-  await expect(page.locator('.prose-editor')).toBeFocused();
+  await expect(page.locator('.prose-editor[contenteditable]')).toBeFocused();
 });
