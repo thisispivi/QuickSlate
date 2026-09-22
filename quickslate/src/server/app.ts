@@ -1,4 +1,4 @@
-import Fastify from 'fastify';
+import Fastify, { LogController } from 'fastify';
 import cookie from '@fastify/cookie';
 import helmet from '@fastify/helmet';
 import rateLimit from '@fastify/rate-limit';
@@ -22,7 +22,7 @@ export async function buildApp(config: Config, db: Database, serveStatic = true)
       config.NODE_ENV !== 'test'
         ? { level: 'info', redact: ['req.headers.cookie', 'req.headers.authorization', 'req.body'] }
         : false,
-    disableRequestLogging: true,
+    logController: new LogController({ disableRequestLogging: true }),
     bodyLimit: 4_000_000,
     trustProxy: config.TRUST_PROXY
       ? config.TRUST_PROXY.split(',').map((value) => value.trim())
@@ -48,7 +48,11 @@ export async function buildApp(config: Config, db: Database, serveStatic = true)
     },
     crossOriginEmbedderPolicy: false,
   });
-  await app.register(rateLimit, { max: 600, timeWindow: '1 minute' });
+  await app.register(rateLimit, {
+    max: 600,
+    timeWindow: '1 minute',
+    allowList: (request) => !request.url.startsWith('/api/'),
+  });
   await app.register(multipart, {
     limits: { files: 1, fileSize: config.MAX_UPLOAD_MB * 1024 * 1024 },
   });
