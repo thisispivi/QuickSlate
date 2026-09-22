@@ -96,6 +96,26 @@ export function noteTitle(note: Pick<Note, 'title' | 'content'>, untitled: strin
   return (heading ?? line?.replace(/^[>*\-\s]+/, '') ?? untitled).slice(0, 150);
 }
 
+function plainLine(line: string): string {
+  return line
+    .replace(/^\s*(?:#{1,6}\s+|>\s?|[-*+]\s+(?:\[[ xX]\]\s+)?|\d+[.)]\s+)/, '')
+    .replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1')
+    .replace(/[*_~`]+/g, '')
+    .trim();
+}
+
+/** Plain-text preview of a note that omits Markdown syntax and the line already shown as its title. */
+export function noteExcerpt(note: Pick<Note, 'title' | 'content'>, untitled: string): string {
+  const title = plainLine(noteTitle(note, untitled));
+  const lines = note.content
+    .split('\n')
+    .filter((line) => !/^\s*(```|~~~|[-*_]{3,}\s*$)/.test(line))
+    .map(plainLine)
+    .filter(Boolean);
+  if (lines[0] === title) lines.shift();
+  return lines.join('\n');
+}
+
 export function blankNote(id = crypto.randomUUID()): Note {
   const now = new Date().toISOString();
   return {
