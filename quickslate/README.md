@@ -23,7 +23,7 @@ To use another port, change both `QUICKSLATE_PORT` and the port in `APP_URL`. Fo
 - Visual and Markdown editing with headings, lists, checklists, tables, code blocks, links, and images.
 - Local autosave, an offline outbox, optimistic concurrency, recovery copies, and revision history.
 - PostgreSQL full-text search with folder, tag, pin, archive, Trash, and date filters.
-- Attachments, Markdown/ZIP import, folder/workspace export, and internal note links.
+- Attachments, Markdown/ZIP/Google Keep import, folder/workspace export, and internal note links.
 - Command palette, keyboard shortcuts, bulk organisation, drag-and-drop, and mobile capture.
 - English (UK), Italian, light/dark/system appearance, and an installable PWA.
 - Local authentication, session controls, daily backups, and verified restore tooling.
@@ -48,7 +48,7 @@ The application also accepts `DATABASE_URL`, `PORT`, `UPLOAD_DIR`, `BACKUP_DIR`,
 
 ## Your data
 
-Use Settings → Your data to import `.md` files, a Markdown folder hierarchy, or a QuickSlate export. Imports always create new notes. ZIP exports include plain Markdown, attachments, and a versioned JSON manifest preserving note metadata and folder relationships. An imported Scratchpad becomes an ordinary note so your current Scratchpad stays intact.
+Use Settings → Your data to import `.md` files, a Markdown folder hierarchy, a QuickSlate export, or a Google Keep Takeout ZIP. Keep notes keep their title, text or checklist, labels as tags, pinned, archived and trashed state, timestamps, and attached images. Imports always create new notes. ZIP exports include plain Markdown, attachments, and a versioned JSON manifest preserving note metadata and folder relationships. An imported Scratchpad becomes an ordinary note so your current Scratchpad stays intact.
 
 Exports are portable snapshots, not disaster-recovery backups. Revision history and account data are included in server backups. ZIP operations have a 250 MiB uncompressed safety limit; large workspaces should export individual folders or use server backups.
 

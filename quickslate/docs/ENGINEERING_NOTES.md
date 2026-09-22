@@ -8,6 +8,8 @@ Raw SQL through `pg` keeps transactions and PostgreSQL full-text search explicit
 
 The rich editor loads lazily. Its maintained Markdown editor and CodeMirror language support account for most frontend bytes; the application shell loads separately. Static assets are cached for offline operation. A bounded 250 MiB ZIP workflow is appropriate for small self-hosted workspaces; use server backups for larger datasets.
 
+Google Keep Takeout archives are read as one JSON document per note beside its attachment files. Keep colours, note ordering and sharing data have no QuickSlate equivalent and are dropped; everything else becomes an ordinary note.
+
 Attachment references are retained across revisions and shared note copies. Unreferenced physical blobs can remain after permanent note deletion. Their metadata and authenticated download routes are removed. They remain on disk to avoid deleting a file before a database transaction commits, and may be removed by a future audited garbage-collection command after backups. There is no automatic Trash cleanup.
 
 ## Design direction

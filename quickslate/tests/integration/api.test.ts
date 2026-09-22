@@ -9,6 +9,7 @@ import { createPool, migrate } from '../../src/server/db';
 import { buildApp } from '../../src/server/app';
 import { readConfig } from '../../src/server/config';
 import { blankNote } from '../../src/shared/contracts';
+import { zipSync, strToU8 } from 'fflate';
 
 const origin = 'http://localhost:15555';
 let app: FastifyInstance;
@@ -243,5 +244,61 @@ describe.skipIf(!databaseUrl)('real PostgreSQL API', () => {
     expect(converted.json().note.content).toBe('A scratch thought');
     expect(converted.json().scratchpad.content).toBe('');
     expect((await convert()).json()).toEqual(converted.json());
+  });
+
+  it('imports a Google Keep Takeout archive with labels, state and attachments', async () => {
+    const note = {
+      title: 'Boiler service',
+      textContent: 'Call the landlord',
+      labels: [{ name: 'Home' }],
+      attachments: [{ filePath: 'photo.png', mimetype: 'image/png' }],
+      isArchived: true,
+      createdTimestampUsec: 1_600_000_000_000_000,
+      userEditedTimestampUsec: 1_600_000_060_000_000,
+    };
+    const png = Buffer.from(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAAC0lEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+      'base64',
+    );
+    const archive = zipSync({
+      'Takeout/Keep/Boiler service.json': strToU8(JSON.stringify(note)),
+      'Takeout/Keep/photo.png': new Uint8Array(png),
+    });
+    const boundary = 'keepboundary';
+    const payload = Buffer.concat([
+      Buffer.from(
+        `--${boundary}\r\nContent-Disposition: form-data; name="file"; filename="takeout.zip"\r\nContent-Type: application/zip\r\n\r\n`,
+      ),
+      Buffer.from(archive),
+      Buffer.from(`\r\n--${boundary}--\r\n`),
+    ]);
+    const response = await app.inject({
+      method: 'POST',
+      url: '/api/import',
+      headers: { ...headers(), 'content-type': `multipart/form-data; boundary=${boundary}` },
+      payload,
+    });
+    expect(response.statusCode).toBe(200);
+    expect(response.json()).toEqual({ count: 1 });
+    const imported = await db.query(
+      "SELECT title, content, tags, archived_at, created_at FROM notes WHERE user_id=(SELECT id FROM users WHERE username='tester') AND title='Boiler service'",
+    );
+    const row = imported.rows[0] as {
+      content: string;
+      tags: string[];
+      archived_at: string | null;
+      created_at: string;
+    };
+    expect(row.tags).toEqual(['Home']);
+    expect(row.archived_at).not.toBeNull();
+    expect(row.created_at).toBe('2020-09-13T12:26:40.000Z');
+    const attachment = /\/api\/attachments\/([0-9a-f-]{36})/.exec(row.content);
+    expect(attachment).not.toBeNull();
+    const download = await app.inject({
+      url: `/api/attachments/${attachment?.[1]}`,
+      headers: headers(),
+    });
+    expect(download.statusCode).toBe(200);
+    expect(download.headers['content-type']).toBe('image/png');
   });
 });

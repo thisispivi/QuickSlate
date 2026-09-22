@@ -117,7 +117,7 @@ export const en = {
   italian: 'Italiano',
   data: 'Your data',
   importHint:
-    'Import Markdown files, a folder of Markdown, or a QuickSlate ZIP. Imports create new notes.',
+    'Import Markdown files, a folder of Markdown, a QuickSlate ZIP, or a Google Keep Takeout ZIP. Imports create new notes.',
   importFolder: 'Import a folder',
   exportHint: 'Download your notes, folders, and attachments as a portable ZIP.',
   imported: 'Imported {count} notes',
@@ -345,7 +345,7 @@ export const it: Record<MessageKey, string> = {
   italian: 'Italiano',
   data: 'I tuoi dati',
   importHint:
-    'Importa file Markdown, una cartella Markdown o un archivio ZIP QuickSlate. Verranno create nuove note.',
+    'Importa file Markdown, una cartella Markdown, un archivio ZIP QuickSlate o un ZIP di Google Keep Takeout. Verranno create nuove note.',
   importFolder: 'Importa una cartella',
   exportHint: 'Scarica note, cartelle e allegati in un archivio ZIP portabile.',
   imported: '{count} note importate',
