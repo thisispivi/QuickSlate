@@ -36,6 +36,12 @@ import { TrashedFolders } from './features/notes/trashed-folders';
 import { visibleNotes } from './features/notes/visible-notes';
 
 type Bootstrap = z.infer<typeof bootstrapSchema>;
+const colourScheme = matchMedia('(prefers-color-scheme: dark)');
+const prefersDark = () => colourScheme.matches;
+function subscribeToColourScheme(onChange: () => void) {
+  colourScheme.addEventListener('change', onChange);
+  return () => colourScheme.removeEventListener('change', onChange);
+}
 function loadPreferences(): Preferences {
   try {
     return preferencesSchema.parse(
@@ -82,17 +88,13 @@ export default function App() {
   useEffect(() => {
     void load();
   }, [load]);
+  const systemDark = useSyncExternalStore(subscribeToColourScheme, prefersDark);
+  const theme =
+    preferences.theme === 'system' ? (systemDark ? 'dark' : 'light') : preferences.theme;
   useEffect(() => {
-    const media = matchMedia('(prefers-color-scheme: dark)');
-    const update = () => {
-      document.documentElement.dataset.theme =
-        preferences.theme === 'system' ? (media.matches ? 'dark' : 'light') : preferences.theme;
-      document.documentElement.lang = preferences.locale;
-    };
-    update();
-    media.addEventListener('change', update);
-    return () => media.removeEventListener('change', update);
-  }, [preferences.theme, preferences.locale]);
+    document.documentElement.dataset.theme = theme;
+    document.documentElement.lang = preferences.locale;
+  }, [theme, preferences.locale]);
   return (
     <LocaleContext.Provider value={preferences.locale}>
       {bootstrap ? (
@@ -100,6 +102,7 @@ export default function App() {
           key={bootstrap.user.id}
           initial={bootstrap}
           preferences={preferences}
+          dark={theme === 'dark'}
           onPreferences={onPreferences}
           onLoggedOut={() => {
             setBootstrap(null);
@@ -140,11 +143,13 @@ function ConnectionScreen({ offline, retry }: { offline: boolean; retry: () => v
 function Workspace({
   initial,
   preferences,
+  dark,
   onPreferences,
   onLoggedOut,
 }: {
   initial: Bootstrap;
   preferences: Preferences;
+  dark: boolean;
   onPreferences: (changes: Partial<Preferences>) => void;
   onLoggedOut: () => void;
 }) {
@@ -437,7 +442,7 @@ function Workspace({
       label: t('toggleTheme'),
       run: () =>
         onPreferences({
-          theme: document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark',
+          theme: dark ? 'light' : 'dark',
         }),
     },
     { id: 'settings', label: t('settings'), run: () => setSettings(true) },
@@ -637,6 +642,7 @@ function Workspace({
         folders={data.folders}
         tags={data.tags}
         preferences={preferences}
+        dark={dark}
         onPreferences={onPreferences}
         onBack={() => setMobileEditor(false)}
         onAction={(action) => {
