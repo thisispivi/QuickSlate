@@ -7,7 +7,6 @@ import {
   MagnifyingGlassIcon,
   XIcon,
   SidebarSimpleIcon,
-  FolderIcon,
 } from '@phosphor-icons/react';
 import {
   bootstrapSchema,
@@ -15,7 +14,6 @@ import {
   listSchema,
   noteSchema,
   preferencesSchema,
-  summarise,
   noteTitle,
 } from './shared/contracts';
 import type { NoteFields, NoteSummary, Preferences, Folder } from './shared/contracts';
@@ -31,7 +29,11 @@ import { NotePanel } from './features/editor/note-panel';
 import { SettingsDialog } from './features/settings/settings-dialog';
 import { CommandPalette } from './features/notes/command-palette';
 import type { Command } from './features/notes/command-palette';
-import { Dialog } from './components/dialog';
+import { BulkDialog } from './features/notes/bulk-dialog';
+import { DeleteForeverDialog } from './features/notes/delete-forever-dialog';
+import { ShortcutsDialog } from './features/notes/shortcuts-dialog';
+import { TrashedFolders } from './features/notes/trashed-folders';
+import { visibleNotes } from './features/notes/visible-notes';
 
 type Bootstrap = z.infer<typeof bootstrapSchema>;
 function loadPreferences(): Preferences {
@@ -312,36 +314,10 @@ function Workspace({
     }, 20_000);
     return () => clearInterval(timer);
   }, [refresh, selectedId, store]);
-  const visibleNotes = useMemo(() => {
-    const notes = new Map(rows.map((note) => [note.id, note]));
-    const matches = (note: NoteSummary) =>
-      note.kind === 'note' &&
-      (location.view === 'trash' ? Boolean(note.deletedAt) : !note.deletedAt) &&
-      (location.view === 'archive'
-        ? Boolean(note.archivedAt)
-        : query || location.view === 'trash'
-          ? true
-          : !note.archivedAt) &&
-      (location.view !== 'inbox' || !note.folderId) &&
-      (location.view !== 'pinned' || Boolean(note.pinnedAt)) &&
-      (!location.folder || note.folderId === location.folder) &&
-      (!location.tag || note.tags.includes(location.tag));
-    for (const note of snapshot.notes.values()) {
-      const server = notes.get(note.id);
-      if (server && server.updatedAt > note.updatedAt) continue;
-      const summary = summarise(note);
-      const queryMatch =
-        !query ||
-        `${note.title} ${note.content} ${note.tags.join(' ')} ${data.folders.find((folder) => folder.id === note.folderId)?.name ?? ''}`
-          .toLocaleLowerCase()
-          .includes(query.toLocaleLowerCase());
-      if (matches(summary) && (server || queryMatch)) notes.set(note.id, summary);
-      else notes.delete(note.id);
-    }
-    return [...notes.values()]
-      .filter(matches)
-      .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
-  }, [rows, snapshot.notes, location, query, data.folders]);
+  const visible = useMemo(
+    () => visibleNotes(rows, snapshot.notes.values(), location, query, data.folders),
+    [rows, snapshot.notes, location, query, data.folders],
+  );
 
   async function perform(action: string) {
     const note = selectedId ? store.getSnapshot().notes.get(selectedId) : null;
@@ -616,7 +592,7 @@ function Workspace({
       <NoteList
         title={viewTitle}
         view={location.view}
-        notes={visibleNotes}
+        notes={visible}
         selectedId={selectedId}
         query={query}
         onQuery={setQuery}
@@ -694,37 +670,18 @@ function Workspace({
           <PlusIcon />
         </button>
       </nav>
-      {location.view === 'trash' && data.folders.some((folder) => folder.deletedAt) && (
-        <div className="trashed-folders">
-          {data.folders
-            .filter(
-              (folder) =>
-                folder.deletedAt &&
-                (!folder.parentId ||
-                  !data.folders.find((parent) => parent.id === folder.parentId)?.deletedAt),
-            )
-            .map((folder) => (
-              <div key={folder.id}>
-                <FolderIcon />
-                <span>{folder.name}</span>
-                <button
-                  onClick={() => {
-                    void api(`/folders/${folder.id}/restore`, okSchema, {
-                      method: 'POST',
-                      body: '{}',
-                    })
-                      .then(() => {
-                        reloadOrganisation();
-                        notify(t('folderRestored'));
-                      })
-                      .catch((error: unknown) => notify(t(errorKey(error))));
-                  }}
-                >
-                  {t('restore')}
-                </button>
-              </div>
-            ))}
-        </div>
+      {location.view === 'trash' && (
+        <TrashedFolders
+          folders={data.folders}
+          onRestore={(id) => {
+            void api(`/folders/${id}/restore`, okSchema, { method: 'POST', body: '{}' })
+              .then(() => {
+                reloadOrganisation();
+                notify(t('folderRestored'));
+              })
+              .catch((error: unknown) => notify(t(errorKey(error))));
+          }}
+        />
       )}
       {toast && (
         <div className="toast" role="status">
@@ -798,107 +755,41 @@ function Workspace({
         />
       )}
       {deleting && selectedNote && (
-        <Dialog title={t('confirmDelete')} onClose={() => setDeleting(false)}>
-          <p>{t('confirmDeleteBody')}</p>
-          <div className="dialog-actions">
-            <button autoFocus onClick={() => setDeleting(false)}>
-              {t('cancel')}
-            </button>
-            <button
-              className="danger-button"
-              onClick={() => {
-                void store
-                  .flush()
-                  .then(async (saved) => {
-                    if (!saved) throw new Error('pendingChanges');
-                    const note = store.getSnapshot().notes.get(selectedNote.id);
-                    if (!note) return;
-                    await api(`/notes/${note.id}`, okSchema, {
-                      method: 'DELETE',
-                      body: JSON.stringify({ confirmation: 'DELETE', version: note.version }),
-                    });
-                    await store.remove(note.id);
-                    setSelectedId(null);
-                    setDeleting(false);
-                    setMobileEditor(false);
-                    refresh();
-                  })
-                  .catch((error: unknown) => notify(t(errorKey(error))));
-              }}
-            >
-              {t('deleteForever')}
-            </button>
-          </div>
-        </Dialog>
+        <DeleteForeverDialog
+          onCancel={() => setDeleting(false)}
+          onConfirm={() => {
+            void store
+              .flush()
+              .then(async (saved) => {
+                if (!saved) throw new Error('pendingChanges');
+                const note = store.getSnapshot().notes.get(selectedNote.id);
+                if (!note) return;
+                await api(`/notes/${note.id}`, okSchema, {
+                  method: 'DELETE',
+                  body: JSON.stringify({ confirmation: 'DELETE', version: note.version }),
+                });
+                await store.remove(note.id);
+                setSelectedId(null);
+                setDeleting(false);
+                setMobileEditor(false);
+                refresh();
+              })
+              .catch((error: unknown) => notify(t(errorKey(error))));
+          }}
+        />
       )}
       {bulkDialog && (
-        <Dialog
-          title={t(bulkDialog === 'move' ? 'bulkMove' : 'bulkTag')}
+        <BulkDialog
+          kind={bulkDialog}
+          folders={data.folders}
+          tags={data.tags}
           onClose={() => setBulkDialog(null)}
-        >
-          <form
-            onSubmit={(event) => {
-              event.preventDefault();
-              const value = String(new FormData(event.currentTarget).get('value'));
-              void bulk(
-                bulkDialog === 'move' ? { folderId: value || null } : { tags: [value] },
-              ).catch((error: unknown) => notify(t(errorKey(error))));
-            }}
-          >
-            <label>
-              {t(bulkDialog === 'move' ? 'moveTo' : 'tagName')}
-              {bulkDialog === 'move' ? (
-                <select name="value" aria-label={t('moveTo')}>
-                  <option value="">{t('inbox')}</option>
-                  {data.folders
-                    .filter((folder) => !folder.deletedAt)
-                    .map((folder) => (
-                      <option key={folder.id} value={folder.id}>
-                        {folder.name}
-                      </option>
-                    ))}
-                </select>
-              ) : (
-                <input name="value" required maxLength={60} list="bulk-tags" />
-              )}
-            </label>
-            <datalist id="bulk-tags">
-              {data.tags.map((tag) => (
-                <option key={tag} value={tag} />
-              ))}
-            </datalist>
-            <div className="dialog-actions">
-              <button type="button" onClick={() => setBulkDialog(null)}>
-                {t('cancel')}
-              </button>
-              <button className="primary">{t('saveChanges')}</button>
-            </div>
-          </form>
-        </Dialog>
+          onSubmit={(fields) => {
+            void bulk(fields).catch((error: unknown) => notify(t(errorKey(error))));
+          }}
+        />
       )}
-      {shortcuts && (
-        <Dialog title={t('shortcuts')} onClose={() => setShortcuts(false)}>
-          <p>{t('shortcutHint')}</p>
-          <dl className="shortcut-list">
-            {[
-              ['newNote', 'Ctrl N'],
-              ['commandPalette', 'Ctrl K'],
-              ['search', 'Ctrl Shift F'],
-              ['scratchpad', 'Ctrl /'],
-              ['pin', 'Ctrl Shift P'],
-              ['archiveNote', 'Ctrl Shift A'],
-              ['deleteNote', 'Ctrl Shift D'],
-            ].map(([label, key]) => (
-              <div key={label}>
-                <dt>{t(label as 'newNote')}</dt>
-                <dd>
-                  <kbd>{key}</kbd>
-                </dd>
-              </div>
-            ))}
-          </dl>
-        </Dialog>
-      )}
+      {shortcuts && <ShortcutsDialog onClose={() => setShortcuts(false)} />}
     </div>
   );
 }
