@@ -19,7 +19,7 @@ interface LocalDatabase extends DBSchema {
 }
 export type SyncStatus =
   'saved' | 'saving' | 'offline' | 'syncing' | 'syncError' | 'sessionExpired' | 'storageError';
-export interface DraftSnapshot {
+interface DraftSnapshot {
   notes: ReadonlyMap<string, Note>;
   status: SyncStatus;
   conflicts: number;

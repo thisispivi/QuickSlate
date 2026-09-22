@@ -1,8 +1,8 @@
 import { z } from 'zod';
 
 export const uuid = z.uuid();
-export const timestamp = z.iso.datetime();
-export const noteFields = z.object({
+const timestamp = z.iso.datetime();
+const noteFields = z.object({
   title: z.string().max(300),
   content: z.string().max(2_000_000),
   folderId: uuid.nullable(),
@@ -18,7 +18,7 @@ export const noteSchema = noteFields.extend({
   createdAt: timestamp,
   updatedAt: timestamp,
 });
-export const noteSummarySchema = noteSchema.omit({ content: true }).extend({
+const noteSummarySchema = noteSchema.omit({ content: true }).extend({
   excerpt: z.string(),
 });
 export const saveNoteSchema = noteFields.extend({
@@ -53,7 +53,7 @@ export const revisionSchema = z.object({
   version: z.number(),
   createdAt: timestamp,
 });
-export const userSchema = z.object({ id: uuid, username: z.string(), scratchpadId: uuid });
+const userSchema = z.object({ id: uuid, username: z.string(), scratchpadId: uuid });
 export const bootstrapSchema = z.object({
   user: userSchema,
   folders: z.array(folderSchema),
@@ -87,7 +87,6 @@ export type SaveNote = z.infer<typeof saveNoteSchema>;
 export type SaveResult = z.infer<typeof saveResultSchema>;
 export type Folder = z.infer<typeof folderSchema>;
 export type Attachment = z.infer<typeof attachmentSchema>;
-export type User = z.infer<typeof userSchema>;
 export type Preferences = z.infer<typeof preferencesSchema>;
 
 export function noteTitle(note: Pick<Note, 'title' | 'content'>, untitled: string): string {
