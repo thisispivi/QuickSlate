@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import { z } from 'zod';
 import { Dialog } from '../../components/dialog';
 import { folderSchema } from '../../shared/contracts';
 import type { Folder } from '../../shared/contracts';
@@ -178,14 +177,3 @@ export function TagDialog({
     </Dialog>
   );
 }
-
-export const revisionsResponse = z.array(
-  z.object({
-    id: z.string(),
-    noteId: z.string(),
-    title: z.string(),
-    content: z.string(),
-    version: z.number(),
-    createdAt: z.string(),
-  }),
-);

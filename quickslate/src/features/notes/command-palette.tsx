@@ -9,7 +9,7 @@ export interface Command {
   shortcut?: string;
   run: () => void;
 }
-export function fuzzyMatch(query: string, text: string) {
+function fuzzyMatch(query: string, text: string) {
   let index = 0;
   const haystack = text.toLocaleLowerCase();
   for (const character of query.toLocaleLowerCase()) {

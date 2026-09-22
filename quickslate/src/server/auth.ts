@@ -19,7 +19,7 @@ const credentials = z.object({
   password: z.string().min(12).max(200),
 });
 const passwordOptions = { memoryCost: 19456, timeCost: 2, parallelism: 1 };
-export const tokenHash = (token: string) => createHash('sha256').update(token).digest('hex');
+const tokenHash = (token: string) => createHash('sha256').update(token).digest('hex');
 
 export async function authRoutes(app: FastifyInstance, db: Database, config: Config) {
   app.decorateRequest('userId', '');
