@@ -26,9 +26,12 @@ import {
   Separator,
 } from '@mdxeditor/editor';
 import type { MDXEditorMethods } from '@mdxeditor/editor';
+import { basicDark } from 'cm6-theme-basic-dark';
 import { useI18n } from '../../i18n/context';
 import { editorItalian } from '../../i18n/editor-it';
-import '@mdxeditor/editor/style.css';
+import './visual-editor.css';
+
+const darkCode = [basicDark];
 
 export default function VisualEditor({
   content,
@@ -36,12 +39,14 @@ export default function VisualEditor({
   onUpload,
   readOnly,
   autoFocus,
+  dark,
 }: {
   content: string;
   onChange: (content: string) => void;
   onUpload: (file: File) => Promise<string>;
   readOnly: boolean;
   autoFocus: boolean;
+  dark: boolean;
 }) {
   const ref = useRef<MDXEditorMethods>(null);
   const original = useRef(content);
@@ -63,6 +68,7 @@ export default function VisualEditor({
       )}
       <MDXEditor
         ref={ref}
+        className={dark ? 'dark-theme' : undefined}
         markdown={original.current}
         onChange={(value, initial) => {
           if (!initial && !error) {
@@ -94,6 +100,7 @@ export default function VisualEditor({
           imagePlugin({ imageUploadHandler: onUpload, disableImageResize: true }),
           codeBlockPlugin({ defaultCodeBlockLanguage: '' }),
           codeMirrorPlugin({
+            codeMirrorExtensions: dark ? darkCode : [],
             codeBlockLanguages: {
               '': t('code'),
               js: 'JavaScript',

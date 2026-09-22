@@ -1,4 +1,4 @@
-@layer reset, base, components, responsive;
+@layer reset, vendor, base, components, responsive;
 
 @layer reset {
   * {
@@ -217,13 +217,6 @@
     gap: 8px;
     flex-wrap: wrap;
   }
-  .eyebrow {
-    text-transform: uppercase;
-    letter-spacing: 0.13em;
-    font-size: 11px;
-    font-weight: 600;
-    color: var(--muted);
-  }
 }
 
 @layer components {
@@ -322,8 +315,8 @@
   }
   .nav-shortcut {
     margin-left: auto;
-    font-size: 12px;
     color: var(--faint);
+    border: 0;
   }
   .sidebar-scroll {
     overflow-y: auto;
@@ -499,11 +492,6 @@
     font-size: 12px;
     outline-offset: 0;
   }
-  .search-field kbd {
-    font-size: 10px;
-    border: 0;
-    padding: 0;
-  }
   .list-caption {
     display: flex;
     align-items: center;
@@ -575,6 +563,7 @@
     overflow: hidden;
     margin: 0 0 12px;
     word-break: break-word;
+    white-space: pre-line;
   }
   .note-row-meta {
     display: flex;
@@ -598,12 +587,6 @@
     margin-left: 10px;
     align-self: center;
     accent-color: var(--accent);
-  }
-  .list-footer {
-    font-size: 10px;
-    padding: 17px 24px;
-    color: var(--muted);
-    border-top: 1px solid var(--line);
   }
   .list-empty {
     padding: 55px 19px;
@@ -939,6 +922,13 @@
   .editor-panel .mdxeditor-toolbar div[role='separator'] {
     height: 15px;
     margin: 0 3px;
+  }
+  .editor-panel [class*='_codeMirrorWrapper_'] {
+    padding-top: 46px;
+    background: var(--surface-subtle);
+  }
+  .editor-panel [class*='_codeMirrorToolbar_'] {
+    background: transparent;
   }
   .editor-panel .mdxeditor-toolbar button[role='combobox'] {
     font-size: 11px;
@@ -1564,7 +1554,7 @@
   .auth-card h1 {
     font-size: 29px;
     letter-spacing: -0.9px;
-    margin: 15px 0 12px;
+    margin: 0 0 12px;
   }
   .auth-card > p {
     color: var(--muted);
@@ -1582,11 +1572,6 @@
   }
   .auth-card label + small {
     margin-top: -14px;
-  }
-  .auth-footer {
-    font-size: 11px;
-    color: var(--muted);
-    margin: 30px 0 0;
   }
   .connection-screen {
     height: 100dvh;
@@ -1778,9 +1763,6 @@
       width: 18px;
       height: 18px;
     }
-    .search-field kbd {
-      display: none;
-    }
     .list-caption {
       margin: 0 26px 8px;
       font-size: 12px;
@@ -1808,9 +1790,6 @@
     }
     .note-row-meta {
       font-size: 11px;
-    }
-    .list-footer {
-      display: none;
     }
     .list-empty {
       padding-top: 60px;
@@ -1930,13 +1909,12 @@
       display: none;
     }
     .editor-panel .mdxeditor-toolbar {
-      flex-wrap: nowrap;
-      overflow-x: auto;
       padding: 4px;
       margin-bottom: 24px;
+      overflow: visible;
     }
-    .editor-panel .mdxeditor-toolbar > * {
-      flex-shrink: 0;
+    .editor-panel .mdxeditor-toolbar div[role='separator'] {
+      display: none;
     }
     .editor-panel .mdxeditor-toolbar button {
       min-height: 39px;

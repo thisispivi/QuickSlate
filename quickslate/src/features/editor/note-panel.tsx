@@ -1,8 +1,10 @@
+import { Shortcut } from '../../components/shortcut';
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { z } from 'zod';
 import {
   ArrowLeftIcon,
   ArrowUpRightIcon,
+  PlusIcon,
   PushPinIcon,
   DotsThreeIcon,
   PaperclipIcon,
@@ -33,6 +35,7 @@ export function NotePanel({
   folders,
   tags,
   preferences,
+  dark,
   onPreferences,
   onBack,
   onAction,
@@ -45,6 +48,7 @@ export function NotePanel({
   folders: Folder[];
   tags: string[];
   preferences: Preferences;
+  dark: boolean;
   onPreferences: (changes: Partial<Preferences>) => void;
   onBack: () => void;
   onAction: (action: string) => void;
@@ -136,11 +140,11 @@ export function NotePanel({
           <h2>{t('chooseNote')}</h2>
           <p>{t('chooseHint')}</p>
           <button className="primary" onClick={onNew}>
+            <PlusIcon />
             {t('newNote')}
-            <ArrowUpRightIcon />
           </button>
           <span className="empty-keyboard">
-            <kbd>Ctrl</kbd> + <kbd>N</kbd>
+            <Shortcut keys="Ctrl N" />
           </span>
         </div>
       </main>
@@ -406,6 +410,7 @@ export function NotePanel({
               onUpload={upload}
               readOnly={Boolean(note.deletedAt)}
               autoFocus={note.version === 0}
+              dark={dark}
             />
           </Suspense>
         )}
