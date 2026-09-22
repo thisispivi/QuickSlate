@@ -1,3 +1,4 @@
+import { Shortcut } from '../../components/shortcut';
 import { Dialog } from '../../components/dialog';
 import { useI18n } from '../../i18n/context';
 import type { MessageKey } from '../../i18n/messages';
@@ -22,7 +23,7 @@ export function ShortcutsDialog({ onClose }: { onClose: () => void }) {
           <div key={label}>
             <dt>{t(label)}</dt>
             <dd>
-              <kbd>{key}</kbd>
+              <Shortcut keys={key} />
             </dd>
           </div>
         ))}
