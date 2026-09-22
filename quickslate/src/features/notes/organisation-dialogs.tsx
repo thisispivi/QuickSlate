@@ -56,7 +56,11 @@ export function FolderDialog({
         </label>
         <label>
           {t('parentFolder')}
-          <select name="parent" defaultValue={folder?.parentId ?? ''}>
+          <select
+            name="parent"
+            aria-label={t('parentFolder')}
+            defaultValue={folder?.parentId ?? ''}
+          >
             <option value="">{t('topLevel')}</option>
             {folders
               .filter((item) => !item.deletedAt && !excluded.has(item.id))

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { ArrowRightIcon, NotePencilIcon } from '@phosphor-icons/react';
 import { api, okSchema } from '../sync/api';
 import { useI18n, errorKey } from '../../i18n/context';
@@ -7,6 +7,7 @@ export function Login({ setup, onLogin }: { setup: boolean; onLogin: () => void 
   const { t } = useI18n();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const hintId = useId();
   return (
     <main className="auth-page">
       <div className="auth-brand">
@@ -51,15 +52,24 @@ export function Login({ setup, onLogin }: { setup: boolean; onLogin: () => void 
               minLength={12}
               maxLength={200}
               required
+              aria-describedby={setup ? `${hintId}-password` : undefined}
             />
-            {setup && <small>{t('passwordHint')}</small>}
           </label>
+          {setup && <small id={`${hintId}-password`}>{t('passwordHint')}</small>}
           {setup && (
-            <label>
-              {t('setupToken')}
-              <input name="token" type="password" autoComplete="off" required />
-              <small>{t('setupTokenHint')}</small>
-            </label>
+            <>
+              <label>
+                {t('setupToken')}
+                <input
+                  name="token"
+                  type="password"
+                  autoComplete="off"
+                  required
+                  aria-describedby={`${hintId}-token`}
+                />
+              </label>
+              <small id={`${hintId}-token`}>{t('setupTokenHint')}</small>
+            </>
           )}
           {error && (
             <p className="error" role="alert">

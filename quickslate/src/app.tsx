@@ -848,7 +848,7 @@ function Workspace({
             <label>
               {t(bulkDialog === 'move' ? 'moveTo' : 'tagName')}
               {bulkDialog === 'move' ? (
-                <select name="value">
+                <select name="value" aria-label={t('moveTo')}>
                   <option value="">{t('inbox')}</option>
                   {data.folders
                     .filter((folder) => !folder.deletedAt)
