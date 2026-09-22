@@ -1,0 +1,163 @@
+import { z } from 'zod';
+import { randomUUID } from 'node:crypto';
+import type { FastifyInstance } from 'fastify';
+import type { Database } from './db.js';
+import { transaction } from './db.js';
+import { noteColumns, summaryColumns, HttpError } from './rows.js';
+import { saveNoteSchema, uuid } from '../shared/contracts.js';
+import type { Note } from '../shared/contracts.js';
+import { getNote, saveNote, recordRevision, insertNote } from './note-service.js';
+
+const idParam = z.object({ id: uuid });
+
+export function noteRoutes(app: FastifyInstance, db: Database) {
+  app.get('/api/notes', async (request) => {
+    const input = z
+      .object({
+        view: z.enum(['inbox', 'all', 'pinned', 'recent', 'archive', 'trash']).default('all'),
+        q: z.string().max(500).default(''),
+        folder: uuid.optional(),
+        tag: z.string().max(60).optional(),
+        offset: z.coerce.number().int().min(0).max(1_000_000).default(0),
+      })
+      .parse(request.query);
+    const params: unknown[] = [request.userId];
+    const clauses = ['n.user_id=$1', "n.kind='note'"];
+    const add = (sql: string, value: unknown) => {
+      params.push(value);
+      clauses.push(sql.replace('?', `$${params.length}`));
+    };
+    const isTrash = input.view === 'trash' || input.q.includes('is:trash');
+    clauses.push(isTrash ? 'n.deleted_at IS NOT NULL' : 'n.deleted_at IS NULL');
+    if (input.view === 'archive' || input.q.includes('is:archived'))
+      clauses.push('n.archived_at IS NOT NULL');
+    else if (!input.q.trim() && input.view !== 'trash') clauses.push('n.archived_at IS NULL');
+    if (input.view === 'inbox') clauses.push('n.folder_id IS NULL');
+    if (input.view === 'pinned' || input.q.includes('is:pinned'))
+      clauses.push('n.pinned_at IS NOT NULL');
+    if (input.folder) add('n.folder_id=?', input.folder);
+    if (input.tag) add('?=ANY(n.tags)', input.tag);
+    const terms = input.q
+      .replace(
+        /(?:^|\s)(folder|tag|before|after):("[^"]+"|\S+)/g,
+        (_match, key: string, value: string) => {
+          const clean = value.replace(/^"|"$/g, '');
+          if (key === 'folder')
+            add('n.folder_id IN (SELECT id FROM folders WHERE user_id=$1 AND name ILIKE ?)', clean);
+          if (key === 'tag') add('?=ANY(n.tags)', clean);
+          if (
+            (key === 'before' || key === 'after') &&
+            /^\d{4}-\d{2}-\d{2}$/.test(clean) &&
+            !Number.isNaN(Date.parse(clean))
+          )
+            add(`n.updated_at ${key === 'before' ? '<' : '>'} ?::timestamptz`, clean);
+          return '';
+        },
+      )
+      .replace(/is:(pinned|archived|trash)/g, '')
+      .trim();
+    if (terms) {
+      params.push(terms);
+      const index = params.length;
+      clauses.push(
+        `(n.search_document @@ websearch_to_tsquery('simple',$${index}) OR n.title ILIKE '%' || $${index} || '%' OR EXISTS(SELECT 1 FROM unnest(n.tags) tag WHERE tag ILIKE '%' || $${index} || '%') OR n.folder_id IN(SELECT id FROM folders WHERE user_id=$1 AND name ILIKE '%' || $${index} || '%'))`,
+      );
+    }
+    params.push(input.offset);
+    const result = await db.query(
+      `SELECT ${summaryColumns} FROM notes n WHERE ${clauses.join(' AND ')} ORDER BY updated_at DESC,id LIMIT 51 OFFSET $${params.length}`,
+      params,
+    );
+    return {
+      notes: result.rows.slice(0, 50),
+      next: result.rows.length > 50 ? input.offset + 50 : null,
+    };
+  });
+
+  app.get('/api/notes/:id', async (request) => {
+    const { id } = idParam.parse(request.params);
+    const result = await db.query(`SELECT ${noteColumns} FROM notes WHERE id=$1 AND user_id=$2`, [
+      id,
+      request.userId,
+    ]);
+    if (!result.rows[0]) throw new HttpError(404, 'notFound');
+    return result.rows[0];
+  });
+
+  app.put('/api/notes/:id', async (request) => {
+    const { id } = idParam.parse(request.params);
+    const input = saveNoteSchema.parse(request.body);
+    return transaction(db, (client) => saveNote(client, request.userId, id, input));
+  });
+
+  app.post('/api/notes/:id/convert', async (request) => {
+    const { id } = idParam.parse(request.params);
+    const input = z.object({ version: z.number().int(), mutationId: uuid }).parse(request.body);
+    return transaction(db, async (client) => {
+      await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))', [
+        request.userId + input.mutationId,
+      ]);
+      const replay = await client.query<{ result: { note: Note; scratchpad: Note } }>(
+        'SELECT result FROM mutations WHERE id=$1 AND user_id=$2',
+        [input.mutationId, request.userId],
+      );
+      if (replay.rows[0]) return replay.rows[0].result;
+      const scratchpad = await getNote(client, request.userId, id, true);
+      if (!scratchpad || scratchpad.kind !== 'scratchpad') throw new HttpError(404, 'notFound');
+      if (scratchpad.version !== input.version) throw new HttpError(409, 'versionConflict');
+      await recordRevision(client, scratchpad);
+      const note = await insertNote(client, request.userId, randomUUID(), {
+        ...scratchpad,
+        baseVersion: 0,
+        mutationId: randomUUID(),
+      });
+      await client.query('UPDATE attachments SET note_id=$2 WHERE note_id=$1', [id, note.id]);
+      await client.query(
+        'INSERT INTO attachment_links(note_id,attachment_id) SELECT $2,attachment_id FROM attachment_links WHERE note_id=$1 ON CONFLICT DO NOTHING',
+        [id, note.id],
+      );
+      const updated = await client.query<Note>(
+        `UPDATE notes SET content='',title='',tags='{}',version=version+1,updated_at=now() WHERE id=$1 RETURNING ${noteColumns}`,
+        [id],
+      );
+      const result = { note, scratchpad: updated.rows[0] };
+      await client.query('INSERT INTO mutations(id,user_id,result) VALUES($1,$2,$3)', [
+        input.mutationId,
+        request.userId,
+        JSON.stringify(result),
+      ]);
+      return result;
+    });
+  });
+
+  app.get('/api/notes/:id/revisions', async (request) => {
+    const { id } = idParam.parse(request.params);
+    const query = z
+      .object({ offset: z.coerce.number().int().min(0).default(0) })
+      .parse(request.query);
+    const result = await db.query(
+      'SELECT r.id,r.note_id AS "noteId",r.title,r.content,r.version,r.created_at AS "createdAt" FROM revisions r JOIN notes n ON n.id=r.note_id WHERE r.note_id=$1 AND n.user_id=$2 ORDER BY r.created_at DESC LIMIT 30 OFFSET $3',
+      [id, request.userId, query.offset],
+    );
+    return result.rows;
+  });
+
+  app.delete('/api/notes/:id', async (request) => {
+    const { id } = idParam.parse(request.params);
+    const input = z
+      .object({ confirmation: z.literal('DELETE'), version: z.number().int() })
+      .parse(request.body);
+    return transaction(db, async (client) => {
+      const note = await getNote(client, request.userId, id, true);
+      if (!note) throw new HttpError(404, 'notFound');
+      if (!note.deletedAt || note.kind === 'scratchpad') throw new HttpError(400, 'trashOnly');
+      if (note.version !== input.version) throw new HttpError(409, 'versionConflict');
+      await client.query('DELETE FROM notes WHERE id=$1 AND user_id=$2', [id, request.userId]);
+      await client.query(
+        'DELETE FROM attachments WHERE user_id=$1 AND NOT EXISTS(SELECT 1 FROM attachment_links WHERE attachment_id=attachments.id)',
+        [request.userId],
+      );
+      return { ok: true };
+    });
+  });
+}

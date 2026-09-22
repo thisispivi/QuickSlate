@@ -1,0 +1,326 @@
+import { openDB } from 'idb';
+import type { DBSchema } from 'idb';
+import { z } from 'zod';
+import { noteSchema, saveResultSchema, blankNote } from '../../shared/contracts.js';
+import type { Note, NoteFields, SaveResult } from '../../shared/contracts.js';
+import { api, ApiError } from './api.js';
+
+const draftSchema = z.object({
+  key: z.string(),
+  note: noteSchema,
+  mutationId: z.uuid(),
+  baseVersion: z.number().int().nonnegative(),
+});
+type Draft = z.infer<typeof draftSchema>;
+interface LocalDatabase extends DBSchema {
+  notes: { key: string; value: Note };
+  drafts: { key: string; value: Draft };
+  metadata: { key: string; value: unknown };
+}
+export type SyncStatus =
+  'saved' | 'saving' | 'offline' | 'syncing' | 'syncError' | 'sessionExpired' | 'storageError';
+export interface DraftSnapshot {
+  notes: ReadonlyMap<string, Note>;
+  status: SyncStatus;
+  conflicts: number;
+  pending: number;
+}
+
+/** Reconciles a save without discarding typing performed while the request was in flight. */
+export function acknowledgeDraft(
+  current: Draft,
+  sent: Draft,
+  result: SaveResult,
+): { note: Note; draft: Draft | null } {
+  const saved = result.conflict ?? result.note;
+  if (current.mutationId === sent.mutationId) return { note: saved, draft: null };
+  const note = {
+    ...current.note,
+    id: saved.id,
+    kind: saved.kind,
+    version: saved.version,
+    createdAt: saved.createdAt,
+  };
+  return {
+    note,
+    draft: { ...current, note, baseVersion: saved.version, mutationId: crypto.randomUUID() },
+  };
+}
+
+export function createDraftStore(userId: string) {
+  const database = openDB<LocalDatabase>(`quickslate-${userId}`, 1, {
+    upgrade(db) {
+      db.createObjectStore('notes', { keyPath: 'id' });
+      db.createObjectStore('drafts', { keyPath: 'key' });
+      db.createObjectStore('metadata');
+    },
+  });
+  const tabId = crypto.randomUUID();
+  const prefix = `quickslate-journal:${userId}:`;
+  const listeners = new Set<() => void>();
+  const drafts = new Map<string, Draft>();
+  let snapshot: DraftSnapshot = {
+    notes: new Map(),
+    status: navigator.onLine ? 'saved' : 'offline',
+    conflicts: 0,
+    pending: 0,
+  };
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let running = false;
+  let disposed = false;
+  let persistence: Promise<unknown> = Promise.resolve();
+
+  function publish(notes = snapshot.notes, status = snapshot.status) {
+    snapshot = { ...snapshot, notes: new Map(notes), status, pending: drafts.size };
+    listeners.forEach((listener) => listener());
+  }
+
+  function queuePersistence(operation: () => Promise<unknown>) {
+    persistence = persistence.then(operation).catch(() => {
+      publish(snapshot.notes, 'storageError');
+    });
+    return persistence;
+  }
+
+  function journal(draft: Draft) {
+    try {
+      localStorage.setItem(prefix + draft.key, JSON.stringify(draft));
+    } catch {
+      publish(snapshot.notes, 'storageError');
+    }
+    void queuePersistence(async () => {
+      const db = await database;
+      const tx = db.transaction(['notes', 'drafts'], 'readwrite');
+      await tx.objectStore('notes').put(draft.note);
+      await tx.objectStore('drafts').put(draft);
+      await tx.done;
+    });
+  }
+
+  async function initialise() {
+    const db = await database;
+    const notes = new Map(
+      (await db.getAll('notes')).map((value) => {
+        const note = noteSchema.parse(value);
+        return [note.id, note];
+      }),
+    );
+    for (const value of await db.getAll('drafts')) {
+      const draft = draftSchema.parse(value);
+      drafts.set(draft.key, draft);
+    }
+    for (const key of Object.keys(localStorage).filter((key) => key.startsWith(prefix))) {
+      try {
+        const draft = draftSchema.parse(JSON.parse(localStorage.getItem(key) ?? 'null') as unknown);
+        drafts.set(draft.key, draft);
+      } catch {
+        publish(notes, 'storageError');
+      }
+    }
+    for (const draft of drafts.values()) notes.set(draft.note.id, draft.note);
+    publish(notes, navigator.onLine ? (drafts.size ? 'saving' : 'saved') : 'offline');
+    void sync();
+  }
+
+  function edit(note: Note, fields: Partial<NoteFields>) {
+    const ownKey = `${tabId}:${note.id}`;
+    const own = drafts.get(ownKey);
+    const next = { ...note, ...fields, updatedAt: new Date().toISOString() };
+    const draft: Draft = {
+      key: ownKey,
+      note: next,
+      baseVersion: own?.baseVersion ?? note.version,
+      mutationId: crypto.randomUUID(),
+    };
+    drafts.set(ownKey, draft);
+    const notes = new Map(snapshot.notes).set(next.id, next);
+    publish(notes, navigator.onLine ? 'saving' : 'offline');
+    journal(draft);
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      void sync();
+    }, 800);
+    return next;
+  }
+
+  async function syncUnlocked() {
+    if (disposed || running) return;
+    running = true;
+    try {
+      await persistence;
+      if (!navigator.onLine) {
+        publish(snapshot.notes, 'offline');
+        return;
+      }
+      for (const [key, sent] of [...drafts]) {
+        publish(snapshot.notes, 'syncing');
+        const db = await database;
+        const persisted = await db.get('drafts', key);
+        const recovery = localStorage.getItem(prefix + key);
+        if (!persisted && !recovery) {
+          drafts.delete(key);
+          continue;
+        }
+        const result = await api(`/notes/${sent.note.id}`, saveResultSchema, {
+          method: 'PUT',
+          body: JSON.stringify({
+            ...sent.note,
+            baseVersion: sent.baseVersion,
+            mutationId: sent.mutationId,
+          }),
+        });
+        const current = drafts.get(key) ?? sent;
+        const acknowledged = acknowledgeDraft(current, sent, result);
+        const notes = new Map(snapshot.notes);
+        notes.set(result.note.id, result.note);
+        notes.set(acknowledged.note.id, acknowledged.note);
+        if (result.conflict) snapshot = { ...snapshot, conflicts: snapshot.conflicts + 1 };
+        drafts.delete(key);
+        if (acknowledged.draft) {
+          drafts.set(key, acknowledged.draft);
+          journal(acknowledged.draft);
+        } else {
+          localStorage.removeItem(prefix + key);
+          void queuePersistence(async () => {
+            await db.delete('drafts', key);
+          });
+        }
+        publish(notes, drafts.size ? 'saving' : 'saved');
+        await queuePersistence(async () => {
+          await db.put('notes', result.note);
+          await db.put('notes', acknowledged.note);
+        });
+      }
+      publish(snapshot.notes, drafts.size ? 'saving' : 'saved');
+    } catch (error) {
+      publish(
+        snapshot.notes,
+        error instanceof ApiError && error.status === 401
+          ? 'sessionExpired'
+          : navigator.onLine
+            ? 'syncError'
+            : 'offline',
+      );
+    } finally {
+      running = false;
+      if (drafts.size && !disposed) {
+        clearTimeout(timer);
+        timer = setTimeout(
+          () => {
+            void sync();
+          },
+          snapshot.status === 'saving' ? 800 : 10_000,
+        );
+      }
+    }
+  }
+
+  async function sync() {
+    if (navigator.locks) await navigator.locks.request(`quickslate-sync-${userId}`, syncUnlocked);
+    else await syncUnlocked();
+  }
+
+  async function open(id: string) {
+    const local = snapshot.notes.get(id);
+    if (local) return local;
+    const note = await api(`/notes/${id}`, noteSchema);
+    await (await database).put('notes', note);
+    publish(new Map(snapshot.notes).set(id, note));
+    return note;
+  }
+
+  async function refresh(id: string) {
+    if ([...drafts.values()].some((draft) => draft.note.id === id)) return;
+    try {
+      const note = await api(`/notes/${id}`, noteSchema);
+      if ([...drafts.values()].some((draft) => draft.note.id === id)) return;
+      await (await database).put('notes', note);
+      publish(new Map(snapshot.notes).set(id, note));
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 401)
+        publish(snapshot.notes, 'sessionExpired');
+    }
+  }
+
+  async function accept(note: Note) {
+    const pending = [...drafts.values()].find((draft) => draft.note.id === note.id);
+    if (pending) {
+      const rebased = {
+        ...pending,
+        baseVersion: note.version,
+        note: { ...pending.note, version: note.version },
+        mutationId: crypto.randomUUID(),
+      };
+      drafts.set(pending.key, rebased);
+      journal(rebased);
+      publish(new Map(snapshot.notes).set(note.id, rebased.note));
+      return;
+    }
+    await (await database).put('notes', note);
+    publish(new Map(snapshot.notes).set(note.id, note));
+  }
+
+  async function remove(id: string) {
+    if ([...drafts.values()].some((draft) => draft.note.id === id))
+      throw new Error('pendingChanges');
+    await (await database).delete('notes', id);
+    const notes = new Map(snapshot.notes);
+    notes.delete(id);
+    publish(notes);
+  }
+
+  const onOnline = () => {
+    void sync();
+  };
+  const onOffline = () => publish(snapshot.notes, 'offline');
+  const onVisibility = () => {
+    if (document.visibilityState === 'hidden') void sync();
+  };
+  window.addEventListener('online', onOnline);
+  window.addEventListener('offline', onOffline);
+  document.addEventListener('visibilitychange', onVisibility);
+  const retry = setInterval(() => {
+    if (drafts.size) void sync();
+  }, 30_000);
+  return {
+    initialise,
+    edit,
+    open,
+    refresh,
+    accept,
+    remove,
+    sync,
+    create() {
+      const note = blankNote();
+      return edit(note, {});
+    },
+    getSnapshot: () => snapshot,
+    subscribe(listener: () => void) {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+    async flush() {
+      clearTimeout(timer);
+      await sync();
+      return drafts.size === 0;
+    },
+    async metadata(key: string) {
+      return (await database).get('metadata', key);
+    },
+    async setMetadata(key: string, value: unknown) {
+      await (await database).put('metadata', value, key);
+    },
+    dispose() {
+      disposed = true;
+      clearTimeout(timer);
+      clearInterval(retry);
+      window.removeEventListener('online', onOnline);
+      window.removeEventListener('offline', onOffline);
+      document.removeEventListener('visibilitychange', onVisibility);
+    },
+  };
+}
+
+export type DraftStore = ReturnType<typeof createDraftStore>;

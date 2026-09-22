@@ -1,0 +1,518 @@
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { z } from 'zod';
+import {
+  ArrowLeftIcon,
+  ArrowUpRightIcon,
+  PushPinIcon,
+  DotsThreeIcon,
+  PaperclipIcon,
+  ClockCounterClockwiseIcon,
+  HashIcon,
+  XIcon,
+  LinkIcon,
+  CheckIcon,
+  CloudSlashIcon,
+  ArrowClockwiseIcon,
+  NotePencilIcon,
+  CaretRightIcon,
+} from '@phosphor-icons/react';
+import type { Attachment, Folder, Note, NoteFields, Preferences } from '../../shared/contracts';
+import { attachmentSchema, noteTitle, listSchema } from '../../shared/contracts';
+import { useI18n } from '../../i18n/context';
+import type { DraftStore, SyncStatus } from '../sync/draft-store';
+import { api } from '../sync/api';
+import { Dialog } from '../../components/dialog';
+import { HistoryDialog } from './history-dialog';
+
+const VisualEditor = lazy(() => import('./visual-editor'));
+
+export function NotePanel({
+  note,
+  store,
+  status,
+  folders,
+  tags,
+  preferences,
+  onPreferences,
+  onBack,
+  onAction,
+  onNew,
+  notify,
+}: {
+  note: Note | null;
+  store: DraftStore;
+  status: SyncStatus;
+  folders: Folder[];
+  tags: string[];
+  preferences: Preferences;
+  onPreferences: (changes: Partial<Preferences>) => void;
+  onBack: () => void;
+  onAction: (action: string) => void;
+  onNew: () => void;
+  notify: (message: string) => void;
+}) {
+  const { t, locale } = useI18n();
+  const [menu, setMenu] = useState(false);
+  const [history, setHistory] = useState(false);
+  const [attachmentList, setAttachmentList] = useState<Attachment[]>([]);
+  const [uploading, setUploading] = useState(false);
+  const [linkQuery, setLinkQuery] = useState<string | null>(null);
+  const [links, setLinks] = useState<z.infer<typeof listSchema>['notes']>([]);
+  const [tagValue, setTagValue] = useState('');
+  const input = useRef<HTMLInputElement>(null);
+  const source = useRef<HTMLTextAreaElement>(null);
+  const currentNote = useRef(note);
+  currentNote.current = note;
+  const noteId = note?.id;
+  const isScratch = note?.kind === 'scratchpad';
+  const change = (fields: Partial<NoteFields>) => {
+    const current = currentNote.current;
+    if (current && !current.deletedAt) store.edit(current, fields);
+  };
+  useEffect(() => {
+    setMenu(false);
+    setHistory(false);
+    setAttachmentList([]);
+    if (noteId)
+      void api(`/notes/${noteId}/attachments`, z.array(attachmentSchema))
+        .then(setAttachmentList)
+        .catch(() => undefined);
+  }, [noteId]);
+  useEffect(() => {
+    if (linkQuery === null) return;
+    let cancelled = false;
+    const timeout = setTimeout(() => {
+      void api(`/notes?q=${encodeURIComponent(linkQuery)}`, listSchema)
+        .then((result) => {
+          if (!cancelled) setLinks(result.notes);
+        })
+        .catch(() => {
+          if (!cancelled) setLinks([]);
+        });
+    }, 180);
+    return () => {
+      cancelled = true;
+      clearTimeout(timeout);
+    };
+  }, [linkQuery]);
+  async function upload(file: File) {
+    if (!navigator.onLine) throw new Error('uploadOffline');
+    if (!(await store.flush())) throw new Error('pendingChanges');
+    const current = currentNote.current;
+    if (!current) throw new Error('notFound');
+    setUploading(true);
+    try {
+      const form = new FormData();
+      form.append('file', file);
+      const attachment = await api(`/notes/${current.id}/attachments`, attachmentSchema, {
+        method: 'POST',
+        body: form,
+      });
+      setAttachmentList((files) => [...files, attachment]);
+      return `/api/attachments/${attachment.id}`;
+    } finally {
+      setUploading(false);
+    }
+  }
+  async function attach(files: FileList | File[]) {
+    for (const file of Array.from(files)) {
+      try {
+        const url = await upload(file);
+        const current = currentNote.current;
+        if (current)
+          store.edit(current, {
+            content: `${current.content}\n\n${file.type.startsWith('image/') ? '!' : ''}[${file.name.replace(/[[\]\\]/g, '')}](${url})\n`,
+          });
+      } catch {
+        notify(t(navigator.onLine ? 'attachmentFailure' : 'uploadOffline'));
+      }
+    }
+  }
+  if (!note)
+    return (
+      <main className="editor-panel empty-editor">
+        <div>
+          <NotePencilIcon className="empty-editor-icon" />
+          <h2>{t('chooseNote')}</h2>
+          <p>{t('chooseHint')}</p>
+          <button className="primary" onClick={onNew}>
+            {t('newNote')}
+            <ArrowUpRightIcon />
+          </button>
+          <span className="empty-keyboard">
+            <kbd>Ctrl</kbd> + <kbd>N</kbd>
+          </span>
+        </div>
+      </main>
+    );
+  const title = noteTitle(note, t('untitled'));
+  const folder = folders.find((folder) => folder.id === note.folderId);
+  const words = note.content.trim().split(/\s+/).filter(Boolean).length;
+  return (
+    <main
+      className="editor-panel"
+      onDragOver={(event) => {
+        if (event.dataTransfer.types.includes('Files')) {
+          event.preventDefault();
+          event.currentTarget.classList.add('file-drop');
+        }
+      }}
+      onDragLeave={(event) => event.currentTarget.classList.remove('file-drop')}
+      onDrop={(event) => {
+        event.preventDefault();
+        event.currentTarget.classList.remove('file-drop');
+        if (event.dataTransfer.files.length) void attach(event.dataTransfer.files);
+      }}
+    >
+      <header className="editor-heading">
+        <button className="icon-button mobile-back" aria-label={t('back')} onClick={onBack}>
+          <ArrowLeftIcon />
+        </button>
+        <div className="breadcrumbs">
+          <span>{isScratch ? t('scratchpad') : (folder?.name ?? t('inbox'))}</span>
+          {!isScratch && (
+            <>
+              <CaretRightIcon />
+              <span>{title}</span>
+            </>
+          )}
+        </div>
+        <div
+          className={`sync-state ${['syncError', 'storageError', 'sessionExpired'].includes(status) ? 'error' : ''}`}
+          role="status"
+          title={t(status)}
+        >
+          {status === 'saved' ? (
+            <CheckIcon />
+          ) : status === 'offline' ? (
+            <CloudSlashIcon />
+          ) : (
+            <ArrowClockwiseIcon />
+          )}
+          <span>{t(status)}</span>
+        </div>
+        <div className="editor-actions">
+          {!isScratch && (
+            <button
+              className={`icon-button ${note.pinnedAt ? 'is-pinned' : ''}`}
+              aria-label={t(note.pinnedAt ? 'unpin' : 'pin')}
+              title={t(note.pinnedAt ? 'unpin' : 'pin')}
+              onClick={() => change({ pinnedAt: note.pinnedAt ? null : new Date().toISOString() })}
+            >
+              <PushPinIcon weight={note.pinnedAt ? 'fill' : 'regular'} />
+            </button>
+          )}
+          <div className="menu-anchor">
+            <button
+              className="icon-button"
+              aria-label={t('more')}
+              aria-expanded={menu}
+              onClick={() => setMenu(!menu)}
+            >
+              <DotsThreeIcon weight="bold" />
+            </button>
+            {menu && (
+              <>
+                <button
+                  className="menu-dismiss"
+                  aria-label={t('close')}
+                  onClick={() => setMenu(false)}
+                />
+                <div className="dropdown" role="menu">
+                  {(isScratch
+                    ? ['exportNote', 'revisions']
+                    : note.deletedAt
+                      ? ['restore', 'deleteForever', 'exportNote']
+                      : [
+                          'duplicate',
+                          'copyLink',
+                          'exportNote',
+                          'revisions',
+                          note.archivedAt ? 'unarchive' : 'archiveNote',
+                          'deleteNote',
+                        ]
+                  ).map((action) => (
+                    <button
+                      role="menuitem"
+                      key={action}
+                      className={
+                        action === 'deleteForever' || action === 'deleteNote' ? 'danger' : ''
+                      }
+                      onClick={() => {
+                        setMenu(false);
+                        if (action === 'revisions') setHistory(true);
+                        else onAction(action);
+                      }}
+                    >
+                      {t(action as 'duplicate')}
+                    </button>
+                  ))}
+                </div>
+              </>
+            )}
+          </div>
+        </div>
+      </header>
+      <div className="editor-mode-bar">
+        <div className="segmented" aria-label={t('toggleEditor')}>
+          <button
+            className={preferences.mode === 'visual' ? 'active' : ''}
+            onClick={() => onPreferences({ mode: 'visual' })}
+          >
+            {t('visual')}
+          </button>
+          <button
+            className={preferences.mode === 'markdown' ? 'active' : ''}
+            onClick={() => onPreferences({ mode: 'markdown' })}
+          >
+            {t('markdown')}
+          </button>
+        </div>
+        {isScratch ? (
+          <button className="text-button" onClick={() => onAction('convert')}>
+            {t('convert')}
+            <ArrowUpRightIcon />
+          </button>
+        ) : (
+          <button
+            className="icon-button"
+            aria-label={t('revisions')}
+            title={t('revisions')}
+            onClick={() => setHistory(true)}
+          >
+            <ClockCounterClockwiseIcon />
+          </button>
+        )}
+      </div>
+      {(note.deletedAt || note.archivedAt) && (
+        <div className="note-banner">
+          <span>{t(note.deletedAt ? 'trashNotice' : 'archivedNotice')}</span>
+          <button onClick={() => onAction(note.deletedAt ? 'restore' : 'unarchive')}>
+            {t('restore')}
+          </button>
+        </div>
+      )}
+      <div
+        className="editor-scroll"
+        key={note.id}
+        onPaste={(event) => {
+          if (event.clipboardData.files.length && preferences.mode === 'markdown') {
+            event.preventDefault();
+            void attach(event.clipboardData.files);
+          }
+        }}
+      >
+        <div className="note-title-area">
+          {isScratch ? (
+            <>
+              <h1>{t('scratchpad')}</h1>
+              <p className="scratchpad-hint">{t('scratchpadHint')}</p>
+            </>
+          ) : (
+            <input
+              className="note-title"
+              aria-label={t('titlePlaceholder')}
+              placeholder={title === t('untitled') ? t('untitled') : title}
+              value={note.title}
+              onChange={(event) => change({ title: event.target.value })}
+              readOnly={Boolean(note.deletedAt)}
+              maxLength={300}
+            />
+          )}
+          {!isScratch && (
+            <div className="note-metadata">
+              <select
+                aria-label={t('moveTo')}
+                value={note.folderId ?? ''}
+                disabled={Boolean(note.deletedAt)}
+                onChange={(event) => change({ folderId: event.target.value || null })}
+              >
+                <option value="">{t('noFolder')}</option>
+                {folders
+                  .filter((folder) => !folder.deletedAt || folder.id === note.folderId)
+                  .map((folder) => (
+                    <option value={folder.id} key={folder.id}>
+                      {folder.name}
+                    </option>
+                  ))}
+              </select>
+              <span className="metadata-divider" />
+              <div className="note-tags">
+                {note.tags.map((tag) => (
+                  <span className="tag-chip" key={tag}>
+                    <HashIcon />
+                    {tag}
+                    <button
+                      aria-label={t('removeTag', { name: tag })}
+                      onClick={() => change({ tags: note.tags.filter((item) => item !== tag) })}
+                    >
+                      <XIcon />
+                    </button>
+                  </span>
+                ))}
+                <input
+                  className="tag-input"
+                  list="tag-suggestions"
+                  aria-label={t('addTag')}
+                  placeholder={`+ ${t('addTag')}`}
+                  value={tagValue}
+                  maxLength={60}
+                  onChange={(event) => setTagValue(event.target.value)}
+                  onKeyDown={(event) => {
+                    if (event.key === 'Enter' && tagValue.trim()) {
+                      event.preventDefault();
+                      change({ tags: [...new Set([...note.tags, tagValue.trim()])].slice(0, 50) });
+                      setTagValue('');
+                    }
+                  }}
+                />
+                <datalist id="tag-suggestions">
+                  {tags
+                    .filter((tag) => !note.tags.includes(tag))
+                    .map((tag) => (
+                      <option key={tag} value={tag} />
+                    ))}
+                </datalist>
+              </div>
+            </div>
+          )}
+        </div>
+        {preferences.mode === 'markdown' ? (
+          <textarea
+            ref={source}
+            key={`${note.id}-source`}
+            className="markdown-editor"
+            aria-label={t('markdown')}
+            placeholder={t('editorPlaceholder')}
+            value={note.content}
+            readOnly={Boolean(note.deletedAt)}
+            autoFocus={note.version === 0}
+            spellCheck={false}
+            onChange={(event) => {
+              change({ content: event.target.value });
+              if (event.target.value.slice(0, event.target.selectionStart).endsWith('[['))
+                setLinkQuery('');
+            }}
+          />
+        ) : (
+          <Suspense fallback={<div className="loading-state">{t('loading')}</div>}>
+            <VisualEditor
+              key={note.id}
+              content={note.content}
+              onChange={(content) => {
+                change({ content });
+                if (content.endsWith('[[')) setLinkQuery('');
+              }}
+              onUpload={upload}
+              readOnly={Boolean(note.deletedAt)}
+              autoFocus={note.version === 0}
+            />
+          </Suspense>
+        )}
+        {attachmentList.length > 0 && (
+          <section className="attachments">
+            <h3>{t('attachments')}</h3>
+            {attachmentList.map((file) => (
+              <a key={file.id} href={`/api/attachments/${file.id}`} download={file.name}>
+                <PaperclipIcon />
+                <span>{file.name}</span>
+                <small>
+                  {new Intl.NumberFormat(locale, {
+                    style: 'unit',
+                    unit: 'kilobyte',
+                    maximumFractionDigits: 0,
+                  }).format(file.size / 1024)}
+                </small>
+              </a>
+            ))}
+          </section>
+        )}
+      </div>
+      <footer className="editor-footer">
+        <div>
+          <button
+            className="icon-button"
+            aria-label={t('addAttachment')}
+            title={t('addAttachment')}
+            disabled={uploading || Boolean(note.deletedAt)}
+            onClick={() => input.current?.click()}
+          >
+            <PaperclipIcon />
+          </button>
+          <button
+            className="icon-button"
+            aria-label={t('linkNote')}
+            title={t('linkNote')}
+            onClick={() => setLinkQuery('')}
+          >
+            <LinkIcon />
+          </button>
+          <input
+            ref={input}
+            type="file"
+            multiple
+            hidden
+            onChange={(event) => {
+              if (event.target.files) void attach(event.target.files);
+              event.target.value = '';
+            }}
+          />
+          {uploading && <small>{t('uploadProgress')}</small>}
+        </div>
+        <span>{t('words_other', { count: words })}</span>
+        <time className="editor-date">
+          {t('edited', {
+            date: new Intl.DateTimeFormat(locale, {
+              day: 'numeric',
+              month: 'short',
+              hour: '2-digit',
+              minute: '2-digit',
+            }).format(new Date(note.updatedAt)),
+          })}
+        </time>
+      </footer>
+      {history && (
+        <HistoryDialog
+          noteId={note.id}
+          onClose={() => setHistory(false)}
+          onRestore={(revision) => {
+            change({ title: revision.title, content: revision.content });
+            setHistory(false);
+            notify(t('revisionRestored'));
+          }}
+        />
+      )}
+      {linkQuery !== null && (
+        <Dialog title={t('linkNote')} onClose={() => setLinkQuery(null)}>
+          <input
+            autoFocus
+            placeholder={t('linkHint')}
+            aria-label={t('linkNote')}
+            value={linkQuery}
+            onChange={(event) => setLinkQuery(event.target.value)}
+          />
+          <div className="link-results">
+            {links
+              .filter((linked) => linked.id !== note.id)
+              .map((linked) => (
+                <button
+                  key={linked.id}
+                  onClick={() => {
+                    const label = noteTitle(
+                      { ...linked, content: linked.excerpt },
+                      t('untitled'),
+                    ).replace(/[[\]\\]/g, '');
+                    const content = note.content.replace(/\[\[$/, '');
+                    change({ content: `${content}[${label}](/?note=${linked.id})` });
+                    setLinkQuery(null);
+                  }}
+                >
+                  {noteTitle({ ...linked, content: linked.excerpt }, t('untitled'))}
+                </button>
+              ))}
+          </div>
+        </Dialog>
+      )}
+    </main>
+  );
+}

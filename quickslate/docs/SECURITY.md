@@ -1,0 +1,39 @@
+# Security
+
+QuickSlate has no telemetry, external fonts, analytics scripts, or third-party note processing. Browser assets are served from the same host. Raw HTML processing is disabled in the visual editor, and a restrictive content security policy disallows external scripts, frames, objects, and remote image tracking.
+
+Passwords are hashed with Argon2id. Session cookies are HttpOnly, SameSite=Strict, Secure under HTTPS, and expire after 30 days. Only token hashes are stored. Password changes revoke other sessions. Login and setup have rate limits; first-run setup additionally requires a random operator token and uses a database lock to prevent concurrent registrations.
+
+All authenticated routes scope data to the session's account. Unsafe requests require both the exact configured `Origin` and a custom header. SQL is parameterised. Inputs, imports, and browser persistence are validated. Uploaded filenames never determine storage paths. Raster image formats are detected from file content; other formats are served as downloads with a sandboxed response policy.
+
+## Reverse proxy
+
+Set `APP_URL=https://notes.example.com` and proxy to the published application port. Examples:
+
+```caddyfile
+notes.example.com {
+    reverse_proxy 127.0.0.1:15555
+}
+```
+
+```nginx
+server {
+    listen 443 ssl;
+    server_name notes.example.com;
+    client_max_body_size 26m;
+    location / {
+        proxy_pass http://127.0.0.1:15555;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+}
+```
+
+Configure TLS certificates using your normal Nginx deployment. With Traefik, use an HTTPS router targeting service port 3000 on a shared Docker network. The app does not require special WebSocket rules. Preserve Origin and Host headers, and match the proxy upload limit to `MAX_UPLOAD_MB` with room for multipart overhead.
+
+Set `TRUST_PROXY` only to actual proxy IPs or narrowly scoped CIDRs when forwarded client IPs are needed for rate limits. It is empty by default. Do not trust every forwarded address on an exposed application port. Restrict direct network access to the app when using a proxy.
+
+Offline notes reside in browser storage and are not application-encrypted. Use trusted device accounts and disk encryption. Browser storage clearing removes unsynced drafts; wait for Saved before clearing site data. Server backups and host directories are sensitive and should have appropriate filesystem access controls and encrypted off-host storage.
+
+Report vulnerabilities privately to the repository maintainer. Avoid putting note contents, credentials, cookies, or setup tokens in public issue reports.

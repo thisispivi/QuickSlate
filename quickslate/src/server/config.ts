@@ -1,0 +1,45 @@
+import { z } from 'zod';
+import { resolve } from 'node:path';
+
+const environmentSchema = z.object({
+  NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+  DATABASE_URL: z.string().url(),
+  APP_URL: z.string().url(),
+  SETUP_TOKEN: z.string().min(24),
+  PORT: z.coerce.number().int().min(1).max(65535).default(3000),
+  UPLOAD_DIR: z.string().default('./data/uploads'),
+  BACKUP_DIR: z.string().default('./backups'),
+  MAX_UPLOAD_MB: z.coerce.number().int().min(1).max(500).default(25),
+  BACKUP_INTERVAL_HOURS: z.coerce.number().int().min(1).default(24),
+  BACKUP_RETENTION_DAYS: z.coerce.number().int().min(1).default(14),
+  TRUST_PROXY: z.string().default(''),
+});
+
+export type Config = ReturnType<typeof readConfig>;
+
+export function readConfig(environment = process.env) {
+  const parsed = environmentSchema.safeParse(environment);
+  if (!parsed.success) {
+    throw new Error(
+      `Invalid configuration: ${parsed.error.issues.map((issue) => issue.path.join('.')).join(', ')}`,
+    );
+  }
+  const config = parsed.data;
+  const url = new URL(config.APP_URL);
+  if (url.pathname !== '/' || !['http:', 'https:'].includes(url.protocol)) {
+    throw new Error('APP_URL must be an HTTP(S) origin without a path');
+  }
+  if (
+    config.NODE_ENV === 'production' &&
+    url.protocol !== 'https:' &&
+    !['localhost', '127.0.0.1'].includes(url.hostname)
+  ) {
+    throw new Error('Production APP_URL requires HTTPS except on localhost');
+  }
+  return {
+    ...config,
+    APP_URL: url.origin,
+    UPLOAD_DIR: resolve(config.UPLOAD_DIR),
+    BACKUP_DIR: resolve(config.BACKUP_DIR),
+  };
+}

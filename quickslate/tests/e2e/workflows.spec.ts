@@ -1,0 +1,172 @@
+import { test, expect } from '@playwright/test';
+import type { Page } from '@playwright/test';
+
+const username = process.env.E2E_USERNAME ?? 'verification';
+const password = process.env.E2E_PASSWORD ?? 'verification-password-only';
+
+async function login(page: Page) {
+  await page.goto('/');
+  if (await page.getByLabel('Setup token', { exact: true }).isVisible()) {
+    await page.getByLabel('Username', { exact: true }).fill(username);
+    await page.getByLabel('Password', { exact: true }).fill(password);
+    await page.getByLabel('Setup token', { exact: true }).fill(process.env.SETUP_TOKEN ?? '');
+    await page.getByRole('button', { name: 'Create account', exact: true }).click();
+  } else {
+    await page.getByLabel('Username', { exact: true }).fill(username);
+    await page.getByLabel('Password', { exact: true }).fill(password);
+    await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+  }
+  await expect(page.locator('.workspace')).toBeVisible();
+}
+
+async function newMarkdownNote(page: Page, title: string, content: string) {
+  await page.locator('.new-note').click();
+  await page.getByRole('button', { name: 'Markdown', exact: true }).click();
+  await page.getByLabel('Give it a title, if you like').fill(title);
+  await page.getByRole('textbox', { name: 'Markdown', exact: true }).fill(content);
+  await expect(page.locator('.sync-state')).toHaveText('Saved');
+}
+
+test('capture, reload, search, organise, revision, archive and Trash', async ({ page }) => {
+  await login(page);
+  const title = `Capture ${Date.now()}`;
+  await newMarkdownNote(page, title, '# A useful thought\n\nFirst saved version.');
+  await page.reload();
+  await expect(page.getByRole('textbox', { name: 'Markdown', exact: true })).toHaveValue(
+    '# A useful thought\n\nFirst saved version.',
+  );
+  await page
+    .getByRole('textbox', { name: 'Markdown', exact: true })
+    .fill('# A useful thought\n\nSecond saved version.');
+  await expect(page.locator('.sync-state')).toHaveText('Saved');
+  await page.getByRole('button', { name: 'New folder', exact: true }).click();
+  await page.getByLabel('Folder name').fill(`Projects ${title}`);
+  await page.getByRole('button', { name: 'Create', exact: true }).click();
+  await page
+    .getByLabel('Move to folder', { exact: true })
+    .selectOption({ label: `Projects ${title}` });
+  await page.getByRole('textbox', { name: 'Add a tag', exact: true }).fill('ideas');
+  await page.getByRole('textbox', { name: 'Add a tag', exact: true }).press('Enter');
+  await page.getByRole('button', { name: 'Pin note', exact: true }).click();
+  await expect(page.locator('.sync-state')).toHaveText('Saved');
+  await page
+    .locator('.main-navigation')
+    .getByRole('button', { name: 'All notes', exact: true })
+    .click();
+  await page.getByRole('searchbox', { name: 'Search notes' }).fill(title);
+  await expect(page.locator('.note-row-title').filter({ hasText: title })).toBeVisible();
+  await page.getByRole('button', { name: 'Version history', exact: true }).click();
+  await page.locator('.history-list button').first().click();
+  await expect(page.locator('.revision-preview pre')).toContainText('First saved version');
+  await page.getByRole('button', { name: 'Restore this version' }).click();
+  await expect(page.locator('.sync-state')).toHaveText('Saved');
+  await page.getByRole('button', { name: 'More actions' }).click();
+  await page.getByRole('menuitem', { name: 'Archive note', exact: true }).click();
+  await expect(page.locator('.sync-state')).toHaveText('Saved');
+  await page
+    .locator('.sidebar-bottom')
+    .getByRole('button', { name: 'Archive', exact: true })
+    .click();
+  await expect(page.locator('.note-row-title').filter({ hasText: title })).toBeVisible();
+  await page.getByRole('button', { name: 'Restore', exact: true }).click();
+  await page.getByRole('button', { name: 'More actions' }).click();
+  await page.getByRole('menuitem', { name: 'Move to Trash' }).click();
+  await expect(page.locator('.sync-state')).toHaveText('Saved');
+  await page.locator('.sidebar-bottom').getByRole('button', { name: 'Trash', exact: true }).click();
+  await expect(page.locator('.note-row-title').filter({ hasText: title })).toBeVisible();
+  await page.getByRole('button', { name: 'More actions' }).click();
+  await page.getByRole('menuitem', { name: 'Delete permanently' }).click();
+  await expect(page.getByRole('dialog')).toBeVisible();
+  await page
+    .getByRole('dialog')
+    .getByRole('button', { name: 'Delete permanently', exact: true })
+    .click();
+  await expect(page.getByRole('dialog')).not.toBeVisible();
+  await expect(page.locator('.note-row-title').filter({ hasText: title })).toHaveCount(0);
+});
+
+test('Scratchpad conversion preserves content and visual Markdown formatting', async ({ page }) => {
+  await login(page);
+  await page
+    .locator('.main-navigation')
+    .getByRole('button', { name: 'Scratchpad', exact: false })
+    .click();
+  await page.getByRole('button', { name: 'Markdown', exact: true }).click();
+  await page
+    .getByRole('textbox', { name: 'Markdown', exact: true })
+    .fill('## Weekend list\n\n- [ ] Walk outside\n- [x] Back up notes\n\n**Remember this.**');
+  await expect(page.locator('.sync-state')).toHaveText('Saved');
+  await page.getByRole('button', { name: 'Visual', exact: true }).click();
+  await expect(page.locator('.prose-editor')).toContainText('Weekend list');
+  await expect(page.locator('.prose-editor strong')).toHaveText('Remember this.');
+  await expect(page.locator('.prose-editor [role="checkbox"]')).toHaveCount(2);
+  await page.getByRole('button', { name: 'Convert to note', exact: true }).click();
+  await expect(page.getByLabel('Give it a title, if you like')).toBeVisible();
+  await expect(page.locator('.prose-editor')).toContainText('Weekend list');
+  await page
+    .locator('.main-navigation')
+    .getByRole('button', { name: 'Scratchpad', exact: false })
+    .click();
+  await page.getByRole('button', { name: 'Markdown', exact: true }).click();
+  await expect(page.getByRole('textbox', { name: 'Markdown', exact: true })).toHaveValue('');
+});
+
+test('offline edits survive reload and sync after reconnect', async ({ page, context }) => {
+  await login(page);
+  await newMarkdownNote(page, `Offline ${Date.now()}`, 'Before going offline');
+  await page.evaluate(async () => {
+    await navigator.serviceWorker.ready;
+  });
+  await context.setOffline(true);
+  await page
+    .getByRole('textbox', { name: 'Markdown', exact: true })
+    .fill('Written without a connection');
+  await expect(page.locator('.sync-state')).toContainText('Offline');
+  await page.reload();
+  await expect(page.getByRole('textbox', { name: 'Markdown', exact: true })).toHaveValue(
+    'Written without a connection',
+  );
+  await context.setOffline(false);
+  await expect(page.locator('.sync-state')).toHaveText('Saved');
+  await page.reload();
+  await expect(page.getByRole('textbox', { name: 'Markdown', exact: true })).toHaveValue(
+    'Written without a connection',
+  );
+});
+
+test('desktop and mobile visual review, dark theme, Italian and commands', async ({ page }) => {
+  await login(page);
+  await newMarkdownNote(
+    page,
+    'A place for the little things',
+    'Some thoughts are worth keeping. Others just need a place to land.\n\n## Before the day gets busy\n\n- [x] Make a little space to think\n- [ ] Take a walk without a screen\n- [ ] Write down the idea from yesterday\n\n## Something to remember\n\nCapture it now. You can organise it later.\n\n> Keep the useful things close. Leave room for the next thought.',
+  );
+  await page.getByRole('button', { name: 'Visual', exact: true }).click();
+  await expect(page.locator('.prose-editor')).toContainText('Some thoughts');
+  await page.screenshot({ path: 'test-results/desktop-light.png', fullPage: true });
+  await page.keyboard.press('Control+k');
+  await expect(page.getByRole('dialog')).toBeVisible();
+  await page.getByRole('combobox', { name: 'Type a command…' }).fill('theme');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  await page.screenshot({ path: 'test-results/desktop-dark.png', fullPage: true });
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await page.getByLabel('Language', { exact: true }).selectOption('it-IT');
+  await expect(page.getByRole('heading', { name: 'Impostazioni' })).toBeVisible();
+  await page.getByRole('button', { name: 'Chiudi', exact: true }).click();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(page.getByRole('button', { name: 'Torna alle note' })).toBeVisible();
+  await page.screenshot({ path: 'test-results/mobile-dark-it.png', fullPage: true });
+  await page.getByRole('button', { name: 'Torna alle note' }).click();
+  await page.getByRole('button', { name: 'Apri navigazione' }).click();
+  await page.getByRole('button', { name: 'Impostazioni', exact: true }).click();
+  await page.getByLabel('Lingua', { exact: true }).selectOption('en-GB');
+  await page.getByRole('button', { name: 'Light', exact: true }).click();
+  await page.getByRole('button', { name: 'Close', exact: true }).click();
+  await page.getByRole('button', { name: 'Hide navigation', exact: true }).click();
+  await page.screenshot({ path: 'test-results/mobile-list.png', fullPage: true });
+  await expect(page.locator('body')).toHaveJSProperty('scrollWidth', 390);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.locator('.mobile-capture').click();
+  await expect(page.locator('.prose-editor')).toBeFocused();
+});

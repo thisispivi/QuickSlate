@@ -1,0 +1,187 @@
+import { useState } from 'react';
+import { z } from 'zod';
+import { Dialog } from '../../components/dialog';
+import { folderSchema } from '../../shared/contracts';
+import type { Folder } from '../../shared/contracts';
+import { useI18n, errorKey } from '../../i18n/context';
+import { api, okSchema } from '../sync/api';
+
+export function FolderDialog({
+  folder,
+  folders,
+  onClose,
+  onChanged,
+}: {
+  folder: Folder | null;
+  folders: Folder[];
+  onClose: () => void;
+  onChanged: () => void;
+}) {
+  const { t } = useI18n();
+  const [error, setError] = useState('');
+  const [confirm, setConfirm] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const excluded = new Set(folder ? [folder.id] : []);
+  for (let i = 0; i < folders.length; i++)
+    for (const child of folders)
+      if (child.parentId && excluded.has(child.parentId)) excluded.add(child.id);
+  const save = (input: Folder) => {
+    setBusy(true);
+    void api(`/folders/${input.id}`, folderSchema, { method: 'PUT', body: JSON.stringify(input) })
+      .then(() => {
+        onChanged();
+        onClose();
+      })
+      .catch((error: unknown) => setError(t(errorKey(error))))
+      .finally(() => setBusy(false));
+  };
+  return (
+    <Dialog title={t(folder ? 'folderActions' : 'newFolder')} onClose={onClose}>
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          const data = new FormData(event.currentTarget);
+          save({
+            id: folder?.id ?? crypto.randomUUID(),
+            name: String(data.get('name')),
+            parentId: String(data.get('parent')) || null,
+            position: folder?.position ?? folders.length,
+            deletedAt: folder?.deletedAt ?? null,
+          });
+        }}
+      >
+        <label>
+          {t('folderName')}
+          <input name="name" defaultValue={folder?.name ?? ''} required maxLength={100} autoFocus />
+        </label>
+        <label>
+          {t('parentFolder')}
+          <select name="parent" defaultValue={folder?.parentId ?? ''}>
+            <option value="">{t('topLevel')}</option>
+            {folders
+              .filter((item) => !item.deletedAt && !excluded.has(item.id))
+              .map((item) => (
+                <option key={item.id} value={item.id}>
+                  {item.name}
+                </option>
+              ))}
+          </select>
+        </label>
+        {error && (
+          <p className="error" role="alert">
+            {error}
+          </p>
+        )}
+        <div className="dialog-actions">
+          <button type="button" onClick={onClose}>
+            {t('cancel')}
+          </button>
+          <button className="primary" disabled={busy}>
+            {t(folder ? 'saveChanges' : 'create')}
+          </button>
+        </div>
+      </form>
+      {folder && (
+        <div className="dialog-danger">
+          {confirm ? (
+            <>
+              <p>{t('folderTrashHint')}</p>
+              <button
+                className="danger-button"
+                onClick={() => save({ ...folder, deletedAt: new Date().toISOString() })}
+                disabled={busy}
+              >
+                {t('confirm')}
+              </button>
+            </>
+          ) : (
+            <button className="text-button danger" onClick={() => setConfirm(true)}>
+              {t('deleteFolder')}
+            </button>
+          )}
+          <a className="text-button" href={`/api/export?folder=${folder.id}`} download>
+            {t('folderExport')}
+          </a>
+        </div>
+      )}
+    </Dialog>
+  );
+}
+
+export function TagDialog({
+  tag,
+  onClose,
+  onChanged,
+}: {
+  tag: string | null;
+  onClose: () => void;
+  onChanged: () => void;
+}) {
+  const { t } = useI18n();
+  const [error, setError] = useState('');
+  const [confirm, setConfirm] = useState(false);
+  const submit = (name: string | null) => {
+    void api('/tags', okSchema, {
+      method: tag ? 'PATCH' : 'POST',
+      body: JSON.stringify(tag ? { name: tag, replacement: name } : { name }),
+    })
+      .then(() => {
+        onChanged();
+        onClose();
+      })
+      .catch((error: unknown) => setError(t(errorKey(error))));
+  };
+  return (
+    <Dialog title={t(tag ? 'manageTags' : 'newTag')} onClose={onClose}>
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          submit(String(new FormData(event.currentTarget).get('name')));
+        }}
+      >
+        <label>
+          {t('tagName')}
+          <input name="name" defaultValue={tag ?? ''} required maxLength={60} autoFocus />
+        </label>
+        {error && (
+          <p className="error" role="alert">
+            {error}
+          </p>
+        )}
+        <div className="dialog-actions">
+          <button type="button" onClick={onClose}>
+            {t('cancel')}
+          </button>
+          <button className="primary">{t(tag ? 'saveChanges' : 'create')}</button>
+        </div>
+      </form>
+      {tag && (
+        <div className="dialog-danger">
+          {confirm ? (
+            <>
+              <p>{t('tagDeleteHint')}</p>
+              <button className="danger-button" onClick={() => submit(null)}>
+                {t('confirm')}
+              </button>
+            </>
+          ) : (
+            <button className="text-button danger" onClick={() => setConfirm(true)}>
+              {t('deleteTag')}
+            </button>
+          )}
+        </div>
+      )}
+    </Dialog>
+  );
+}
+
+export const revisionsResponse = z.array(
+  z.object({
+    id: z.string(),
+    noteId: z.string(),
+    title: z.string(),
+    content: z.string(),
+    version: z.number(),
+    createdAt: z.string(),
+  }),
+);

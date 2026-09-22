@@ -1,0 +1,8 @@
+node_modules
+dist
+pnpm-lock.yaml
+data
+backups
+test-results
+playwright-report
+.verification

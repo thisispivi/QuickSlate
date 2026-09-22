@@ -1,0 +1,121 @@
+import { z } from 'zod';
+
+export const uuid = z.uuid();
+export const timestamp = z.iso.datetime();
+export const noteFields = z.object({
+  title: z.string().max(300),
+  content: z.string().max(2_000_000),
+  folderId: uuid.nullable(),
+  tags: z.array(z.string().trim().min(1).max(60)).max(50),
+  pinnedAt: timestamp.nullable(),
+  archivedAt: timestamp.nullable(),
+  deletedAt: timestamp.nullable(),
+});
+export const noteSchema = noteFields.extend({
+  id: uuid,
+  kind: z.enum(['note', 'scratchpad']),
+  version: z.number().int().nonnegative(),
+  createdAt: timestamp,
+  updatedAt: timestamp,
+});
+export const noteSummarySchema = noteSchema.omit({ content: true }).extend({
+  excerpt: z.string(),
+});
+export const saveNoteSchema = noteFields.extend({
+  baseVersion: z.number().int().nonnegative(),
+  mutationId: uuid,
+});
+export const saveResultSchema = z.object({
+  note: noteSchema,
+  conflict: noteSchema.nullable(),
+});
+export const folderSchema = z.object({
+  id: uuid,
+  name: z.string().trim().min(1).max(100),
+  parentId: uuid.nullable(),
+  position: z.number().int(),
+  deletedAt: timestamp.nullable(),
+});
+export const attachmentSchema = z.object({
+  id: uuid,
+  noteId: uuid.nullable(),
+  name: z.string(),
+  mime: z.string(),
+  size: z.number(),
+  checksum: z.string(),
+  createdAt: timestamp,
+});
+export const revisionSchema = z.object({
+  id: uuid,
+  noteId: uuid,
+  title: z.string(),
+  content: z.string(),
+  version: z.number(),
+  createdAt: timestamp,
+});
+export const userSchema = z.object({ id: uuid, username: z.string(), scratchpadId: uuid });
+export const bootstrapSchema = z.object({
+  user: userSchema,
+  folders: z.array(folderSchema),
+  tags: z.array(z.string()),
+});
+export const preferencesSchema = z.object({
+  theme: z.enum(['light', 'dark', 'system']).default('system'),
+  locale: z.enum(['en-GB', 'it-IT']).default('en-GB'),
+  mode: z.enum(['visual', 'markdown']).default('visual'),
+  lastNote: uuid.nullable().default(null),
+  collapsedFolders: z.array(uuid).default([]),
+  sidebarHidden: z.boolean().default(false),
+});
+export const listSchema = z.object({
+  notes: z.array(noteSummarySchema),
+  next: z.number().nullable(),
+});
+export const workspaceSchema = z.object({
+  format: z.literal('quickslate'),
+  version: z.literal(1),
+  exportedAt: timestamp,
+  notes: z.array(noteSchema).max(100_000),
+  folders: z.array(folderSchema).max(10_000),
+  attachments: z.array(attachmentSchema).max(100_000),
+});
+
+export type Note = z.infer<typeof noteSchema>;
+export type NoteFields = z.infer<typeof noteFields>;
+export type NoteSummary = z.infer<typeof noteSummarySchema>;
+export type SaveNote = z.infer<typeof saveNoteSchema>;
+export type SaveResult = z.infer<typeof saveResultSchema>;
+export type Folder = z.infer<typeof folderSchema>;
+export type Attachment = z.infer<typeof attachmentSchema>;
+export type User = z.infer<typeof userSchema>;
+export type Preferences = z.infer<typeof preferencesSchema>;
+
+export function noteTitle(note: Pick<Note, 'title' | 'content'>, untitled: string): string {
+  if (note.title.trim()) return note.title.trim();
+  const heading = /^#{1,6}\s+(.+)$/m.exec(note.content)?.[1];
+  const line = note.content.split('\n').find((value) => value.trim());
+  return (heading ?? line?.replace(/^[>*\-\s]+/, '') ?? untitled).slice(0, 150);
+}
+
+export function blankNote(id = crypto.randomUUID()): Note {
+  const now = new Date().toISOString();
+  return {
+    id,
+    kind: 'note',
+    title: '',
+    content: '',
+    folderId: null,
+    tags: [],
+    pinnedAt: null,
+    archivedAt: null,
+    deletedAt: null,
+    version: 0,
+    createdAt: now,
+    updatedAt: now,
+  };
+}
+
+export function summarise(note: Note): NoteSummary {
+  const { content, ...rest } = note;
+  return { ...rest, excerpt: content.slice(0, 220) };
+}

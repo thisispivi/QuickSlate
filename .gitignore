@@ -1,0 +1,11 @@
+quickslate/node_modules/
+quickslate/dist/
+quickslate/.env
+quickslate/.env.*.local
+quickslate/data/
+quickslate/backups/
+quickslate/test-results/
+quickslate/playwright-report/
+quickslate/coverage/
+quickslate/.verification/
+*.log

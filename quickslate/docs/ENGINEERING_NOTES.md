@@ -1,0 +1,19 @@
+# Engineering notes
+
+## Deliberate boundaries
+
+This is a single local-account workspace, with account-scoped storage for isolation. Public registration closes after setup. There is no sharing, collaborative editing, CRDT, or external service dependency.
+
+Raw SQL through `pg` keeps transactions and PostgreSQL full-text search explicit. Shared Zod contracts type the client boundaries; database constraints enforce relationships. A second ORM layer would not simplify these queries.
+
+The rich editor loads lazily. Its maintained Markdown editor and CodeMirror language support account for most frontend bytes; the application shell loads separately. Static assets are cached for offline operation. A bounded 250 MiB ZIP workflow is appropriate for small self-hosted workspaces; use server backups for larger datasets.
+
+Attachment references are retained across revisions and shared note copies. Unreferenced physical blobs can remain after permanent note deletion. Their metadata and authenticated download routes are removed. They remain on disk to avoid deleting a file before a database transaction commits, and may be removed by a future audited garbage-collection command after backups. There is no automatic Trash cleanup.
+
+## Design direction
+
+Initial pass: quiet neutral surfaces, restrained green state indicators, native system sans-serif type, compact support panels, and one dominant editor. Density is concentrated in navigation and the formatting toolbar. Mobile shows either the note list or the editor, with a 44px touch target policy and a capture action in the bottom navigation. Motion is limited to short state transitions and disabled for reduced motion.
+
+Taste's product UI principles govern the implementation. Marketing-page requirements such as hero imagery, AIDA sections, and display typography are inapplicable to this editing application. The interface has no sample notes or fabricated activity in a new workspace.
+
+Verification outcomes and known deployment limitations are recorded in `VERIFICATION.md` after executing the checks.

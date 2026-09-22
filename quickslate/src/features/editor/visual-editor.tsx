@@ -1,0 +1,135 @@
+import { useEffect, useRef, useState } from 'react';
+import {
+  MDXEditor,
+  headingsPlugin,
+  listsPlugin,
+  quotePlugin,
+  thematicBreakPlugin,
+  markdownShortcutPlugin,
+  linkPlugin,
+  linkDialogPlugin,
+  tablePlugin,
+  imagePlugin,
+  codeBlockPlugin,
+  codeMirrorPlugin,
+  toolbarPlugin,
+  UndoRedo,
+  BoldItalicUnderlineToggles,
+  StrikeThroughSupSubToggles,
+  BlockTypeSelect,
+  ListsToggle,
+  CreateLink,
+  InsertTable,
+  InsertThematicBreak,
+  InsertCodeBlock,
+  CodeToggle,
+  Separator,
+} from '@mdxeditor/editor';
+import type { MDXEditorMethods } from '@mdxeditor/editor';
+import { useI18n } from '../../i18n/context';
+import { editorItalian } from '../../i18n/editor-it';
+import '@mdxeditor/editor/style.css';
+
+export default function VisualEditor({
+  content,
+  onChange,
+  onUpload,
+  readOnly,
+  autoFocus,
+}: {
+  content: string;
+  onChange: (content: string) => void;
+  onUpload: (file: File) => Promise<string>;
+  readOnly: boolean;
+  autoFocus: boolean;
+}) {
+  const ref = useRef<MDXEditorMethods>(null);
+  const original = useRef(content);
+  const lastValue = useRef(content);
+  const [error, setError] = useState(false);
+  const { t, locale } = useI18n();
+  useEffect(() => {
+    if (lastValue.current !== content) {
+      ref.current?.setMarkdown(content);
+      lastValue.current = content;
+    }
+  }, [content]);
+  return (
+    <div className="visual-editor">
+      {error && (
+        <p className="editor-warning" role="alert">
+          {t('editorError')}
+        </p>
+      )}
+      <MDXEditor
+        ref={ref}
+        markdown={original.current}
+        onChange={(value, initial) => {
+          if (!initial && !error) {
+            lastValue.current = value;
+            onChange(value);
+          }
+        }}
+        onError={() => setError(true)}
+        readOnly={readOnly}
+        autoFocus={autoFocus}
+        suppressHtmlProcessing
+        contentEditableClassName="prose-editor"
+        placeholder={t('editorPlaceholder')}
+        translation={(key, fallback, values) => {
+          let result = locale === 'it-IT' ? (editorItalian[key] ?? fallback) : fallback;
+          if (values)
+            for (const [name, value] of Object.entries(values))
+              result = result.replaceAll(`{{${name}}}`, String(value));
+          return result;
+        }}
+        plugins={[
+          headingsPlugin(),
+          listsPlugin(),
+          quotePlugin(),
+          thematicBreakPlugin(),
+          linkPlugin({ disableAutoLink: false }),
+          linkDialogPlugin(),
+          tablePlugin(),
+          imagePlugin({ imageUploadHandler: onUpload, disableImageResize: true }),
+          codeBlockPlugin({ defaultCodeBlockLanguage: '' }),
+          codeMirrorPlugin({
+            codeBlockLanguages: {
+              '': t('code'),
+              js: 'JavaScript',
+              ts: 'TypeScript',
+              tsx: 'TSX',
+              json: 'JSON',
+              css: 'CSS',
+              html: 'HTML',
+              bash: 'Bash',
+              yaml: 'YAML',
+              python: 'Python',
+              sql: 'SQL',
+            },
+          }),
+          markdownShortcutPlugin(),
+          toolbarPlugin({
+            toolbarContents: () => (
+              <>
+                <UndoRedo />
+                <Separator />
+                <BlockTypeSelect />
+                <Separator />
+                <BoldItalicUnderlineToggles options={['Bold', 'Italic']} />
+                <StrikeThroughSupSubToggles options={['Strikethrough']} />
+                <CodeToggle />
+                <Separator />
+                <ListsToggle options={['bullet', 'number', 'check']} />
+                <CreateLink />
+                <InsertTable />
+                <InsertCodeBlock />
+                <InsertThematicBreak />
+              </>
+            ),
+          }),
+        ]}
+      />
+    </div>
+  );
+}

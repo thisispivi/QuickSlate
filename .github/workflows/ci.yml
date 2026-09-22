@@ -1,0 +1,81 @@
+name: Verify
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+concurrency:
+  group: verify-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: quickslate
+    services:
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_USER: quickslate
+          POSTGRES_PASSWORD: integration-only
+          POSTGRES_DB: quickslate_test
+        ports: [5432:5432]
+        options: >-
+          --health-cmd "pg_isready -U quickslate -d quickslate_test"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11.8.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: quickslate/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm lint
+      - run: pnpm typecheck
+      - run: pnpm test
+      - run: pnpm test:integration
+        env:
+          TEST_DATABASE_URL: postgres://quickslate:integration-only@localhost:5432/quickslate_test
+      - run: pnpm build
+  browser-and-container:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: quickslate
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11.8.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: quickslate/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm setup
+      - run: docker compose up -d --build --wait
+      - run: |
+          set -a
+          . ./.env
+          set +a
+          E2E_URL=http://localhost:15555 pnpm test:e2e
+      - run: docker compose run --rm backup node dist/server/scripts/backup.js
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: browser-results
+          path: |
+            quickslate/playwright-report
+            quickslate/test-results
+      - run: docker compose logs --tail=100
+        if: failure()
+      - run: docker compose down
+        if: always()

@@ -1,0 +1,120 @@
+import { randomUUID } from 'node:crypto';
+import type { PoolClient } from 'pg';
+import type { Note, SaveNote, SaveResult } from '../shared/contracts.js';
+import { noteColumns, HttpError } from './rows.js';
+
+export async function getNote(client: PoolClient, userId: string, id: string, lock = false) {
+  const result = await client.query<Note>(
+    `SELECT ${noteColumns} FROM notes WHERE id=$1 AND user_id=$2${lock ? ' FOR UPDATE' : ''}`,
+    [id, userId],
+  );
+  return result.rows[0];
+}
+
+export async function recordRevision(client: PoolClient, note: Note) {
+  await client.query(
+    'INSERT INTO revisions(id,note_id,title,content,version) VALUES($1,$2,$3,$4,$5)',
+    [randomUUID(), note.id, note.title, note.content, note.version],
+  );
+}
+
+export async function insertNote(client: PoolClient, userId: string, id: string, input: SaveNote) {
+  const result = await client.query<Note>(
+    `INSERT INTO notes(id,user_id,title,content,folder_id,tags,pinned_at,archived_at,deleted_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING ${noteColumns}`,
+    [
+      id,
+      userId,
+      input.title,
+      input.content,
+      input.folderId,
+      input.tags,
+      input.pinnedAt,
+      input.archivedAt,
+      input.deletedAt,
+    ],
+  );
+  const note = result.rows[0];
+  if (!note) throw new Error('Insert returned no note');
+  return note;
+}
+
+/** Replays mutation IDs safely and preserves both versions of conflicting edits. */
+export async function saveNote(
+  client: PoolClient,
+  userId: string,
+  id: string,
+  input: SaveNote,
+): Promise<SaveResult> {
+  await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))', [
+    userId + input.mutationId,
+  ]);
+  const replay = await client.query<{ result: SaveResult }>(
+    'SELECT result FROM mutations WHERE id=$1 AND user_id=$2',
+    [input.mutationId, userId],
+  );
+  if (replay.rows[0]) return replay.rows[0].result;
+  await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1,1))', [id]);
+  const existing = await getNote(client, userId, id, true);
+  if (input.folderId) {
+    const folder = await client.query('SELECT id FROM folders WHERE id=$1 AND user_id=$2', [
+      input.folderId,
+      userId,
+    ]);
+    if (!folder.rowCount) throw new HttpError(400, 'folderMissing');
+  }
+  let result: SaveResult;
+  if (!existing && input.baseVersion === 0) {
+    const collision = await client.query('SELECT id FROM notes WHERE id=$1', [id]);
+    if (collision.rowCount) throw new HttpError(404, 'notFound');
+    result = { note: await insertNote(client, userId, id, input), conflict: null };
+  } else if (!existing || existing.version !== input.baseVersion) {
+    const conflict = await insertNote(client, userId, randomUUID(), {
+      ...input,
+      title: input.title,
+      archivedAt: null,
+      deletedAt: null,
+    });
+    await recordRevision(client, conflict);
+    result = { note: existing ?? conflict, conflict };
+  } else {
+    if (existing.kind === 'scratchpad' && (input.deletedAt || input.archivedAt || input.folderId))
+      throw new HttpError(400, 'scratchpadState');
+    if (existing.content !== input.content || existing.title !== input.title)
+      await recordRevision(client, existing);
+    const updated = await client.query<Note>(
+      `UPDATE notes SET title=$3,content=$4,folder_id=$5,tags=$6,pinned_at=$7,archived_at=$8,deleted_at=$9,version=version+1,updated_at=now() WHERE id=$1 AND user_id=$2 RETURNING ${noteColumns}`,
+      [
+        id,
+        userId,
+        input.title,
+        input.content,
+        input.folderId,
+        input.tags,
+        input.pinnedAt,
+        input.archivedAt,
+        input.deletedAt,
+      ],
+    );
+    const note = updated.rows[0];
+    if (!note) throw new HttpError(404, 'notFound');
+    result = { note, conflict: null };
+  }
+  for (const tag of input.tags)
+    await client.query('INSERT INTO tags(user_id,name) VALUES($1,$2) ON CONFLICT DO NOTHING', [
+      userId,
+      tag,
+    ]);
+  const attachmentIds = [...input.content.matchAll(/\/api\/attachments\/([0-9a-f-]{36})/gi)].map(
+    (match) => match[1],
+  );
+  await client.query(
+    'INSERT INTO attachment_links(note_id,attachment_id) SELECT $1,id FROM attachments WHERE user_id=$2 AND id::text=ANY($3::text[]) ON CONFLICT DO NOTHING',
+    [(result.conflict ?? result.note).id, userId, attachmentIds],
+  );
+  await client.query('INSERT INTO mutations(id,user_id,result) VALUES($1,$2,$3)', [
+    input.mutationId,
+    userId,
+    JSON.stringify(result),
+  ]);
+  return result;
+}

@@ -1,0 +1,31 @@
+# Backup and restore
+
+Compose runs a backup scheduler using the same application image. It backs up on startup, then every 24 hours by default. Set `BACKUP_INTERVAL_HOURS` and `BACKUP_RETENTION_DAYS` to change the default 14-day archive retention. Retention never touches Trash.
+
+Set `BACKUP_PATH` to a directory on another disk or a mounted NAS for protection against failure of the application disk. Backups on the same disk protect against application mistakes, but cannot recover a failed disk. Copy completed archives and their `.sha256` files to your independent backup system.
+
+## Create a backup
+
+```sh
+docker compose run --rm backup node dist/server/scripts/backup.js
+```
+
+The backup takes a PostgreSQL advisory lock shared with all note mutations, writes a custom-format database dump, copies attachment storage, writes a versioned manifest, compresses the snapshot, and produces a SHA-256 sidecar. It publishes the archive and checksum before deleting expired complete archives. Partial or failed runs do not trigger retention cleanup. The Settings screen shows the latest completed backup.
+
+Archives contain `database.dump`, `manifest.json`, and `uploads/`. No plaintext account passwords or `.env` secrets are included; the database does contain password hashes and session hashes and should be treated as private.
+
+## Restore
+
+Restoration replaces the destination database. Keep a fresh backup of the destination first. Stop the app and scheduler, while leaving PostgreSQL running:
+
+```sh
+docker compose stop app backup
+docker compose run --rm --no-deps backup node dist/server/scripts/restore.js /backups/quickslate-TIMESTAMP.tar.gz --confirm-restore
+docker compose up -d
+```
+
+Replace the archive name with an actual file in your backup directory. The sidecar must be next to it. Without `--confirm-restore`, the tool refuses to change data. It checks the checksum, archive paths, and manifest before restoration. PostgreSQL restore runs in one transaction. Uploaded files use immutable UUID names; existing extra files are retained rather than risking an unrelated deletion.
+
+For a new host: copy the repository or build image, create a new `.env` with the correct origin and new database password, copy the archive and checksum into `BACKUP_PATH`, start only PostgreSQL (`docker compose up -d postgres`), run the restore command above, and start the remaining services. Account credentials come from the restored database, not the new setup token.
+
+After recovery, sign in, open notes and attachments, inspect revision history, and create a fresh backup. Test recovery periodically using a separate Compose project and empty data paths. Do not test destructive restoration against your only copy.
