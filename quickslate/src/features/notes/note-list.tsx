@@ -11,7 +11,7 @@ import {
   NotePencilIcon,
 } from '@phosphor-icons/react';
 import type { NoteSummary } from '../../shared/contracts';
-import { noteTitle } from '../../shared/contracts';
+import { noteExcerpt, noteTitle } from '../../shared/contracts';
 import { useI18n } from '../../i18n/context';
 import type { View } from './sidebar';
 
@@ -77,7 +77,6 @@ export function NoteList({
           value={query}
           onChange={(event) => onQuery(event.target.value)}
         />
-        <kbd>⌘ K</kbd>
       </div>
       <div className="list-caption">
         <span>
@@ -142,7 +141,11 @@ export function NoteList({
                 <span>{noteTitle({ ...note, content: note.excerpt }, t('untitled'))}</span>
                 {note.pinnedAt && <PushPinIcon weight="fill" />}
               </div>
-              <p>{note.excerpt.replace(/[#*`>[\]]/g, '').trim() || t('editorPlaceholder')}</p>
+              {note.excerpt.trim() ? (
+                <p>{noteExcerpt({ ...note, content: note.excerpt }, t('untitled'))}</p>
+              ) : (
+                <p>{t('editorPlaceholder')}</p>
+              )}
               <div className="note-row-meta">
                 <time dateTime={note.updatedAt}>
                   {new Intl.DateTimeFormat(locale, { month: 'short', day: 'numeric' }).format(
@@ -184,12 +187,6 @@ export function NoteList({
                       : 'emptyBody',
               )}
             </p>
-            {!query && !['trash', 'archive'].includes(view) && (
-              <button className="text-button" onClick={onNew}>
-                {t('newNote')}
-                <PlusIcon />
-              </button>
-            )}
           </div>
         )}
         {loading && !notes.length && (
@@ -203,7 +200,6 @@ export function NoteList({
           </button>
         )}
       </div>
-      <div className="list-footer">{t('tagline')}</div>
     </section>
   );
 }

@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import {
   blankNote,
   noteTitle,
+  noteExcerpt,
   saveNoteSchema,
   preferencesSchema,
 } from '../../src/shared/contracts';
@@ -104,5 +105,25 @@ describe('data safety contracts', () => {
   it('uses Italian and British translations with interpolation', () => {
     expect(translator('it-IT')('newNote')).toBe('Nuova nota');
     expect(translator('en-GB')('selected', { count: 2 })).toBe('2 selected');
+  });
+});
+
+describe('noteExcerpt', () => {
+  it('drops Markdown syntax and the heading used as the title', () => {
+    const content =
+      '# Jellyfin\n\nUses the **iGPU**.\n\n- [x] Mount media\n```yaml\nimage: jellyfin\n```';
+    expect(noteExcerpt({ title: '', content }, 'Untitled')).toBe(
+      'Uses the iGPU.\nMount media\nimage: jellyfin',
+    );
+  });
+
+  it('does not repeat the first line of an untitled note', () => {
+    expect(noteExcerpt({ title: '', content: 'Buy printer paper' }, 'Untitled')).toBe('');
+  });
+
+  it('keeps the first line when an explicit title differs', () => {
+    expect(
+      noteExcerpt({ title: 'Trip', content: '> Pack a [jacket](https://x.test)' }, 'Untitled'),
+    ).toBe('Pack a jacket');
   });
 });
