@@ -7,7 +7,7 @@ COPY . .
 RUN pnpm build && pnpm prune --prod
 
 FROM postgres:18-alpine AS runtime
-RUN apk add --no-cache nodejs tar && addgroup -g 10001 quickslate && adduser -D -u 10001 -G quickslate quickslate
+RUN apk add --no-cache nodejs tar su-exec && addgroup -g 10001 quickslate && adduser -D -u 10001 -G quickslate quickslate
 WORKDIR /app
 COPY --from=build --chown=quickslate:quickslate /app/node_modules ./node_modules
 COPY --from=build --chown=quickslate:quickslate /app/dist ./dist
