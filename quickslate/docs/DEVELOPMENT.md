@@ -19,7 +19,9 @@ pnpm test
 pnpm build
 ```
 
-`pnpm format` applies formatting. ESLint enforces hooks, unused code, and TypeScript conventions. Do not bypass failed checks with disabled rules or unsafe casts.
+`pnpm lint` runs ESLint, Prettier, and Knip. Knip reports unused files, exports, and dependencies; delete what it finds rather than ignoring it. `pnpm format` applies formatting. Do not bypass failed checks with disabled rules or unsafe casts.
+
+`pnpm install` installs Git hooks with Husky. The pre-commit hook runs ESLint and Prettier on staged files through lint-staged, and the commit-msg hook enforces [Conventional Commits](https://www.conventionalcommits.org/) with commitlint, for example `fix(editor): keep pending drafts on reload`.
 
 Integration tests require a disposable PostgreSQL database whose name ends in `_test`. Set `TEST_DATABASE_URL` and run `pnpm test:integration`. The suite recreates that database's public schema; it refuses other database names. It tests real SQL transactions, authentication, isolation, concurrency, Scratchpad conversion, revisions, and Trash semantics.
 
