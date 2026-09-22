@@ -6,6 +6,7 @@ const password = process.env.E2E_PASSWORD ?? 'verification-password-only';
 
 async function login(page: Page) {
   await page.goto('/');
+  await page.getByRole('button', { name: /^(Create account|Sign in)$/ }).waitFor();
   if (await page.getByLabel('Setup token', { exact: true }).isVisible()) {
     await page.getByLabel('Username', { exact: true }).fill(username);
     await page.getByLabel('Password', { exact: true }).fill(password);
