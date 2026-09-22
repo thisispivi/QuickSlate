@@ -1,4 +1,5 @@
 import { randomUUID, createHash } from 'node:crypto';
+import { fileTypeFromBuffer } from 'file-type';
 import { readFile, writeFile, unlink } from 'node:fs/promises';
 import { join } from 'node:path';
 import { zip, unzipSync, strToU8, strFromU8 } from 'fflate';
@@ -9,6 +10,7 @@ import type { Config } from './config.js';
 import type { Note, Folder, Attachment } from '../shared/contracts.js';
 import { workspaceSchema, noteTitle, uuid } from '../shared/contracts.js';
 import { transaction } from './db.js';
+import { keepNotes } from './keep-import.js';
 import { noteColumns, folderColumns, attachmentColumns, HttpError } from './rows.js';
 
 const MAX_ARCHIVE_BYTES = 250 * 1024 * 1024;
@@ -227,6 +229,71 @@ export function transferRoutes(app: FastifyInstance, db: Database, config: Confi
               );
           }
           return { count: manifest.notes.length };
+        }
+        const keep = keepNotes(files);
+        if (keep.length) {
+          for (const note of keep) {
+            const id = randomUUID();
+            const stored = note.attachments.flatMap((path) => {
+              const bytes = files[path];
+              return bytes
+                ? [
+                    {
+                      id: randomUUID(),
+                      name: safeName(path.split('/').pop() ?? 'attachment'),
+                      bytes,
+                    },
+                  ]
+                : [];
+            });
+            const content = stored.reduce(
+              (value, file) => `${value}\n\n![${file.name}](/api/attachments/${file.id})\n`,
+              note.content,
+            );
+            await client.query(
+              'INSERT INTO notes(id,user_id,title,content,tags,pinned_at,archived_at,deleted_at,created_at,updated_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)',
+              [
+                id,
+                request.userId,
+                note.title,
+                content,
+                note.tags,
+                note.pinnedAt,
+                note.archivedAt,
+                note.deletedAt,
+                note.createdAt,
+                note.updatedAt,
+              ],
+            );
+            for (const tag of note.tags)
+              await client.query(
+                'INSERT INTO tags(user_id,name) VALUES($1,$2) ON CONFLICT DO NOTHING',
+                [request.userId, tag],
+              );
+            for (const file of stored) {
+              const target = join(config.UPLOAD_DIR, file.id);
+              await writeFile(target, file.bytes, { flag: 'wx' });
+              written.push(target);
+              const detected = await fileTypeFromBuffer(file.bytes);
+              await client.query(
+                'INSERT INTO attachments(id,user_id,note_id,name,mime,size,checksum) VALUES($1,$2,$3,$4,$5,$6,$7)',
+                [
+                  file.id,
+                  request.userId,
+                  id,
+                  file.name,
+                  detected?.mime ?? 'application/octet-stream',
+                  file.bytes.length,
+                  createHash('sha256').update(file.bytes).digest('hex'),
+                ],
+              );
+              await client.query(
+                'INSERT INTO attachment_links(note_id,attachment_id) VALUES($1,$2)',
+                [id, file.id],
+              );
+            }
+          }
+          return { count: keep.length };
         }
         const folderIds = new Map<string, string>();
         let count = 0;
