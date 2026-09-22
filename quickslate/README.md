@@ -30,19 +30,19 @@ To use another port, change both `QUICKSLATE_PORT` and the port in `APP_URL`. Fo
 
 ## Configuration
 
-| Variable | Purpose | Default |
-| --- | --- | --- |
-| `APP_URL` | Exact browser origin; mandatory; HTTPS for remote production | local setup uses `http://localhost:15555` |
-| `POSTGRES_PASSWORD` | Database password; mandatory, randomly generated | none |
-| `SETUP_TOKEN` | First-account setup token; mandatory | none |
-| `QUICKSLATE_PORT` | Published application port | `15555` |
-| `POSTGRES_PATH` | Host database directory | `./data/postgres` |
-| `UPLOAD_PATH` | Host attachment directory | `./data/uploads` |
-| `BACKUP_PATH` | Host backup directory, suitable for a NAS or separate disk | `./backups` |
-| `MAX_UPLOAD_MB` | Per-file upload limit | `25` |
-| `BACKUP_INTERVAL_HOURS` | Interval between backups | `24` |
-| `BACKUP_RETENTION_DAYS` | Completed backup retention | `14` |
-| `TRUST_PROXY` | Comma-separated trusted proxy IPs/CIDRs; empty trusts none | empty |
+| Variable                | Purpose                                                      | Default                                   |
+| ----------------------- | ------------------------------------------------------------ | ----------------------------------------- |
+| `APP_URL`               | Exact browser origin; mandatory; HTTPS for remote production | local setup uses `http://localhost:15555` |
+| `POSTGRES_PASSWORD`     | Database password; mandatory, randomly generated             | none                                      |
+| `SETUP_TOKEN`           | First-account setup token; mandatory                         | none                                      |
+| `QUICKSLATE_PORT`       | Published application port                                   | `15555`                                   |
+| `POSTGRES_PATH`         | Host database directory                                      | `./data/postgres`                         |
+| `UPLOAD_PATH`           | Host attachment directory                                    | `./data/uploads`                          |
+| `BACKUP_PATH`           | Host backup directory, suitable for a NAS or separate disk   | `./backups`                               |
+| `MAX_UPLOAD_MB`         | Per-file upload limit                                        | `25`                                      |
+| `BACKUP_INTERVAL_HOURS` | Interval between backups                                     | `24`                                      |
+| `BACKUP_RETENTION_DAYS` | Completed backup retention                                   | `14`                                      |
+| `TRUST_PROXY`           | Comma-separated trusted proxy IPs/CIDRs; empty trusts none   | empty                                     |
 
 The application also accepts `DATABASE_URL`, `PORT`, `UPLOAD_DIR`, `BACKUP_DIR`, and `NODE_ENV` when run outside Compose. Compose supplies these automatically. Environment validation stops startup when required settings are missing or unsafe.
 
@@ -60,15 +60,15 @@ Open QuickSlate online once to install its application cache. Previously opened 
 
 Install through the browser's **Install app** action on Windows/Android or **Add to Home Screen** in Safari on iOS. HTTPS is required away from localhost. Text/URL sharing is supported where the browser implements Web Share Target. Browser or OS shortcuts may override app shortcuts; use the command palette when needed.
 
-| Action | Shortcut |
-| --- | --- |
-| New note | Ctrl/Cmd + N |
-| Commands | Ctrl/Cmd + K |
-| Search | Ctrl/Cmd + Shift + F |
-| Scratchpad | Ctrl/Cmd + / |
-| Pin | Ctrl/Cmd + Shift + P |
-| Archive | Ctrl/Cmd + Shift + A |
-| Trash | Ctrl/Cmd + Shift + D |
+| Action     | Shortcut             |
+| ---------- | -------------------- |
+| New note   | Ctrl/Cmd + N         |
+| Commands   | Ctrl/Cmd + K         |
+| Search     | Ctrl/Cmd + Shift + F |
+| Scratchpad | Ctrl/Cmd + /         |
+| Pin        | Ctrl/Cmd + Shift + P |
+| Archive    | Ctrl/Cmd + Shift + A |
+| Trash      | Ctrl/Cmd + Shift + D |
 
 ## Maintenance
 
