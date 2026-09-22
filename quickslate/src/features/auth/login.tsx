@@ -17,7 +17,6 @@ export function Login({ setup, onLogin }: { setup: boolean; onLogin: () => void 
         {t('appName')}
       </div>
       <section className="auth-card">
-        <span className="eyebrow">{t('welcome')}</span>
         <h1>{t(setup ? 'setupTitle' : 'loginTitle')}</h1>
         <p>{t(setup ? 'setupBody' : 'loginBody')}</p>
         <form
@@ -82,7 +81,6 @@ export function Login({ setup, onLogin }: { setup: boolean; onLogin: () => void 
           </button>
         </form>
       </section>
-      <p className="auth-footer">{t('tagline')}</p>
     </main>
   );
 }
