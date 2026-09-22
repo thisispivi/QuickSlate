@@ -14,4 +14,6 @@ Attachment references are retained across revisions and shared note copies. Unre
 
 Initial pass: quiet neutral surfaces, restrained green state indicators, native system sans-serif type, compact support panels, and one dominant editor. Density is concentrated in navigation and the formatting toolbar. Mobile shows either the note list or the editor, with a 44px touch target policy and a capture action in the bottom navigation. Motion is limited to short state transitions and disabled for reduced motion.
 
+The MDXEditor stylesheet is imported into the lowest `vendor` cascade layer so the application's semantic tokens override it in both themes. The editor also receives MDXEditor's `dark-theme` class, which reaches its portalled popups, and code blocks add the matching `cm6-theme-basic-dark` CodeMirror theme because MDXEditor hard-codes the light one. Keyboard hints are written with `Ctrl` and shown as `⌘` on Apple platforms.
+
 Taste's product UI principles govern the implementation. Marketing-page requirements such as hero imagery, AIDA sections, and display typography are inapplicable to this editing application. The interface has no sample notes or fabricated activity in a new workspace.

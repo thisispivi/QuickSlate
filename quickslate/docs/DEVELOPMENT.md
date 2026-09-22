@@ -36,6 +36,11 @@ Set `E2E_URL` (default `http://localhost:15556`) and export that instance's `SET
 
 ## Agent skills
 
-Before UI work, the implementation installed and read Taste using `pnpm dlx skills add Leonxlnx/taste-skill --skill design-taste-frontend -a codex -g -y`. Ponytail was installed with `pnpm dlx skills add DietrichGebert/ponytail --skill ponytail -a codex -g -y`. Both are discoverable under the user's `.agents/skills` directory. The existing `taste-design` skill supplies the product UI rules; the current frontend Taste package explicitly focuses on marketing surfaces, so its landing-page defaults do not govern the editor.
+Install the Taste and Ponytail skills for the coding agents in use:
 
-On a new coding environment, repeat the commands if those skills are absent. The authoritative project rules remain in `AGENTS.md` and `CODING_GUIDELINES.md`. User requirements override skill defaults, including the ban on Ponytail source comments.
+```sh
+npx skills add Leonxlnx/taste-skill --skill design-taste-frontend gpt-taste -a claude-code codex -g
+npx skills add DietrichGebert/ponytail --skill ponytail -a claude-code codex -g
+```
+
+Taste targets marketing pages, so apply only its product-relevant rules here: audit before changing, one accent, one radius scale, plain copy without em dashes, complete empty, loading, and error states, both themes, reduced motion, and mobile. The authoritative project rules remain in `AGENTS.md` and `CODING_GUIDELINES.md`. User requirements override skill defaults, including the ban on Ponytail source comments.
