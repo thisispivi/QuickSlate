@@ -9,9 +9,9 @@ services:
       - '${QUICKSLATE_PORT:-15555}:3000'
     environment: &environment
       NODE_ENV: production
-      DATABASE_URL: postgres://quickslate:${POSTGRES_PASSWORD:?Run pnpm setup first}@postgres:5432/quickslate
+      DATABASE_URL: postgres://quickslate:${POSTGRES_PASSWORD:?Run pnpm run setup first}@postgres:5432/quickslate
       APP_URL: ${APP_URL:?Set APP_URL}
-      SETUP_TOKEN: ${SETUP_TOKEN:?Run pnpm setup first}
+      SETUP_TOKEN: ${SETUP_TOKEN:?Run pnpm run setup first}
       UPLOAD_DIR: /uploads
       BACKUP_DIR: /backups
       MAX_UPLOAD_MB: ${MAX_UPLOAD_MB:-25}
@@ -45,7 +45,7 @@ services:
     environment:
       POSTGRES_DB: quickslate
       POSTGRES_USER: quickslate
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Run pnpm setup first}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Run pnpm run setup first}
     volumes:
       - ${POSTGRES_PATH:-./data/postgres}:/var/lib/postgresql
     healthcheck:
