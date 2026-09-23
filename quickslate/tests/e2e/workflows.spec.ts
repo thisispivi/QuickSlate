@@ -196,7 +196,18 @@ test('images dropped on the visual editor are inserted once', async ({ page }) =
 test('wide tables stay readable and scroll within the editor', async ({ page }) => {
   await login(page);
   const headers = Array.from({ length: 10 }, (_, index) => `Column ${index + 1}`);
-  const values = Array.from({ length: 10 }, (_, index) => `Value ${index + 1}`);
+  const values = [
+    'Amsterdam Paesi Bassi',
+    'Departure and arrival details',
+    'Booking reference ABC12345678901234567890',
+    'Train leaves at 12:30',
+    'Platform and carriage information',
+    'Hotel address and check-in time',
+    'Tickets for two passengers',
+    'Emergency contact number',
+    'Return journey on Sunday',
+    'Final notes for the itinerary',
+  ];
   await newMarkdownNote(
     page,
     `Wide table ${Date.now()}`,
@@ -214,8 +225,11 @@ test('wide tables stay readable and scroll within the editor', async ({ page }) 
       visible: element.clientWidth,
       total: element.scrollWidth,
       editor: element.closest('.visual-editor')?.getBoundingClientRect().width ?? 0,
-      cell:
-        element.querySelector('tbody td:not([data-tool-cell])')?.getBoundingClientRect().width ?? 0,
+      cells: Array.from(element.querySelectorAll('tbody td:not([data-tool-cell])')).map(
+        (cell) => cell.getBoundingClientRect().width,
+      ),
+      rowHeight:
+        element.querySelector('tbody tr:nth-child(2)')?.getBoundingClientRect().height ?? 0,
     }));
     expect(dimensions.page).toBe(dimensions.viewport);
     if (width === 2200) {
@@ -224,7 +238,18 @@ test('wide tables stay readable and scroll within the editor', async ({ page }) 
     } else {
       expect(dimensions.total).toBeGreaterThan(dimensions.visible);
     }
-    expect(dimensions.cell).toBeGreaterThanOrEqual(112);
+    expect(Math.min(...dimensions.cells)).toBeGreaterThanOrEqual(160);
+    expect(dimensions.rowHeight).toBeLessThan(180);
+    if (width === 390) {
+      const scrollLeft = await wrapper.evaluate((element) => {
+        element.scrollLeft = element.scrollWidth;
+        return element.scrollLeft;
+      });
+      expect(scrollLeft).toBeGreaterThan(0);
+      await wrapper.evaluate((element) => {
+        element.scrollLeft = 0;
+      });
+    }
     if (width === 2200 || width === 390)
       await page.screenshot({ path: `test-results/table-${width}.png` });
   }
@@ -238,6 +263,9 @@ test('wide tables stay readable and scroll within the editor', async ({ page }) 
     document.documentElement.dataset.theme = 'dark';
   });
   await expect(columnMenu).toHaveCSS('background-color', 'rgb(33, 37, 41)');
+  await page.keyboard.press('Escape');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.screenshot({ path: 'test-results/table-390-dark.png' });
   await page.setViewportSize({ width: 2200, height: 844 });
   await page.getByRole('button', { name: 'Markdown', exact: true }).click();
   const markdownWidth = await page
