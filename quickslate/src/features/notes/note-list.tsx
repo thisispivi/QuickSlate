@@ -74,14 +74,14 @@ export function NoteList({
           <PlusIcon />
         </button>
       </header>
-      <div className="search-field">
+      <div className="search-field" data-tooltip={t('searchHint')}>
         <MagnifyingGlassIcon />
         <input
           id="note-search"
           type="search"
           aria-label={t('search')}
           placeholder={t('search')}
-          title={t('searchHint')}
+          aria-description={t('searchHint')}
           value={query}
           onChange={(event) => onQuery(event.target.value)}
         />
@@ -104,7 +104,12 @@ export function NoteList({
       </div>
       {view === 'trash' && (
         <div className="trash-actions">
-          <button className="danger" onClick={onClearTrash} title={t('clearTrashHint')}>
+          <button
+            className="danger"
+            onClick={onClearTrash}
+            data-tooltip={t('clearTrashHint')}
+            aria-description={t('clearTrashHint')}
+          >
             <TrashIcon />
             {t('clearTrash')}
           </button>
@@ -124,7 +129,6 @@ export function NoteList({
               key={action}
               className="icon-button"
               aria-label={t(label)}
-              title={t(label)}
               onClick={() => onBulk(action)}
             >
               <Icon />

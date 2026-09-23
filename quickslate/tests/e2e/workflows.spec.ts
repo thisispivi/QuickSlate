@@ -32,6 +32,12 @@ test('capture, reload, search, organise, revision, archive and Trash', async ({ 
   await login(page);
   const title = `Capture ${Date.now()}`;
   await newMarkdownNote(page, title, '# A useful thought\n\nFirst saved version.');
+  const pin = page.getByRole('button', { name: 'Pin note', exact: true });
+  await expect(pin).not.toHaveAttribute('title');
+  await pin.hover();
+  await expect(page.getByRole('tooltip')).toHaveText('Pin note');
+  await page.locator('.search-field').hover();
+  await expect(page.getByRole('tooltip')).toHaveText('Search words, folder:name or tag:name');
   await page.reload();
   await expect(page.getByRole('textbox', { name: 'Markdown', exact: true })).toHaveValue(
     '# A useful thought\n\nFirst saved version.',
@@ -56,6 +62,8 @@ test('capture, reload, search, organise, revision, archive and Trash', async ({ 
   await page.getByRole('searchbox', { name: 'Search notes' }).fill(title);
   await expect(page.locator('.note-row-title').filter({ hasText: title })).toBeVisible();
   await page.getByRole('button', { name: 'Version history', exact: true }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Close' }).hover();
+  await expect(page.getByRole('dialog').getByRole('tooltip')).toHaveText('Close');
   await page.locator('.history-list button').first().click();
   await expect(page.locator('.revision-preview pre')).toContainText('First saved version');
   await page.getByRole('button', { name: 'Restore this version' }).click();

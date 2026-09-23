@@ -99,7 +99,9 @@ export function Sidebar({
               {hasChildren ? (
                 <button
                   className="folder-toggle"
-                  aria-label={folder.name}
+                  aria-label={t(isCollapsed ? 'expandFolder' : 'collapseFolder', {
+                    name: folder.name,
+                  })}
                   aria-expanded={!isCollapsed}
                   onClick={() => onCollapse(folder.id)}
                 >

@@ -33,6 +33,7 @@ import { BulkDialog } from './features/notes/bulk-dialog';
 import { DeleteForeverDialog } from './features/notes/delete-forever-dialog';
 import { ShortcutsDialog } from './features/notes/shortcuts-dialog';
 import { visibleNotes } from './features/notes/visible-notes';
+import { Tooltip } from './components/tooltip';
 
 type Bootstrap = z.infer<typeof bootstrapSchema>;
 const colourScheme = matchMedia('(prefers-color-scheme: dark)');
@@ -96,6 +97,7 @@ export default function App() {
   }, [theme, preferences.locale]);
   return (
     <LocaleContext.Provider value={preferences.locale}>
+      <Tooltip />
       {bootstrap ? (
         <Workspace
           key={bootstrap.user.id}

@@ -199,7 +199,6 @@ export function NotePanel({
         <div
           className={`sync-state ${['syncError', 'storageError', 'sessionExpired'].includes(status) ? 'error' : ''}`}
           role="status"
-          title={t(status)}
         >
           {status === 'saved' ? (
             <CheckIcon />
@@ -215,7 +214,6 @@ export function NotePanel({
             <button
               className={`icon-button ${note.pinnedAt ? 'is-pinned' : ''}`}
               aria-label={t(note.pinnedAt ? 'unpin' : 'pin')}
-              title={t(note.pinnedAt ? 'unpin' : 'pin')}
               onClick={() => change({ pinnedAt: note.pinnedAt ? null : new Date().toISOString() })}
             >
               <PushPinIcon weight={note.pinnedAt ? 'fill' : 'regular'} />
@@ -296,7 +294,6 @@ export function NotePanel({
           <button
             className="icon-button"
             aria-label={t('revisions')}
-            title={t('revisions')}
             onClick={() => setHistory(true)}
           >
             <ClockCounterClockwiseIcon />
@@ -463,7 +460,6 @@ export function NotePanel({
                     <button
                       className="icon-button"
                       aria-label={`${t('deleteAttachment')}: ${file.name}`}
-                      title={t('deleteAttachment')}
                       onClick={() => setRemoving(file)}
                     >
                       <TrashIcon />
@@ -480,7 +476,6 @@ export function NotePanel({
           <button
             className="icon-button"
             aria-label={t('addAttachment')}
-            title={t('addAttachment')}
             disabled={uploading || Boolean(note.deletedAt)}
             onClick={() => input.current?.click()}
           >
@@ -489,7 +484,6 @@ export function NotePanel({
           <button
             className="icon-button"
             aria-label={t('linkNote')}
-            title={t('linkNote')}
             onClick={() => setLinkQuery('')}
           >
             <LinkIcon />
