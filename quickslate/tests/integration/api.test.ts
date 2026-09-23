@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { randomUUID } from 'node:crypto';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { access, mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { FastifyInstance } from 'fastify';
@@ -300,5 +300,43 @@ describe.skipIf(!databaseUrl)('real PostgreSQL API', () => {
     });
     expect(download.statusCode).toBe(200);
     expect(download.headers['content-type']).toBe('image/png');
+  });
+  it('deletes an attachment only after no note uses it', async () => {
+    const note = blankNote();
+    const save = (content: string, baseVersion: number) =>
+      app.inject({
+        method: 'PUT',
+        url: `/api/notes/${note.id}`,
+        headers: headers(),
+        payload: { ...note, content, baseVersion, mutationId: randomUUID() },
+      });
+    expect((await save('Receipt', 0)).statusCode).toBe(200);
+    const boundary = 'attachmentboundary';
+    const upload = await app.inject({
+      method: 'POST',
+      url: `/api/notes/${note.id}/attachments`,
+      headers: { ...headers(), 'content-type': `multipart/form-data; boundary=${boundary}` },
+      payload: `--${boundary}\r\nContent-Disposition: form-data; name="file"; filename="receipt.txt"\r\nContent-Type: text/plain\r\n\r\nPaid\r\n--${boundary}--\r\n`,
+    });
+    expect(upload.statusCode).toBe(200);
+    const id = (upload.json() as { id: string }).id;
+    expect((await save(`Receipt [receipt.txt](/api/attachments/${id})`, 1)).statusCode).toBe(200);
+    const remove = () =>
+      app.inject({
+        method: 'DELETE',
+        url: `/api/attachments/${id}`,
+        headers: headers(),
+        payload: {},
+      });
+    const inUse = await remove();
+    expect(inUse.statusCode).toBe(409);
+    expect(inUse.json()).toEqual({ error: 'attachmentInUse' });
+    expect((await save('Receipt', 2)).statusCode).toBe(200);
+    expect((await remove()).statusCode).toBe(200);
+    expect(
+      (await app.inject({ url: `/api/attachments/${id}`, headers: headers() })).statusCode,
+    ).toBe(404);
+    await expect(access(join(uploads, id))).rejects.toThrow();
+    expect((await remove()).statusCode).toBe(404);
   });
 });

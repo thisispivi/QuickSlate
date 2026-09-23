@@ -31,6 +31,8 @@
     "@mdxeditor/editor": "^4.2.5",
     "@node-rs/argon2": "^2.2.1",
     "@phosphor-icons/react": "^2.1.10",
+    "@radix-ui/react-select": "2.3.7",
+    "circle-flags": "2.8.3",
     "cm6-theme-basic-dark": "0.2.0",
     "fastify": "^5.12.5",
     "fflate": "^0.8.3",

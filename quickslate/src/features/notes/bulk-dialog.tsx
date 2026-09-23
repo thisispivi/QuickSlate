@@ -1,4 +1,8 @@
+import { useState } from 'react';
+import { FolderIcon, TrayIcon } from '@phosphor-icons/react';
 import { Dialog } from '../../components/dialog';
+import { Select } from '../../components/select';
+import { folderOptions } from './folder-options';
 import { useI18n } from '../../i18n/context';
 import type { Folder, NoteFields } from '../../shared/contracts';
 
@@ -16,28 +20,35 @@ export function BulkDialog({
   onSubmit: (fields: Partial<NoteFields>) => void;
 }) {
   const { t } = useI18n();
+  const [folderId, setFolderId] = useState('');
   return (
     <Dialog title={t(kind === 'move' ? 'bulkMove' : 'bulkTag')} onClose={onClose}>
       <form
         onSubmit={(event) => {
           event.preventDefault();
           const value = String(new FormData(event.currentTarget).get('value'));
-          onSubmit(kind === 'move' ? { folderId: value || null } : { tags: [value] });
+          onSubmit(kind === 'move' ? { folderId: folderId || null } : { tags: [value] });
         }}
       >
         <label>
           {t(kind === 'move' ? 'moveTo' : 'tagName')}
           {kind === 'move' ? (
-            <select name="value" aria-label={t('moveTo')}>
-              <option value="">{t('inbox')}</option>
-              {folders
-                .filter((folder) => !folder.deletedAt)
-                .map((folder) => (
-                  <option key={folder.id} value={folder.id}>
-                    {folder.name}
-                  </option>
-                ))}
-            </select>
+            <Select
+              label={t('moveTo')}
+              value={folderId}
+              onChange={setFolderId}
+              options={[
+                { value: '', label: t('inbox'), icon: <TrayIcon /> },
+                ...folderOptions(folders, (folder) => !folder.deletedAt).map(
+                  ({ folder, depth }) => ({
+                    value: folder.id,
+                    label: folder.name,
+                    depth,
+                    icon: <FolderIcon />,
+                  }),
+                ),
+              ]}
+            />
           ) : (
             <input name="value" required maxLength={60} list="bulk-tags" />
           )}

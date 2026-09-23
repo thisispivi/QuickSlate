@@ -43,9 +43,8 @@ test('capture, reload, search, organise, revision, archive and Trash', async ({ 
   await page.getByRole('button', { name: 'New folder', exact: true }).click();
   await page.getByLabel('Folder name').fill(`Projects ${title}`);
   await page.getByRole('button', { name: 'Create', exact: true }).click();
-  await page
-    .getByLabel('Move to folder', { exact: true })
-    .selectOption({ label: `Projects ${title}` });
+  await page.getByRole('combobox', { name: 'Move to folder', exact: true }).click();
+  await page.getByRole('option', { name: `Projects ${title}` }).click();
   await page.getByRole('combobox', { name: 'Add a tag', exact: true }).fill('ideas');
   await page.getByRole('combobox', { name: 'Add a tag', exact: true }).press('Enter');
   await page.getByRole('button', { name: 'Pin note', exact: true }).click();
@@ -186,6 +185,25 @@ test('images dropped on the visual editor are inserted once', async ({ page }) =
   expect(source.match(/\/api\/attachments\//g)).toHaveLength(2);
 });
 
+test('attachments removed from a note can be deleted permanently', async ({ page }) => {
+  await login(page);
+  await newMarkdownNote(page, `Receipts ${Date.now()}`, 'Receipts');
+  await page
+    .locator('input[type=file]')
+    .setInputFiles([{ name: 'receipt.txt', mimeType: 'text/plain', buffer: Buffer.from('Paid') }]);
+  const source = page.getByRole('textbox', { name: 'Markdown', exact: true });
+  await expect(source).toHaveValue(/receipt\.txt/);
+  const row = page.locator('.attachment-row', { hasText: 'receipt.txt' });
+  await expect(row.getByRole('button', { name: /Delete attachment/ })).toHaveCount(0);
+  await source.fill('Receipts');
+  await expect(page.locator('.sync-state')).toHaveText('Saved');
+  await expect(row).toContainText('Not in this note');
+  await row.getByRole('button', { name: /Delete attachment/ }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Delete permanently' }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'Attachment deleted' })).toBeVisible();
+  await expect(row).toHaveCount(0);
+});
+
 test('desktop and mobile visual review, dark theme, Italian and commands', async ({ page }) => {
   await login(page);
   await newMarkdownNote(
@@ -203,7 +221,8 @@ test('desktop and mobile visual review, dark theme, Italian and commands', async
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
   await page.screenshot({ path: 'test-results/desktop-dark.png', fullPage: true });
   await page.getByRole('button', { name: 'Settings', exact: true }).click();
-  await page.getByLabel('Language', { exact: true }).selectOption('it-IT');
+  await page.getByRole('combobox', { name: 'Language', exact: true }).click();
+  await page.getByRole('option', { name: 'Italiano' }).click();
   await expect(page.getByRole('heading', { name: 'Impostazioni' })).toBeVisible();
   await page.getByRole('button', { name: 'Chiudi', exact: true }).click();
   await page.setViewportSize({ width: 390, height: 844 });
@@ -212,7 +231,8 @@ test('desktop and mobile visual review, dark theme, Italian and commands', async
   await page.getByRole('button', { name: 'Torna alle note' }).click();
   await page.getByRole('button', { name: 'Apri navigazione' }).click();
   await page.getByRole('button', { name: 'Impostazioni', exact: true }).click();
-  await page.getByLabel('Lingua', { exact: true }).selectOption('en-GB');
+  await page.getByRole('combobox', { name: 'Lingua', exact: true }).click();
+  await page.getByRole('option', { name: 'English (UK)' }).click();
   await page.getByRole('button', { name: 'Light', exact: true }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Close', exact: true }).click();
   await page.getByRole('button', { name: 'Hide navigation', exact: true }).click();

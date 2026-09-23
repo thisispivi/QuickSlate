@@ -820,13 +820,131 @@
     min-height: 28px;
     flex-wrap: wrap;
   }
-  .note-metadata > select {
-    background: transparent;
-    padding: 3px 18px 3px 0;
+  .select-trigger {
+    display: inline-flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    min-width: 0;
+    padding: 10px 12px;
+    color: var(--text);
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 7px;
+    text-align: left;
+  }
+  .select-trigger:hover {
+    background: var(--surface);
+    border-color: var(--faint);
+  }
+  .select-trigger > span:first-child {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .select-caret svg {
+    width: 14px;
+    height: 14px;
     color: var(--muted);
+  }
+  .select-trigger.metadata-select {
+    max-width: 200px;
+    gap: 5px;
+    padding: 3px 6px;
+    margin-left: -6px;
     font-size: 11px;
+    color: var(--muted);
+    background: transparent;
     border: 0;
-    max-width: 170px;
+  }
+  .select-trigger.metadata-select:hover {
+    color: var(--text);
+    background: var(--hover);
+  }
+  .select-trigger.metadata-select svg {
+    width: 13px;
+    height: 13px;
+  }
+  .select-content,
+  [class*='_toolbarNodeKindSelectContainer_'],
+  [class*='_toolbarCodeBlockLanguageSelectContent_'],
+  [class*='_toolbarButtonDropdownContainer_'],
+  [class*='_selectContainer_'] {
+    z-index: 20;
+    min-width: max(var(--radix-select-trigger-width), 160px);
+    max-height: min(340px, var(--radix-select-content-available-height));
+    padding: 4px;
+    font-size: 13px;
+    color: var(--text);
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    box-shadow: var(--shadow);
+    filter: none;
+  }
+  .select-item,
+  [class*='_toolbarNodeKindSelectItem_'],
+  [class*='_selectItem_'] {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 32px;
+    padding: 6px 10px;
+    border-radius: 5px;
+    color: var(--text);
+    background: transparent;
+    cursor: default;
+    outline: none;
+    user-select: none;
+  }
+  .select-item[data-highlighted],
+  [class*='_toolbarNodeKindSelectItem_'][data-highlighted],
+  [class*='_selectItem_'][data-highlighted] {
+    background: var(--hover);
+  }
+  .select-item[data-state='checked'],
+  [class*='_toolbarNodeKindSelectItem_'][data-state='checked'],
+  [class*='_selectItem_'][data-state='checked'] {
+    color: var(--text);
+    background: transparent;
+    font-weight: 600;
+  }
+  [class*='_toolbarNodeKindSelectItem_'][data-state='checked'][data-highlighted],
+  [class*='_selectItem_'][data-state='checked'][data-highlighted] {
+    background: var(--hover);
+  }
+  .editor-panel .mdxeditor-toolbar button[role='combobox'][data-state='open'] {
+    filter: none;
+    border-radius: 6px;
+    background: var(--hover);
+  }
+  .select-item-text {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+  }
+  .select-item-text svg {
+    width: 16px;
+    height: 16px;
+    color: var(--muted);
+  }
+  .select-check {
+    display: inline-flex;
+    margin-left: auto;
+    padding-left: 12px;
+    color: var(--accent);
+  }
+  .select-check svg {
+    width: 14px;
+    height: 14px;
+  }
+  .flag {
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    flex-shrink: 0;
   }
   .metadata-divider {
     width: 1px;
@@ -1132,6 +1250,21 @@
   .attachments small {
     color: var(--muted);
   }
+  .attachment-row {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+  .attachment-row a {
+    flex: 1;
+    min-width: 0;
+  }
+  .attachments em {
+    font-style: normal;
+    font-size: 11px;
+    color: var(--muted);
+    white-space: nowrap;
+  }
   .note-banner {
     padding: 10px 24px;
     background: var(--accent-soft);
@@ -1329,11 +1462,12 @@
     color: var(--muted);
     font-size: 11px;
   }
-  .settings-content .button,
-  .settings-content > button,
-  .button-row button {
-    background: var(--hover);
+  .settings-content .button {
+    justify-self: start;
     font-size: 12px;
+  }
+  .button:hover {
+    background: var(--selected);
   }
   .theme-options {
     display: grid;
@@ -1906,10 +2040,15 @@
       gap: 8px;
       margin-top: 13px;
     }
-    .note-metadata > select {
+    .select-trigger.metadata-select {
       font-size: 12px;
-      max-width: 140px;
+      max-width: 160px;
       min-height: 32px;
+    }
+    .select-item,
+    [class*='_toolbarNodeKindSelectItem_'],
+    [class*='_selectItem_'] {
+      min-height: 44px;
     }
     .tag-input {
       font-size: 12px;
