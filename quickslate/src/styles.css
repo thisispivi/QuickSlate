@@ -774,8 +774,7 @@
     scroll-behavior: auto;
   }
   .note-title-area {
-    max-width: 760px;
-    margin: 0 auto 25px;
+    margin: 0 0 25px;
   }
   .note-title-area h1 {
     font-size: 32px;
@@ -991,8 +990,7 @@
   .markdown-editor {
     display: block;
     width: 100%;
-    max-width: 760px;
-    margin: 0 auto;
+    margin: 0;
     min-height: 60vh;
     height: auto;
     resize: vertical;
@@ -1006,8 +1004,7 @@
     tab-size: 2;
   }
   .visual-editor {
-    max-width: 760px;
-    margin: 0 auto;
+    width: 100%;
   }
   .editor-panel .mdxeditor {
     color: var(--text);
@@ -1387,8 +1384,7 @@
     height: 16px;
   }
   .attachments {
-    max-width: 760px;
-    margin: 30px auto 0;
+    margin: 30px 0 0;
     padding-top: 20px;
     border-top: 1px solid var(--line);
   }
