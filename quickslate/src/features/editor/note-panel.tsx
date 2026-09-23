@@ -119,14 +119,21 @@ export function NotePanel({
     }
   }
   async function attach(files: FileList | File[]) {
+    let previousImage = false;
     for (const file of Array.from(files)) {
       try {
         const url = await upload(file);
+        const image = file.type.startsWith('image/');
+        const link = `${image ? '!' : ''}[${file.name.replace(/[[\]\\]/g, '')}](${url})`;
         const current = currentNote.current;
         if (current)
           store.edit(current, {
-            content: `${current.content}\n\n${file.type.startsWith('image/') ? '!' : ''}[${file.name.replace(/[[\]\\]/g, '')}](${url})\n`,
+            content:
+              image && previousImage
+                ? `${current.content.trimEnd()} ${link}\n`
+                : `${current.content}\n\n${link}\n`,
           });
+        previousImage = image;
       } catch {
         notify(t(navigator.onLine ? 'attachmentFailure' : 'uploadOffline'));
       }
