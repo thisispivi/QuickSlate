@@ -12,6 +12,8 @@ Images that share a Markdown paragraph render as one row in the visual editor; i
 
 The note list refreshes every 20 seconds in the background. Only a change of view, filter or search shows the loading state or clears the list on failure, so background refreshes never replace visible content.
 
+Bugsink reporting is optional and server-side. It captures unexpected request and startup failures with stack locations but strips messages and request data because note content or credentials can surface in exception text. Browser errors and the separate backup worker are not sent; extending coverage requires similarly strict redaction at those boundaries.
+
 Google Keep Takeout archives are read as one JSON document per note beside its attachment files. Keep colours, note ordering and sharing data have no QuickSlate equivalent and are dropped; everything else becomes an ordinary note.
 
 Attachment references are retained across revisions and shared note copies, so removing an image from a note does not delete its file. The note's attachment list marks files its current text no longer uses and offers permanent deletion. The server refuses while any note's current text, including notes in Trash, still refers to the file; earlier revisions that showed it lose it, which the confirmation states. Metadata is deleted in a transaction, then the file is unlinked while the backup lock is held in shared mode, so a backup never copies a half-deleted upload. Blobs left by permanent note deletion still remain on disk for a future audited garbage-collection command. There is no automatic Trash cleanup.
