@@ -255,11 +255,15 @@ test('wide tables stay readable and scroll within the editor', async ({ page }) 
   await expect(columnMenu).toBeVisible();
   await expect(columnMenu).toHaveCSS('background-color', 'rgb(255, 255, 255)');
   await expect(columnMenu.locator("[class*='popoverArrow']")).toHaveCSS('display', 'none');
-  await page.evaluate(() => {
-    document.documentElement.dataset.theme = 'dark';
-  });
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Control+k');
+  await page.getByRole('combobox', { name: 'Type a command…' }).fill('theme');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  await wrapper.locator("thead button[class*='tableColumnEditorTrigger']").first().click();
   await expect(columnMenu).toHaveCSS('background-color', 'rgb(33, 37, 41)');
   await page.keyboard.press('Escape');
+  await page.getByRole('heading', { name: /^Wide table/ }).hover();
   await page.setViewportSize({ width: 390, height: 844 });
   await page.screenshot({ path: 'test-results/table-390-dark.png' });
   await page.setViewportSize({ width: 2200, height: 844 });
