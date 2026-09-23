@@ -219,6 +219,16 @@ test('wide tables stay readable and scroll within the editor', async ({ page }) 
     expect(dimensions.total).toBeGreaterThan(dimensions.visible);
     expect(dimensions.cell).toBeGreaterThanOrEqual(112);
   }
+  await page.setViewportSize({ width: 1280, height: 844 });
+  await wrapper.locator("thead button[class*='tableColumnEditorTrigger']").first().click();
+  const columnMenu = page.locator("[class*='tableColumnEditorPopoverContent']");
+  await expect(columnMenu).toBeVisible();
+  await expect(columnMenu).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+  await expect(columnMenu.locator("[class*='popoverArrow']")).toHaveCSS('display', 'none');
+  await page.evaluate(() => {
+    document.documentElement.dataset.theme = 'dark';
+  });
+  await expect(columnMenu).toHaveCSS('background-color', 'rgb(33, 37, 41)');
 });
 
 test('attachments removed from a note can be deleted permanently', async ({ page }) => {

@@ -1286,6 +1286,42 @@
   .prose-editor table[class*='tableEditor'] tfoot th {
     height: 24px;
   }
+  [class*='tableColumnEditorPopoverContent'] {
+    padding: 5px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: var(--surface);
+    box-shadow: var(--shadow);
+    color: var(--text);
+    filter: none;
+  }
+  [class*='tableColumnEditorToolbar'] {
+    gap: 3px;
+  }
+  [class*='tableColumnEditorToolbar'] button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 30px;
+    height: 30px;
+    padding: 5px;
+    border-radius: 5px;
+    color: var(--muted);
+    cursor: pointer;
+  }
+  [class*='tableColumnEditorToolbar'] button:hover,
+  [class*='tableColumnEditorToolbar'] button[data-state='on'] {
+    background: var(--hover);
+    color: var(--text);
+  }
+  [class*='tableColumnEditorToolbar'] [role='separator'] {
+    width: 1px;
+    margin: 4px;
+    background: var(--line);
+  }
+  [class*='tableColumnEditorPopoverContent'] [class*='popoverArrow'] {
+    display: none !important;
+  }
   .prose-editor hr {
     border: 0;
     border-top: 1px solid var(--line);
@@ -2245,6 +2281,10 @@
     .editor-panel .mdxeditor-toolbar svg {
       width: 19px;
       height: 19px;
+    }
+    [class*='tableColumnEditorToolbar'] button {
+      width: 44px;
+      height: 44px;
     }
     .prose-editor {
       font-size: 16px;
