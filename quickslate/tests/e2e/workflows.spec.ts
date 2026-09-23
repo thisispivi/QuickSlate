@@ -159,6 +159,33 @@ test('images attached together share one Markdown paragraph and one row', async 
   expect(first).toBe(second);
 });
 
+test('images dropped on the visual editor are inserted once', async ({ page }) => {
+  await login(page);
+  await newMarkdownNote(page, `Dropped ${Date.now()}`, 'Dropped photos');
+  await page.getByRole('button', { name: 'Visual', exact: true }).click();
+  const editor = page.locator('.prose-editor');
+  await editor.click();
+  await editor.dispatchEvent('drop', {
+    dataTransfer: await page.evaluateHandle(() => {
+      const pixel = Uint8Array.from(
+        atob(
+          'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGNgYPgPAAEDAQAIicLsAAAAAElFTkSuQmCC',
+        ),
+        (character) => character.charCodeAt(0),
+      );
+      const transfer = new DataTransfer();
+      for (const name of ['one.png', 'two.png'])
+        transfer.items.add(new File([pixel], name, { type: 'image/png' }));
+      return transfer;
+    }),
+  });
+  await expect(page.locator('.prose-editor img')).toHaveCount(2);
+  await expect(page.locator('.sync-state')).toHaveText('Saved');
+  await page.getByRole('button', { name: 'Markdown', exact: true }).click();
+  const source = await page.getByRole('textbox', { name: 'Markdown', exact: true }).inputValue();
+  expect(source.match(/\/api\/attachments\//g)).toHaveLength(2);
+});
+
 test('desktop and mobile visual review, dark theme, Italian and commands', async ({ page }) => {
   await login(page);
   await newMarkdownNote(
