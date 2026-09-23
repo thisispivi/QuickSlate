@@ -170,8 +170,9 @@ export function NotePanel({
       }}
       onDragLeave={(event) => event.currentTarget.classList.remove('file-drop')}
       onDrop={(event) => {
-        event.preventDefault();
         event.currentTarget.classList.remove('file-drop');
+        if (event.defaultPrevented) return;
+        event.preventDefault();
         if (event.dataTransfer.files.length) void attach(event.dataTransfer.files);
       }}
     >
