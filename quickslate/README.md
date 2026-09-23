@@ -55,7 +55,7 @@ Use Settings → Your data to import `.md` files, a Markdown folder hierarchy, a
 
 Exports are portable snapshots, not disaster-recovery backups. Revision history and account data are included in server backups. ZIP operations have a 250 MiB uncompressed safety limit; large workspaces should export individual folders or use server backups.
 
-Trash never expires. Permanent deletion is available only from Trash with confirmation. Folder deletion moves its descendant folders and active notes to Trash; restoration restores the items deleted in that operation.
+Trash never expires. Permanent deletion is available only from Trash with confirmation. Clear Trash permanently removes every trashed note and folder in one operation. Folder deletion moves its descendant folders and active notes to Trash; restoration restores the items deleted in that operation.
 
 ## Offline and mobile
 

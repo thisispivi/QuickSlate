@@ -11,9 +11,11 @@ import {
   NotePencilIcon,
 } from '@phosphor-icons/react';
 import type { NoteSummary } from '../../shared/contracts';
+import type { Folder } from '../../shared/contracts';
 import { noteExcerpt, noteTitle } from '../../shared/contracts';
 import { useI18n } from '../../i18n/context';
 import type { View } from './sidebar';
+import { TrashedFolders } from './trashed-folders';
 
 export function NoteList({
   title,
@@ -32,6 +34,9 @@ export function NoteList({
   onSelect,
   onBulk,
   offline,
+  folders,
+  onRestoreFolder,
+  onClearTrash,
 }: {
   title: string;
   view: View;
@@ -49,6 +54,9 @@ export function NoteList({
   onSelect: (id: string) => void;
   onBulk: (action: 'move' | 'tag' | 'archive' | 'trash') => void;
   offline: boolean;
+  folders: Folder[];
+  onRestoreFolder: (id: string) => void;
+  onClearTrash: () => void;
 }) {
   const { t, locale } = useI18n();
   return (
@@ -94,6 +102,14 @@ export function NoteList({
           <CheckSquareIcon />
         </button>
       </div>
+      {view === 'trash' && (
+        <div className="trash-actions">
+          <button className="danger" onClick={onClearTrash} title={t('clearTrashHint')}>
+            <TrashIcon />
+            {t('clearTrash')}
+          </button>
+        </div>
+      )}
       {selected.size > 0 && (
         <div className="bulk-toolbar">
           {(
@@ -118,6 +134,7 @@ export function NoteList({
       )}
       {offline && <p className="list-offline">{t('localSearch')}</p>}
       <div className="note-list" aria-busy={loading}>
+        {view === 'trash' && <TrashedFolders folders={folders} onRestore={onRestoreFolder} />}
         {notes.map((note) => (
           <div
             key={note.id}
@@ -162,33 +179,35 @@ export function NoteList({
             </button>
           </div>
         ))}
-        {!loading && !notes.length && (
-          <div className="list-empty">
-            <NotePencilIcon />
-            <h2>
-              {t(
-                query
-                  ? 'emptySearch'
-                  : view === 'trash'
-                    ? 'emptyTrash'
-                    : view === 'archive'
-                      ? 'emptyArchive'
-                      : 'emptyTitle',
-              )}
-            </h2>
-            <p>
-              {t(
-                query
-                  ? 'emptySearchBody'
-                  : view === 'trash'
-                    ? 'trashHint'
-                    : view === 'archive'
-                      ? 'archiveHint'
-                      : 'emptyBody',
-              )}
-            </p>
-          </div>
-        )}
+        {!loading &&
+          !notes.length &&
+          !(view === 'trash' && folders.some((folder) => folder.deletedAt)) && (
+            <div className="list-empty">
+              <NotePencilIcon />
+              <h2>
+                {t(
+                  query
+                    ? 'emptySearch'
+                    : view === 'trash'
+                      ? 'emptyTrash'
+                      : view === 'archive'
+                        ? 'emptyArchive'
+                        : 'emptyTitle',
+                )}
+              </h2>
+              <p>
+                {t(
+                  query
+                    ? 'emptySearchBody'
+                    : view === 'trash'
+                      ? 'trashHint'
+                      : view === 'archive'
+                        ? 'archiveHint'
+                        : 'emptyBody',
+                )}
+              </p>
+            </div>
+          )}
         {loading && !notes.length && (
           <div className="loading-state" role="status">
             {t('loading')}

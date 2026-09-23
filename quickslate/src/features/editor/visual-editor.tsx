@@ -83,7 +83,12 @@ export default function VisualEditor({
         contentEditableClassName="prose-editor"
         placeholder={t('editorPlaceholder')}
         translation={(key, fallback, values) => {
-          let result = locale === 'it-IT' ? (editorItalian[key] ?? fallback) : fallback;
+          let result =
+            locale === 'it-IT'
+              ? (editorItalian[key] ?? fallback)
+              : key === 'uploadImage.dialogTitle'
+                ? 'Image details'
+                : fallback;
           if (values)
             for (const [name, value] of Object.entries(values))
               result = result.replaceAll(`{{${name}}}`, String(value));

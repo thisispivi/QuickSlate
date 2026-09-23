@@ -36,6 +36,7 @@ export const editorItalian: Record<string, string> = {
   'imageEditor.title': 'Titolo',
   'imageEditor.save': 'Applica',
   'imageEditor.cancel': 'Annulla',
+  'uploadImage.dialogTitle': 'Dettagli immagine',
   'table.deleteTable': 'Elimina tabella',
   'table.insertRowAbove': 'Inserisci riga sopra',
   'table.insertRowBelow': 'Inserisci riga sotto',

@@ -4,11 +4,13 @@ import { useI18n } from '../../i18n/context';
 export function DeleteForeverDialog({
   title,
   body,
+  confirmLabel,
   onCancel,
   onConfirm,
 }: {
   title?: string;
   body?: string;
+  confirmLabel?: string;
   onCancel: () => void;
   onConfirm: () => void;
 }) {
@@ -21,7 +23,7 @@ export function DeleteForeverDialog({
           {t('cancel')}
         </button>
         <button className="danger-button" onClick={onConfirm}>
-          {t('deleteForever')}
+          {confirmLabel ?? t('deleteForever')}
         </button>
       </div>
     </Dialog>

@@ -4,6 +4,10 @@ QuickSlate is one application: Vite builds a React browser client; Fastify serve
 
 Markdown is the portable editor representation. MDXEditor supplies visual editing; a source textarea preserves arbitrary Markdown. The UI loads full bodies only for opened notes. List and full-text search requests are bounded. PostgreSQL indexes note text; folder and tag filters remain metadata.
 
+Wide visual-editor tables keep readable cell widths and scroll horizontally within the editor. The Markdown source remains unchanged and portable.
+
+Trash retains notes and folders until explicit permanent deletion. Clear Trash deletes an account's trashed notes and folders in one transaction, preserving active content and other accounts' data.
+
 IndexedDB stores opened notes and pending changes per account. An immediate localStorage recovery journal closes the asynchronous IndexedDB write window. Server saves use optimistic versions and a stable mutation ID. The server preserves conflicting submissions as separate notes and revisions. Clients reconcile acknowledgements against the exact draft sent, retaining edits made during a request. Web Locks serialise synchronisation across tabs; server versions remain the final defence across devices.
 
 Authentication is local and registration closes after the first account. Initial setup requires the operator's one-time setup token. Passwords use Argon2id, sessions are random HttpOnly cookies whose hashes are stored server-side. Unsafe methods require an exact configured origin and a custom header. Each query enforces account ownership.

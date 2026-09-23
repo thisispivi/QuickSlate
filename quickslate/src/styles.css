@@ -1126,6 +1126,92 @@
     max-width: 100%;
     border-radius: 8px;
   }
+  .prose-editor [class*='editImageToolbar'] {
+    gap: 3px;
+    padding: 4px;
+    border-radius: 0 8px 0 8px;
+    background: var(--surface);
+    box-shadow: var(--shadow);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.16s ease;
+  }
+  .prose-editor [class*='imageWrapper']:hover [class*='editImageToolbar'],
+  .prose-editor [class*='imageWrapper']:focus-within [class*='editImageToolbar'],
+  .prose-editor [class*='imageWrapper']:has([class*='focusedImage']) [class*='editImageToolbar'] {
+    opacity: 1;
+    pointer-events: auto;
+  }
+  .prose-editor [class*='editImageToolbar'] button {
+    width: 28px;
+    height: 28px;
+    padding: 5px;
+    color: var(--muted);
+    background: transparent;
+  }
+  .prose-editor [class*='editImageToolbar'] button:hover {
+    color: var(--text);
+    background: var(--hover);
+  }
+  .prose-editor [class*='editImageToolbar'] svg {
+    width: 15px;
+    height: 15px;
+  }
+  .mdxeditor-popup-container [class*='dialogOverlay'] {
+    background: #131b2755;
+    opacity: 1;
+  }
+  .mdxeditor-popup-container [class*='dialogContent']:has(form[class*='multiFieldForm']) {
+    display: block;
+    width: min(440px, calc(100vw - 32px));
+    max-height: min(85dvh, 800px);
+    overflow-y: auto;
+    padding: 24px;
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    color: var(--text);
+    background: var(--surface);
+    box-shadow: var(--shadow);
+  }
+  .mdxeditor-popup-container [class*='dialogContent']:has(form[class*='multiFieldForm']) > h2 {
+    margin-bottom: 20px;
+    font-size: 19px;
+    letter-spacing: -0.4px;
+  }
+  .mdxeditor-popup-container form[class*='multiFieldForm'] {
+    width: 100%;
+    padding: 0;
+    gap: 16px;
+  }
+  .mdxeditor-popup-container form[class*='multiFieldForm'] [class*='formField'] {
+    gap: 7px;
+  }
+  .mdxeditor-popup-container form[class*='multiFieldForm'] label {
+    color: var(--muted);
+    font-size: 12px;
+  }
+  .mdxeditor-popup-container form[class*='multiFieldForm'] input {
+    width: 100%;
+    min-height: 40px;
+    padding: 9px 11px;
+    border: 1px solid var(--line);
+    border-radius: 7px;
+    color: var(--text);
+    background: var(--canvas);
+    font-size: 13px;
+  }
+  .mdxeditor-popup-container form[class*='multiFieldForm'] input[type='file'] {
+    padding: 7px;
+  }
+  .mdxeditor-popup-container form[class*='multiFieldForm'] button {
+    min-height: 38px;
+    border-radius: 7px;
+    font-size: 12px;
+  }
+  .mdxeditor-popup-container form[class*='multiFieldForm'] button[type='submit'] {
+    color: var(--surface);
+    background: var(--text);
+  }
   .prose-editor p:has(> [data-lexical-decorator] ~ [data-lexical-decorator] img) {
     display: flex;
     gap: 8px;
@@ -1146,14 +1232,56 @@
     width: 100%;
     height: auto;
   }
-  .prose-editor table {
-    border-collapse: collapse;
+  .prose-editor > [data-lexical-decorator]:has(> table[class*='tableEditor']) {
+    display: block;
     max-width: 100%;
+    margin: 18px 0 24px;
+    overflow-x: auto;
+    overscroll-behavior-inline: contain;
   }
-  .prose-editor td,
-  .prose-editor th {
+  .prose-editor table[class*='tableEditor'] {
+    table-layout: auto;
+    width: max-content;
+    min-width: 100%;
+    max-width: none;
+    height: auto;
+    border-collapse: collapse;
+    font-size: 13px;
+    line-height: 1.5;
+  }
+  .prose-editor table[class*='tableEditor'] > tbody > tr > :is(th, td):not([data-tool-cell]) {
+    min-width: 112px;
+    max-width: 240px;
+    padding: 10px 12px;
     border: 1px solid var(--line);
-    padding: 8px 12px;
+    vertical-align: top;
+    overflow-wrap: normal;
+    word-break: normal;
+  }
+  .prose-editor table[class*='tableEditor'] > tbody > tr:first-child > th:not([data-tool-cell]) {
+    background: var(--canvas);
+    font-weight: 600;
+  }
+  .prose-editor table[class*='tableEditor'] [contenteditable] {
+    overflow-wrap: normal;
+    word-break: normal;
+  }
+  .prose-editor table[class*='tableEditor'] thead th,
+  .prose-editor table[class*='tableEditor'] tfoot th,
+  .prose-editor table[class*='tableEditor'] [data-tool-cell] {
+    padding: 0 4px;
+    border: 0;
+  }
+  .prose-editor table[class*='tableEditor'] [class*='tableToolsColumn'],
+  .prose-editor table[class*='tableEditor'] [class*='toolCell'] {
+    width: 28px;
+    min-width: 28px;
+  }
+  .prose-editor table[class*='tableEditor'] thead th {
+    height: 28px;
+  }
+  .prose-editor table[class*='tableEditor'] tfoot th {
+    height: 24px;
   }
   .prose-editor hr {
     border: 0;
@@ -1652,24 +1780,22 @@
     text-decoration: underline;
   }
   .trashed-folders {
-    position: fixed;
-    bottom: 70px;
-    left: 250px;
-    width: 265px;
-    max-height: 180px;
-    overflow: auto;
-    background: var(--surface);
-    border: 1px solid var(--line);
+    margin: 8px 5px 16px;
+    padding: 12px;
+    background: var(--canvas);
     border-radius: 8px;
-    padding: 8px;
-    box-shadow: var(--shadow);
-    z-index: 8;
+  }
+  .trashed-folders h2 {
+    margin: 0 0 8px;
+    color: var(--muted);
+    font-size: 11px;
   }
   .trashed-folders > div {
     display: flex;
     align-items: center;
     gap: 8px;
-    font-size: 11px;
+    min-height: 40px;
+    font-size: 12px;
   }
   .trashed-folders span {
     flex: 1;
@@ -1678,6 +1804,24 @@
   }
   .trashed-folders svg {
     width: 15px;
+  }
+  .trashed-folders button {
+    color: var(--accent);
+    font-size: 11px;
+  }
+  .trash-actions {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    margin: 0 20px 12px;
+  }
+  .trash-actions button {
+    padding: 7px;
+    font-size: 12px;
+  }
+  .trash-actions svg {
+    width: 15px;
+    height: 15px;
   }
   .auth-page {
     height: 100dvh;
@@ -2233,10 +2377,28 @@
       width: calc(100vw - 30px);
     }
     .trashed-folders {
-      left: 20px;
-      right: 20px;
-      width: auto;
-      bottom: 100px;
+      margin: 8px 10px 16px;
+    }
+    .trashed-folders > div,
+    .trashed-folders button {
+      min-height: 44px;
+    }
+    .prose-editor [class*='editImageToolbar'] button {
+      width: 44px;
+      height: 44px;
+    }
+    .prose-editor [class*='editImageToolbar'] svg {
+      width: 17px;
+      height: 17px;
+    }
+    .mdxeditor-popup-container form[class*='multiFieldForm'] button {
+      min-height: 44px;
+    }
+    .trash-actions {
+      margin: 0 24px 14px;
+    }
+    .trash-actions button {
+      min-height: 44px;
     }
     .auth-page {
       padding: 35px 22px;
