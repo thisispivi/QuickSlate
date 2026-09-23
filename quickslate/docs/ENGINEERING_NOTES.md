@@ -8,6 +8,8 @@ Raw SQL through `pg` keeps transactions and PostgreSQL full-text search explicit
 
 The rich editor loads lazily. Its maintained Markdown editor and CodeMirror language support account for most frontend bytes; the application shell loads separately. Static assets are cached for offline operation. A bounded 250 MiB ZIP workflow is appropriate for small self-hosted workspaces; use server backups for larger datasets.
 
+Images that share a Markdown paragraph render as one row in the visual editor; images separated by a blank line stack. Attaching several images at once places them in one paragraph. This is plain Markdown, so other renderers show them inline side by side when they fit. There is no custom gallery syntax.
+
 The note list refreshes every 20 seconds in the background. Only a change of view, filter or search shows the loading state or clears the list on failure, so background refreshes never replace visible content.
 
 Google Keep Takeout archives are read as one JSON document per note beside its attachment files. Keep colours, note ordering and sharing data have no QuickSlate equivalent and are dropped; everything else becomes an ordinary note.

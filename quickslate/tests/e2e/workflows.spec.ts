@@ -135,6 +135,30 @@ test('offline edits survive reload and sync after reconnect', async ({ page, con
   );
 });
 
+test('images attached together share one Markdown paragraph and one row', async ({ page }) => {
+  await login(page);
+  await newMarkdownNote(page, `Gallery ${Date.now()}`, 'Photos');
+  const pixel = Buffer.from(
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGNgYPgPAAEDAQAIicLsAAAAAElFTkSuQmCC',
+    'base64',
+  );
+  await page.locator('input[type=file]').setInputFiles([
+    { name: 'first.png', mimeType: 'image/png', buffer: pixel },
+    { name: 'second.png', mimeType: 'image/png', buffer: pixel },
+  ]);
+  const source = page.getByRole('textbox', { name: 'Markdown', exact: true });
+  await expect(source).toHaveValue(
+    /^Photos\n\n!\[first\.png\]\(\/api\/attachments\/[\w-]+\) !\[second\.png\]\(\/api\/attachments\/[\w-]+\)\n$/,
+  );
+  await page.getByRole('button', { name: 'Visual', exact: true }).click();
+  const images = page.locator('.prose-editor img');
+  await expect(images).toHaveCount(2);
+  const [first, second] = await images.evaluateAll((items) =>
+    items.map((item) => item.getBoundingClientRect().top),
+  );
+  expect(first).toBe(second);
+});
+
 test('desktop and mobile visual review, dark theme, Italian and commands', async ({ page }) => {
   await login(page);
   await newMarkdownNote(

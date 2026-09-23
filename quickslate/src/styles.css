@@ -1008,6 +1008,26 @@
     max-width: 100%;
     border-radius: 8px;
   }
+  .prose-editor p:has(> [data-lexical-decorator] ~ [data-lexical-decorator] img) {
+    display: flex;
+    gap: 8px;
+    align-items: flex-start;
+  }
+  .prose-editor
+    p:has(> [data-lexical-decorator] ~ [data-lexical-decorator] img)
+    > [data-lexical-decorator] {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+  .prose-editor
+    p:has(> [data-lexical-decorator] ~ [data-lexical-decorator] img)
+    [data-editor-block-type='image'] {
+    display: block;
+  }
+  .prose-editor p:has(> [data-lexical-decorator] ~ [data-lexical-decorator] img) img {
+    width: 100%;
+    height: auto;
+  }
   .prose-editor table {
     border-collapse: collapse;
     max-width: 100%;
