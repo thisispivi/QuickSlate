@@ -263,7 +263,7 @@ test('wide tables stay readable and scroll within the editor', async ({ page }) 
   await wrapper.locator("thead button[class*='tableColumnEditorTrigger']").first().click();
   await expect(columnMenu).toHaveCSS('background-color', 'rgb(33, 37, 41)');
   await page.keyboard.press('Escape');
-  await page.getByRole('heading', { name: /^Wide table/ }).hover();
+  await page.locator('.note-title').hover();
   await page.setViewportSize({ width: 390, height: 844 });
   await page.screenshot({ path: 'test-results/table-390-dark.png' });
   await page.setViewportSize({ width: 2200, height: 844 });
