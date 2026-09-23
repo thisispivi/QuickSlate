@@ -276,15 +276,18 @@ function Workspace({
       refresh();
     }
   }, [snapshot.conflicts, notify, refresh, t]);
+  const listedParams = useRef('');
   useEffect(() => {
     if (!ready || location.view === 'scratchpad') return;
     let cancelled = false;
-    setLoading(true);
+    const params = new URLSearchParams({ view: location.view, q: query });
+    if (location.folder) params.set('folder', location.folder);
+    if (location.tag) params.set('tag', location.tag);
+    const changed = listedParams.current !== String(params);
+    listedParams.current = String(params);
+    if (changed) setLoading(true);
     const timeout = setTimeout(
       () => {
-        const params = new URLSearchParams({ view: location.view, q: query });
-        if (location.folder) params.set('folder', location.folder);
-        if (location.tag) params.set('tag', location.tag);
         void api(`/notes?${params}`, listSchema)
           .then((result) => {
             if (!cancelled) {
@@ -294,7 +297,7 @@ function Workspace({
             }
           })
           .catch(() => {
-            if (!cancelled) {
+            if (!cancelled && changed) {
               setRows([]);
               setNext(null);
             }
