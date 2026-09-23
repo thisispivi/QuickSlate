@@ -22,9 +22,7 @@ export function TrashedFolders({
         <div key={folder.id}>
           <FolderIcon />
           <span>{folder.name}</span>
-          <button onClick={() => onRestore(folder.id)} title={t('restoreFolder')}>
-            {t('restore')}
-          </button>
+          <button onClick={() => onRestore(folder.id)}>{t('restore')}</button>
         </div>
       ))}
     </section>

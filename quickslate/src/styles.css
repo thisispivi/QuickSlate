@@ -1764,6 +1764,22 @@
   .toast svg {
     width: 15px;
   }
+  .tooltip {
+    position: fixed;
+    z-index: 100;
+    width: max-content;
+    max-width: min(260px, calc(100vw - 24px));
+    padding: 6px 9px;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    background: var(--surface);
+    box-shadow: var(--shadow);
+    color: var(--text);
+    font-size: 11px;
+    line-height: 1.4;
+    text-align: center;
+    pointer-events: none;
+  }
   .sync-banner {
     position: fixed;
     top: 12px;
