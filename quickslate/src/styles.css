@@ -20,13 +20,6 @@
   select {
     -webkit-tap-highlight-color: transparent;
   }
-  button {
-    cursor: pointer;
-  }
-  button:disabled {
-    cursor: not-allowed;
-    opacity: 0.5;
-  }
   a {
     color: inherit;
   }
@@ -85,6 +78,7 @@
   }
   button {
     color: var(--text);
+    cursor: pointer;
     border: 0;
     background: transparent;
     border-radius: 7px;
@@ -100,6 +94,10 @@
   }
   button:active {
     transform: translateY(1px);
+  }
+  button:disabled {
+    cursor: not-allowed;
+    opacity: 0.5;
   }
   :focus-visible {
     outline: 2px solid var(--accent);
@@ -894,9 +892,14 @@
     border-radius: 5px;
     color: var(--text);
     background: transparent;
-    cursor: default;
+    cursor: pointer;
     outline: none;
     user-select: none;
+  }
+  .select-item[data-disabled],
+  [class*='_toolbarNodeKindSelectItem_'][data-disabled],
+  [class*='_selectItem_'][data-disabled] {
+    cursor: not-allowed;
   }
   .select-item[data-highlighted],
   [class*='_toolbarNodeKindSelectItem_'][data-highlighted],
