@@ -133,6 +133,13 @@ export const en = {
   sessions: 'Active sessions',
   thisSession: 'This device',
   revokeOthers: 'Sign out other devices',
+  sessionAgent: '{browser} on {system}',
+  attachmentUnused: 'Not in this note',
+  deleteAttachment: 'Delete attachment',
+  deleteAttachmentTitle: 'Delete this file permanently?',
+  deleteAttachmentBody:
+    '{name} will be removed from QuickSlate. Earlier versions of notes that showed it will lose it. This cannot be undone.',
+  attachmentDeleted: 'Attachment deleted',
   pendingLogout: 'Some notes have not synced. Reconnect and sync before signing out.',
   commandPlaceholder: 'Type a command…',
   commandPalette: 'Commands',
@@ -221,6 +228,7 @@ export const en = {
   error_exportTooLarge:
     'This export is too large. Export individual folders or use a server backup.',
   error_pendingChanges: 'Wait for pending changes to sync first.',
+  error_attachmentInUse: 'This file is still used in a note. Remove it from every note first.',
 } as const;
 
 export type MessageKey = keyof typeof en;
@@ -361,6 +369,13 @@ export const it: Record<MessageKey, string> = {
   sessions: 'Sessioni attive',
   thisSession: 'Questo dispositivo',
   revokeOthers: 'Disconnetti gli altri dispositivi',
+  sessionAgent: '{browser} su {system}',
+  attachmentUnused: 'Non usato in questa nota',
+  deleteAttachment: 'Elimina allegato',
+  deleteAttachmentTitle: 'Eliminare definitivamente questo file?',
+  deleteAttachmentBody:
+    '{name} verrà rimosso da QuickSlate. Le versioni precedenti delle note che lo mostravano lo perderanno. L’operazione non può essere annullata.',
+  attachmentDeleted: 'Allegato eliminato',
   pendingLogout: 'Alcune note non sono sincronizzate. Riconnettiti e sincronizza prima di uscire.',
   commandPlaceholder: 'Cerca un comando…',
   commandPalette: 'Comandi',
@@ -450,4 +465,5 @@ export const it: Record<MessageKey, string> = {
   error_exportTooLarge:
     'Esportazione troppo grande. Esporta singole cartelle o usa un backup del server.',
   error_pendingChanges: 'Attendi la sincronizzazione delle modifiche.',
+  error_attachmentInUse: 'Il file è ancora usato in una nota. Rimuovilo prima da tutte le note.',
 };

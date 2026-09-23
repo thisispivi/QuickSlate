@@ -1,5 +1,8 @@
 import { useState } from 'react';
+import { FolderIcon, FoldersIcon } from '@phosphor-icons/react';
 import { Dialog } from '../../components/dialog';
+import { Select } from '../../components/select';
+import { folderOptions } from './folder-options';
 import { folderSchema } from '../../shared/contracts';
 import type { Folder } from '../../shared/contracts';
 import { useI18n, errorKey } from '../../i18n/context';
@@ -20,6 +23,7 @@ export function FolderDialog({
   const [error, setError] = useState('');
   const [confirm, setConfirm] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [parentId, setParentId] = useState(folder?.parentId ?? '');
   const excluded = new Set(folder ? [folder.id] : []);
   for (let i = 0; i < folders.length; i++)
     for (const child of folders)
@@ -43,7 +47,7 @@ export function FolderDialog({
           save({
             id: folder?.id ?? crypto.randomUUID(),
             name: String(data.get('name')),
-            parentId: String(data.get('parent')) || null,
+            parentId: parentId || null,
             position: folder?.position ?? folders.length,
             deletedAt: folder?.deletedAt ?? null,
           });
@@ -55,20 +59,22 @@ export function FolderDialog({
         </label>
         <label>
           {t('parentFolder')}
-          <select
-            name="parent"
-            aria-label={t('parentFolder')}
-            defaultValue={folder?.parentId ?? ''}
-          >
-            <option value="">{t('topLevel')}</option>
-            {folders
-              .filter((item) => !item.deletedAt && !excluded.has(item.id))
-              .map((item) => (
-                <option key={item.id} value={item.id}>
-                  {item.name}
-                </option>
-              ))}
-          </select>
+          <Select
+            label={t('parentFolder')}
+            value={parentId}
+            onChange={setParentId}
+            options={[
+              { value: '', label: t('topLevel'), icon: <FoldersIcon /> },
+              ...folderOptions(folders, (item) => !item.deletedAt && !excluded.has(item.id)).map(
+                ({ folder, depth }) => ({
+                  value: folder.id,
+                  label: folder.name,
+                  depth,
+                  icon: <FolderIcon />,
+                }),
+              ),
+            ]}
+          />
         </label>
         {error && (
           <p className="error" role="alert">

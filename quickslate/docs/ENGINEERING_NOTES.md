@@ -14,12 +14,14 @@ The note list refreshes every 20 seconds in the background. Only a change of vie
 
 Google Keep Takeout archives are read as one JSON document per note beside its attachment files. Keep colours, note ordering and sharing data have no QuickSlate equivalent and are dropped; everything else becomes an ordinary note.
 
-Attachment references are retained across revisions and shared note copies. Unreferenced physical blobs can remain after permanent note deletion. Their metadata and authenticated download routes are removed. They remain on disk to avoid deleting a file before a database transaction commits, and may be removed by a future audited garbage-collection command after backups. There is no automatic Trash cleanup.
+Attachment references are retained across revisions and shared note copies, so removing an image from a note does not delete its file. The note's attachment list marks files its current text no longer uses and offers permanent deletion. The server refuses while any note's current text, including notes in Trash, still refers to the file; earlier revisions that showed it lose it, which the confirmation states. Metadata is deleted in a transaction, then the file is unlinked while the backup lock is held in shared mode, so a backup never copies a half-deleted upload. Blobs left by permanent note deletion still remain on disk for a future audited garbage-collection command. There is no automatic Trash cleanup.
 
 ## Design direction
 
 Initial pass: quiet neutral surfaces, restrained green state indicators, native system sans-serif type, compact support panels, and one dominant editor. Density is concentrated in navigation and the formatting toolbar. Mobile shows either the note list or the editor, with a 44px touch target policy and a capture action in the bottom navigation. Motion is limited to short state transitions and disabled for reduced motion.
 
 The MDXEditor stylesheet is imported into the lowest `vendor` cascade layer so the application's semantic tokens override it in both themes. The editor also receives MDXEditor's `dark-theme` class, which reaches its portalled popups, and code blocks add the matching `cm6-theme-basic-dark` CodeMirror theme because MDXEditor hard-codes the light one. Keyboard hints are written with `Ctrl` and shown as `⌘` on Apple platforms.
+
+Dropdowns use Radix Select, already present through MDXEditor, so their menus follow the theme tokens in every browser; native select popups cannot be styled consistently. The menu renders inside the open modal dialog to stay in the top layer. Folder choices are listed depth-first and indented like the sidebar. MDXEditor's block type and code language menus share the same styles. Language options show round flags from `circle-flags`, bundled locally.
 
 Taste's product UI principles govern the implementation. Marketing-page requirements such as hero imagery, AIDA sections, and display typography are inapplicable to this editing application. The interface has no sample notes or fabricated activity in a new workspace.

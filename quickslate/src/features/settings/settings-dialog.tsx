@@ -7,9 +7,14 @@ import {
   DesktopIcon,
   DownloadSimpleIcon,
   UploadSimpleIcon,
-  ArrowSquareOutIcon,
+  FolderOpenIcon,
+  SignOutIcon,
 } from '@phosphor-icons/react';
+import britain from 'circle-flags/flags/gb.svg';
+import italy from 'circle-flags/flags/it.svg';
 import { Dialog } from '../../components/dialog';
+import { Select } from '../../components/select';
+import { deviceName } from './device-name';
 import type { Preferences } from '../../shared/contracts';
 import { useI18n, errorKey } from '../../i18n/context';
 import { api, okSchema } from '../sync/api';
@@ -61,6 +66,11 @@ export function SettingsDialog({
       .then(setSessions)
       .catch(() => undefined);
   }, []);
+  function sessionLabel(session: z.infer<typeof sessionsSchema>[number]) {
+    if (session.current) return t('thisSession');
+    const device = deviceName(session.agent);
+    return device ? t('sessionAgent', device) : session.agent.slice(0, 70);
+  }
   async function importFiles(files: FileList, folder: boolean) {
     setBusy(true);
     setError('');
@@ -143,16 +153,25 @@ export function SettingsDialog({
               </div>
               <label>
                 {t('language')}
-                <select
-                  aria-label={t('language')}
+                <Select
+                  label={t('language')}
                   value={preferences.locale}
-                  onChange={(event) =>
-                    onPreferences({ locale: event.target.value === 'it-IT' ? 'it-IT' : 'en-GB' })
+                  onChange={(value) =>
+                    onPreferences({ locale: value === 'it-IT' ? 'it-IT' : 'en-GB' })
                   }
-                >
-                  <option value="en-GB">{t('english')}</option>
-                  <option value="it-IT">{t('italian')}</option>
-                </select>
+                  options={[
+                    {
+                      value: 'en-GB',
+                      label: t('english'),
+                      icon: <img className="flag" src={britain} alt="" />,
+                    },
+                    {
+                      value: 'it-IT',
+                      label: t('italian'),
+                      icon: <img className="flag" src={italy} alt="" />,
+                    },
+                  ]}
+                />
               </label>
               <section className="settings-section">
                 <h3>{t('install')}</h3>
@@ -172,11 +191,20 @@ export function SettingsDialog({
                 <h3>{t('import')}</h3>
                 <p>{t('importHint')}</p>
                 <div className="button-row">
-                  <button disabled={busy} onClick={() => fileRef.current?.click()}>
+                  <button
+                    className="button"
+                    disabled={busy}
+                    onClick={() => fileRef.current?.click()}
+                  >
                     <UploadSimpleIcon />
                     {t(busy ? 'loading' : 'import')}
                   </button>
-                  <button disabled={busy} onClick={() => directoryRef.current?.click()}>
+                  <button
+                    className="button"
+                    disabled={busy}
+                    onClick={() => directoryRef.current?.click()}
+                  >
+                    <FolderOpenIcon />
                     {t('importFolder')}
                   </button>
                 </div>
@@ -264,16 +292,16 @@ export function SettingsDialog({
                   />
                   <small>{t('passwordHint')}</small>
                 </label>
-                <button disabled={busy}>{t('changePassword')}</button>
+                <button className="button" disabled={busy}>
+                  {t('changePassword')}
+                </button>
               </form>
               <section className="settings-section">
                 <h3>{t('sessions')}</h3>
                 <div className="session-list">
                   {sessions.map((session, index) => (
                     <div key={index}>
-                      <strong>
-                        {session.current ? t('thisSession') : session.agent.slice(0, 70)}
-                      </strong>
+                      <strong>{sessionLabel(session)}</strong>
                       <small>
                         {new Intl.DateTimeFormat(locale, { dateStyle: 'medium' }).format(
                           new Date(session.createdAt),
@@ -283,6 +311,7 @@ export function SettingsDialog({
                   ))}
                 </div>
                 <button
+                  className="button"
                   onClick={() => {
                     void api('/auth/revoke-others', okSchema, { method: 'POST', body: '{}' })
                       .then(() => setSessions(sessions.filter((session) => session.current)))
@@ -292,10 +321,12 @@ export function SettingsDialog({
                   {t('revokeOthers')}
                 </button>
               </section>
-              <button className="text-button danger" onClick={onLogout}>
-                {t('logout')}
-                <ArrowSquareOutIcon />
-              </button>
+              <section className="settings-section">
+                <button className="button danger" onClick={onLogout}>
+                  <SignOutIcon />
+                  {t('logout')}
+                </button>
+              </section>
             </>
           )}
         </div>

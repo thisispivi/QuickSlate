@@ -17,14 +17,20 @@ import {
   ArrowClockwiseIcon,
   NotePencilIcon,
   CaretRightIcon,
+  TrashIcon,
+  FolderIcon,
+  TrayIcon,
 } from '@phosphor-icons/react';
 import type { Attachment, Folder, Note, NoteFields, Preferences } from '../../shared/contracts';
 import { attachmentSchema, noteTitle, listSchema } from '../../shared/contracts';
-import { useI18n } from '../../i18n/context';
+import { useI18n, errorKey } from '../../i18n/context';
 import type { DraftStore, SyncStatus } from '../sync/draft-store';
-import { api } from '../sync/api';
+import { api, okSchema } from '../sync/api';
 import { Dialog } from '../../components/dialog';
+import { Select } from '../../components/select';
+import { folderOptions } from '../notes/folder-options';
 import { HistoryDialog } from './history-dialog';
+import { DeleteForeverDialog } from '../notes/delete-forever-dialog';
 
 const VisualEditor = lazy(() => import('./visual-editor'));
 
@@ -60,6 +66,7 @@ export function NotePanel({
   const [history, setHistory] = useState(false);
   const [attachmentList, setAttachmentList] = useState<Attachment[]>([]);
   const [uploading, setUploading] = useState(false);
+  const [removing, setRemoving] = useState<Attachment | null>(null);
   const [linkQuery, setLinkQuery] = useState<string | null>(null);
   const [links, setLinks] = useState<z.infer<typeof listSchema>['notes']>([]);
   const [tagValue, setTagValue] = useState('');
@@ -333,21 +340,25 @@ export function NotePanel({
           )}
           {!isScratch && (
             <div className="note-metadata">
-              <select
-                aria-label={t('moveTo')}
+              <Select
+                className="metadata-select"
+                label={t('moveTo')}
                 value={note.folderId ?? ''}
                 disabled={Boolean(note.deletedAt)}
-                onChange={(event) => change({ folderId: event.target.value || null })}
-              >
-                <option value="">{t('noFolder')}</option>
-                {folders
-                  .filter((folder) => !folder.deletedAt || folder.id === note.folderId)
-                  .map((folder) => (
-                    <option value={folder.id} key={folder.id}>
-                      {folder.name}
-                    </option>
-                  ))}
-              </select>
+                onChange={(folderId) => change({ folderId: folderId || null })}
+                options={[
+                  { value: '', label: t('noFolder'), icon: <TrayIcon /> },
+                  ...folderOptions(
+                    folders,
+                    (folder) => !folder.deletedAt || folder.id === note.folderId,
+                  ).map(({ folder, depth }) => ({
+                    value: folder.id,
+                    label: folder.name,
+                    depth,
+                    icon: <FolderIcon />,
+                  })),
+                ]}
+              />
               <span className="metadata-divider" />
               <div className="note-tags">
                 {note.tags.map((tag) => (
@@ -425,19 +436,35 @@ export function NotePanel({
         {attachmentList.length > 0 && (
           <section className="attachments">
             <h3>{t('attachments')}</h3>
-            {attachmentList.map((file) => (
-              <a key={file.id} href={`/api/attachments/${file.id}`} download={file.name}>
-                <PaperclipIcon />
-                <span>{file.name}</span>
-                <small>
-                  {new Intl.NumberFormat(locale, {
-                    style: 'unit',
-                    unit: 'kilobyte',
-                    maximumFractionDigits: 0,
-                  }).format(file.size / 1024)}
-                </small>
-              </a>
-            ))}
+            {attachmentList.map((file) => {
+              const unused = !note.content.includes(`/api/attachments/${file.id}`);
+              return (
+                <div className="attachment-row" key={file.id}>
+                  <a href={`/api/attachments/${file.id}`} download={file.name}>
+                    <PaperclipIcon />
+                    <span>{file.name}</span>
+                    {unused && <em>{t('attachmentUnused')}</em>}
+                    <small>
+                      {new Intl.NumberFormat(locale, {
+                        style: 'unit',
+                        unit: 'kilobyte',
+                        maximumFractionDigits: 0,
+                      }).format(file.size / 1024)}
+                    </small>
+                  </a>
+                  {unused && !note.deletedAt && (
+                    <button
+                      className="icon-button"
+                      aria-label={`${t('deleteAttachment')}: ${file.name}`}
+                      title={t('deleteAttachment')}
+                      onClick={() => setRemoving(file)}
+                    >
+                      <TrashIcon />
+                    </button>
+                  )}
+                </div>
+              );
+            })}
           </section>
         )}
       </div>
@@ -492,6 +519,26 @@ export function NotePanel({
             change({ title: revision.title, content: revision.content });
             setHistory(false);
             notify(t('revisionRestored'));
+          }}
+        />
+      )}
+      {removing && (
+        <DeleteForeverDialog
+          title={t('deleteAttachmentTitle')}
+          body={t('deleteAttachmentBody', { name: removing.name })}
+          onCancel={() => setRemoving(null)}
+          onConfirm={() => {
+            const file = removing;
+            setRemoving(null);
+            void store
+              .flush()
+              .then(async (saved) => {
+                if (!saved) throw new Error('pendingChanges');
+                await api(`/attachments/${file.id}`, okSchema, { method: 'DELETE', body: '{}' });
+                setAttachmentList((files) => files.filter((item) => item.id !== file.id));
+                notify(t('attachmentDeleted'));
+              })
+              .catch((error: unknown) => notify(t(errorKey(error))));
           }}
         />
       )}
