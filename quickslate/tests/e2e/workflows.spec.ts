@@ -205,19 +205,28 @@ test('wide tables stay readable and scroll within the editor', async ({ page }) 
   await page.getByRole('button', { name: 'Visual', exact: true }).click();
   const wrapper = page.locator('.prose-editor > [data-lexical-decorator]:has(> table)');
   await expect(wrapper).toBeVisible();
-  for (const width of [1280, 390]) {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  for (const width of [2200, 1280, 390]) {
     await page.setViewportSize({ width, height: 844 });
     const dimensions = await wrapper.evaluate((element) => ({
       viewport: document.documentElement.clientWidth,
       page: document.documentElement.scrollWidth,
       visible: element.clientWidth,
       total: element.scrollWidth,
+      editor: element.closest('.visual-editor')?.getBoundingClientRect().width ?? 0,
       cell:
         element.querySelector('tbody td:not([data-tool-cell])')?.getBoundingClientRect().width ?? 0,
     }));
     expect(dimensions.page).toBe(dimensions.viewport);
-    expect(dimensions.total).toBeGreaterThan(dimensions.visible);
+    if (width === 2200) {
+      expect(dimensions.editor).toBeGreaterThan(1200);
+      expect(dimensions.total).toBeLessThanOrEqual(dimensions.visible + 1);
+    } else {
+      expect(dimensions.total).toBeGreaterThan(dimensions.visible);
+    }
     expect(dimensions.cell).toBeGreaterThanOrEqual(112);
+    if (width === 2200 || width === 390)
+      await page.screenshot({ path: `test-results/table-${width}.png` });
   }
   await page.setViewportSize({ width: 1280, height: 844 });
   await wrapper.locator("thead button[class*='tableColumnEditorTrigger']").first().click();
@@ -229,6 +238,12 @@ test('wide tables stay readable and scroll within the editor', async ({ page }) 
     document.documentElement.dataset.theme = 'dark';
   });
   await expect(columnMenu).toHaveCSS('background-color', 'rgb(33, 37, 41)');
+  await page.setViewportSize({ width: 2200, height: 844 });
+  await page.getByRole('button', { name: 'Markdown', exact: true }).click();
+  const markdownWidth = await page
+    .getByRole('textbox', { name: 'Markdown', exact: true })
+    .evaluate((element) => element.getBoundingClientRect().width);
+  expect(markdownWidth).toBeGreaterThan(1200);
 });
 
 test('attachments removed from a note can be deleted permanently', async ({ page }) => {
@@ -271,6 +286,7 @@ test('desktop and mobile visual review, dark theme, Italian and commands', async
   await page.getByRole('option', { name: 'Italiano' }).click();
   await expect(page.getByRole('heading', { name: 'Impostazioni' })).toBeVisible();
   await page.getByRole('button', { name: 'Chiudi', exact: true }).click();
+  await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(page.getByRole('button', { name: 'Torna alle note' })).toBeVisible();
   await page.screenshot({ path: 'test-results/mobile-dark-it.png', fullPage: true });
@@ -284,7 +300,6 @@ test('desktop and mobile visual review, dark theme, Italian and commands', async
   await page.getByRole('button', { name: 'Hide navigation', exact: true }).click();
   await page.screenshot({ path: 'test-results/mobile-list.png', fullPage: true });
   await expect(page.locator('body')).toHaveJSProperty('scrollWidth', 390);
-  await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.locator('.mobile-capture').click();
   await expect(page.locator('.prose-editor[contenteditable]')).toBeFocused();
 });
