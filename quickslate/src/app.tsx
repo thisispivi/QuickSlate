@@ -32,7 +32,6 @@ import type { Command } from './features/notes/command-palette';
 import { BulkDialog } from './features/notes/bulk-dialog';
 import { DeleteForeverDialog } from './features/notes/delete-forever-dialog';
 import { ShortcutsDialog } from './features/notes/shortcuts-dialog';
-import { TrashedFolders } from './features/notes/trashed-folders';
 import { visibleNotes } from './features/notes/visible-notes';
 
 type Bootstrap = z.infer<typeof bootstrapSchema>;
@@ -173,6 +172,7 @@ function Workspace({
   const [folderDialog, setFolderDialog] = useState<Folder | null | undefined>(undefined);
   const [tagDialog, setTagDialog] = useState<string | null | undefined>(undefined);
   const [deleting, setDeleting] = useState(false);
+  const [clearingTrash, setClearingTrash] = useState(false);
   const [selected, setSelected] = useState(new Set<string>());
   const [bulkDialog, setBulkDialog] = useState<'move' | 'tag' | null>(null);
   const [toast, setToast] = useState<{ message: string; undo?: () => void } | null>(null);
@@ -637,6 +637,16 @@ function Workspace({
         }
         onBulk={onBulk}
         offline={snapshot.status === 'offline'}
+        folders={data.folders}
+        onRestoreFolder={(id) => {
+          void api(`/folders/${id}/restore`, okSchema, { method: 'POST', body: '{}' })
+            .then(() => {
+              reloadOrganisation();
+              notify(t('folderRestored'));
+            })
+            .catch((error: unknown) => notify(t(errorKey(error))));
+        }}
+        onClearTrash={() => setClearingTrash(true)}
       />
       <NotePanel
         note={selectedNote}
@@ -679,19 +689,6 @@ function Workspace({
           <PlusIcon />
         </button>
       </nav>
-      {location.view === 'trash' && (
-        <TrashedFolders
-          folders={data.folders}
-          onRestore={(id) => {
-            void api(`/folders/${id}/restore`, okSchema, { method: 'POST', body: '{}' })
-              .then(() => {
-                reloadOrganisation();
-                notify(t('folderRestored'));
-              })
-              .catch((error: unknown) => notify(t(errorKey(error))));
-          }}
-        />
-      )}
       {toast && (
         <div className="toast" role="status">
           <span>{toast.message}</span>
@@ -782,6 +779,38 @@ function Workspace({
                 setDeleting(false);
                 setMobileEditor(false);
                 refresh();
+              })
+              .catch((error: unknown) => notify(t(errorKey(error))));
+          }}
+        />
+      )}
+      {clearingTrash && (
+        <DeleteForeverDialog
+          title={t('clearTrashTitle')}
+          body={t('clearTrashBody')}
+          confirmLabel={t('clearTrash')}
+          onCancel={() => setClearingTrash(false)}
+          onConfirm={() => {
+            void store
+              .flush()
+              .then(async (saved) => {
+                if (!saved) throw new Error('pendingChanges');
+                const result = await api('/trash', z.object({ ids: z.array(z.string().uuid()) }), {
+                  method: 'DELETE',
+                  body: JSON.stringify({ confirmation: 'DELETE' }),
+                });
+                setClearingTrash(false);
+                for (const id of result.ids) await store.remove(id);
+                if (selectedId && result.ids.includes(selectedId)) {
+                  setSelectedId(null);
+                  setMobileEditor(false);
+                }
+                setSelected(new Set());
+                setRows([]);
+                setNext(null);
+                reloadOrganisation();
+                refresh();
+                notify(t('trashCleared'));
               })
               .catch((error: unknown) => notify(t(errorKey(error))));
           }}

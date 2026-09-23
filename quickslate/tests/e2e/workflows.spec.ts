@@ -185,6 +185,34 @@ test('images dropped on the visual editor are inserted once', async ({ page }) =
   expect(source.match(/\/api\/attachments\//g)).toHaveLength(2);
 });
 
+test('wide tables stay readable and scroll within the editor', async ({ page }) => {
+  await login(page);
+  const headers = Array.from({ length: 10 }, (_, index) => `Column ${index + 1}`);
+  const values = Array.from({ length: 10 }, (_, index) => `Value ${index + 1}`);
+  await newMarkdownNote(
+    page,
+    `Wide table ${Date.now()}`,
+    `| ${headers.join(' | ')} |\n| ${headers.map(() => '---').join(' | ')} |\n| ${values.join(' | ')} |`,
+  );
+  await page.getByRole('button', { name: 'Visual', exact: true }).click();
+  const wrapper = page.locator('.prose-editor > [data-lexical-decorator]:has(> table)');
+  await expect(wrapper).toBeVisible();
+  for (const width of [1280, 390]) {
+    await page.setViewportSize({ width, height: 844 });
+    const dimensions = await wrapper.evaluate((element) => ({
+      viewport: document.documentElement.clientWidth,
+      page: document.documentElement.scrollWidth,
+      visible: element.clientWidth,
+      total: element.scrollWidth,
+      cell:
+        element.querySelector('tbody td:not([data-tool-cell])')?.getBoundingClientRect().width ?? 0,
+    }));
+    expect(dimensions.page).toBe(dimensions.viewport);
+    expect(dimensions.total).toBeGreaterThan(dimensions.visible);
+    expect(dimensions.cell).toBeGreaterThanOrEqual(112);
+  }
+});
+
 test('attachments removed from a note can be deleted permanently', async ({ page }) => {
   await login(page);
   await newMarkdownNote(page, `Receipts ${Date.now()}`, 'Receipts');

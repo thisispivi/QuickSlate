@@ -426,7 +426,14 @@ export function NotePanel({
                 change({ content });
                 if (content.endsWith('[[')) setLinkQuery('');
               }}
-              onUpload={upload}
+              onUpload={async (file) => {
+                try {
+                  return await upload(file);
+                } catch (error) {
+                  notify(t(errorKey(error)));
+                  throw error;
+                }
+              }}
               readOnly={Boolean(note.deletedAt)}
               autoFocus={note.version === 0}
               dark={dark}

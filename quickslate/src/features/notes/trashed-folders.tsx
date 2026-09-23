@@ -16,14 +16,17 @@ export function TrashedFolders({
   );
   if (!roots.length) return null;
   return (
-    <div className="trashed-folders">
+    <section className="trashed-folders" aria-label={t('trashedFolders')}>
+      <h2>{t('trashedFolders')}</h2>
       {roots.map((folder) => (
         <div key={folder.id}>
           <FolderIcon />
           <span>{folder.name}</span>
-          <button onClick={() => onRestore(folder.id)}>{t('restore')}</button>
+          <button onClick={() => onRestore(folder.id)} title={t('restoreFolder')}>
+            {t('restore')}
+          </button>
         </div>
       ))}
-    </div>
+    </section>
   );
 }

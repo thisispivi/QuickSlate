@@ -217,6 +217,100 @@ describe.skipIf(!databaseUrl)('real PostgreSQL API', () => {
     expect((await folder(first, second)).statusCode).toBe(400);
   });
 
+  it('clears only this account’s trashed notes and nested folders after confirmation', async () => {
+    const parent = randomUUID();
+    const child = randomUUID();
+    const note = blankNote();
+    const unattached = randomUUID();
+    const foreignUser = randomUUID();
+    const foreignNote = randomUUID();
+    await db.query('INSERT INTO users(id,username,password_hash) VALUES($1,$2,$3)', [
+      foreignUser,
+      `trash-test-${foreignUser}`,
+      'unused',
+    ]);
+    await db.query('INSERT INTO notes(id,user_id,content,deleted_at) VALUES($1,$2,$3,now())', [
+      foreignNote,
+      foreignUser,
+      'Foreign Trash',
+    ]);
+    await db.query(
+      "INSERT INTO attachments(id,user_id,name,mime,size,checksum) VALUES($1,(SELECT id FROM users WHERE username='tester'),$2,$3,$4,$5)",
+      [unattached, 'draft.txt', 'text/plain', 1, 'draft'],
+    );
+    for (const [id, parentId] of [
+      [parent, null],
+      [child, parent],
+    ] as const) {
+      expect(
+        (
+          await app.inject({
+            method: 'PUT',
+            url: `/api/folders/${id}`,
+            headers: headers(),
+            payload: { name: 'Trash test', parentId, position: 0, deletedAt: null },
+          })
+        ).statusCode,
+      ).toBe(200);
+    }
+    expect(
+      (
+        await app.inject({
+          method: 'PUT',
+          url: `/api/notes/${note.id}`,
+          headers: headers(),
+          payload: { ...note, folderId: child, baseVersion: 0, mutationId: randomUUID() },
+        })
+      ).statusCode,
+    ).toBe(200);
+    expect(
+      (
+        await app.inject({
+          method: 'PUT',
+          url: `/api/folders/${parent}`,
+          headers: headers(),
+          payload: {
+            name: 'Trash test',
+            parentId: null,
+            position: 0,
+            deletedAt: new Date().toISOString(),
+          },
+        })
+      ).statusCode,
+    ).toBe(200);
+    expect(
+      (
+        await app.inject({
+          method: 'DELETE',
+          url: '/api/trash',
+          headers: headers(),
+          payload: {},
+        })
+      ).statusCode,
+    ).toBe(400);
+    const cleared = await app.inject({
+      method: 'DELETE',
+      url: '/api/trash',
+      headers: headers(),
+      payload: { confirmation: 'DELETE' },
+    });
+    expect(cleared.statusCode).toBe(200);
+    expect(cleared.json().ids).toContain(note.id);
+    expect(
+      (await app.inject({ url: `/api/notes/${note.id}`, headers: headers() })).statusCode,
+    ).toBe(404);
+    const bootstrap = await app.inject({ url: '/api/bootstrap', headers: headers() });
+    expect(
+      bootstrap
+        .json()
+        .folders.some((folder: { id: string }) => folder.id === parent || folder.id === child),
+    ).toBe(false);
+    expect((await db.query('SELECT id FROM notes WHERE id=$1', [foreignNote])).rowCount).toBe(1);
+    expect((await db.query('SELECT id FROM attachments WHERE id=$1', [unattached])).rowCount).toBe(
+      1,
+    );
+  });
+
   it('converts Scratchpad atomically and replays the conversion', async () => {
     const bootstrap = await app.inject({ url: '/api/bootstrap', headers: headers() });
     const id: string = bootstrap.json().user.scratchpadId;
