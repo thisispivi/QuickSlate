@@ -43,8 +43,11 @@ To use another port, change both `QUICKSLATE_PORT` and the port in `APP_URL`. Fo
 | `BACKUP_INTERVAL_HOURS` | Interval between backups                                     | `24`                                      |
 | `BACKUP_RETENTION_DAYS` | Completed backup retention                                   | `14`                                      |
 | `TRUST_PROXY`           | Comma-separated trusted proxy IPs/CIDRs; empty trusts none   | empty                                     |
+| `BUGSINK_DSN`           | Optional Bugsink project DSN for server error reports        | empty                                     |
 
 The application also accepts `DATABASE_URL`, `PORT`, `UPLOAD_DIR`, `BACKUP_DIR`, and `NODE_ENV` when run outside Compose. Compose supplies these automatically. Environment validation stops startup when required settings are missing or unsafe.
+
+Set `BUGSINK_DSN` in `.env` to report unexpected server request and startup failures to Bugsink. Reports include an error type, stack location, and request ID when available. They omit error messages, request contents, user data, and breadcrumbs. Expected validation and permission errors are not reported. Leave the value empty to disable reporting.
 
 ## Your data
 

@@ -15,6 +15,7 @@ import { organisationRoutes } from './organisation-routes.js';
 import { attachmentRoutes } from './attachment-routes.js';
 import { transferRoutes } from './transfer-routes.js';
 import { HttpError } from './rows.js';
+import { reportError } from './observability.js';
 
 export async function buildApp(config: Config, db: Database, serveStatic = true) {
   const app = Fastify({
@@ -72,6 +73,7 @@ export async function buildApp(config: Config, db: Database, serveStatic = true)
         requestId: request.id,
         errorType: error instanceof Error ? error.name : 'unknown',
       });
+    if (status >= 500) reportError('request_failed', error, request.id);
     return reply
       .code(status)
       .send({ error: status === 413 ? 'fileTooLarge' : status === 429 ? 'rateLimit' : 'server' });

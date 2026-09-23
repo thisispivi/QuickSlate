@@ -11,3 +11,5 @@ Authentication is local and registration closes after the first account. Initial
 Uploads use random UUID filenames in a persistent directory. Metadata retains original names, detected content type, length, and SHA-256. Files are served only through authorised routes. A file can be deleted permanently once no note's current text refers to it. Non-image files download as attachments; active formats never render inline.
 
 Backups take an exclusive advisory lock while mutation transactions take its shared counterpart. This keeps a database dump and uploaded files consistent. A compressed archive, manifest, and checksum are completed before retention runs. The backup directory is a host bind mount. Restore verifies integrity and requires an explicit destructive confirmation; it is run with the app stopped.
+
+An optional Bugsink DSN enables server error reporting through the Sentry-compatible SDK. Only unexpected request and startup failures are sent, with error type, stack location, and request ID. Error messages and request or user data are excluded. Without a DSN, the application has no external error reporting dependency at runtime.
