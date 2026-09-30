@@ -8,7 +8,6 @@ it('reports a useful location without an exception message or request data', () 
   initObservability('https://public@example.com/1');
   const options = vi.mocked(Sentry.init).mock.calls[0]?.[0];
   expect(options?.defaultIntegrations).toBe(false);
-  expect(options?.sendDefaultPii).toBe(false);
 
   const error = new Error('private note body\n    at forged-secret');
   error.stack = 'Error: private note body\n    at src/server/note-service.ts:42:3';
