@@ -5,7 +5,6 @@ export function initObservability(dsn: string) {
   Sentry.init({
     dsn,
     defaultIntegrations: false,
-    sendDefaultPii: false,
     tracesSampleRate: 0,
     beforeSend(event) {
       delete event.request;
