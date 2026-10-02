@@ -234,8 +234,8 @@ test('wide tables stay readable and scroll within the editor', async ({ page }) 
     expect(dimensions.page).toBe(dimensions.viewport);
     if (width === 2200) expect(dimensions.editor).toBeGreaterThan(1200);
     expect(dimensions.total).toBeGreaterThan(dimensions.visible);
-    expect(Math.min(...dimensions.cells)).toBeGreaterThanOrEqual(160);
-    expect(dimensions.rowHeight).toBeLessThan(180);
+    expect(Math.min(...dimensions.cells)).toBeGreaterThanOrEqual(80);
+    expect(dimensions.rowHeight).toBeLessThan(60);
     if (width === 390) {
       const scrollLeft = await wrapper.evaluate((element) => {
         element.scrollLeft = element.scrollWidth;

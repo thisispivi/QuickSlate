@@ -1242,32 +1242,81 @@
   .prose-editor table[class*='tableEditor'] {
     table-layout: auto;
     width: max-content;
-    min-width: 100%;
     max-width: none;
     height: auto;
-    border-collapse: collapse;
+    border-collapse: separate;
+    border-spacing: 0;
     font-size: 13px;
     line-height: 1.5;
   }
-  .prose-editor table[class*='tableEditor'] col[class*='Cell'] {
-    width: 160px;
-  }
   .prose-editor table[class*='tableEditor'] > tbody > tr > :is(th, td):not([data-tool-cell]) {
-    min-width: 160px;
-    max-width: 240px;
-    padding: 10px 12px;
-    border: 1px solid var(--line);
+    padding: 6px 10px;
+    border: 0;
+    border-right: 1px solid var(--line);
+    border-bottom: 1px solid var(--line);
     vertical-align: top;
-    overflow-wrap: anywhere;
-    word-break: normal;
   }
-  .prose-editor table[class*='tableEditor'] > tbody > tr:first-child > th:not([data-tool-cell]) {
+  .prose-editor
+    table[class*='tableEditor']
+    > tbody
+    > tr
+    > [data-tool-cell]
+    + :not([data-tool-cell]) {
+    border-left: 1px solid var(--line);
+  }
+  .prose-editor table[class*='tableEditor'] > tbody > tr:first-child > :not([data-tool-cell]) {
+    border-top: 1px solid var(--line);
     background: var(--canvas);
     font-weight: 600;
   }
-  .prose-editor table[class*='tableEditor'] [contenteditable] {
+  .prose-editor
+    table[class*='tableEditor']
+    > tbody
+    > tr:first-child
+    > [data-tool-cell]
+    + :not([data-tool-cell]) {
+    border-top-left-radius: 8px;
+  }
+  .prose-editor
+    table[class*='tableEditor']
+    > tbody
+    > tr:first-child
+    > :not([data-tool-cell]):has(+ [data-tool-cell]) {
+    border-top-right-radius: 8px;
+  }
+  .prose-editor
+    table[class*='tableEditor']
+    > tbody
+    > tr:last-child
+    > [data-tool-cell]
+    + :not([data-tool-cell]) {
+    border-bottom-left-radius: 8px;
+  }
+  .prose-editor
+    table[class*='tableEditor']
+    > tbody
+    > tr:last-child
+    > :not([data-tool-cell]):is(:last-child, :has(+ [data-tool-cell])) {
+    border-bottom-right-radius: 8px;
+  }
+  .prose-editor
+    table[class*='tableEditor']
+    > tbody
+    > tr
+    > [data-active='true']:not([data-tool-cell]) {
+    outline: 2px solid var(--accent);
+    outline-offset: -1px;
+  }
+  .prose-editor table[class*='tableEditor'] > tbody > tr > :not([data-tool-cell]) > div {
+    min-width: 64px;
+    max-width: 320px;
+    outline: 0;
     overflow-wrap: anywhere;
     word-break: normal;
+  }
+  .prose-editor table[class*='tableEditor'] > tbody > tr > :not([data-tool-cell]) p {
+    margin: 0;
+    line-height: 1.5;
   }
   .prose-editor table[class*='tableEditor'] thead th,
   .prose-editor table[class*='tableEditor'] tfoot th,
