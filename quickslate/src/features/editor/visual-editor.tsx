@@ -26,12 +26,32 @@ import {
   Separator,
 } from '@mdxeditor/editor';
 import type { MDXEditorMethods } from '@mdxeditor/editor';
-import { basicDark } from 'cm6-theme-basic-dark';
+import { syntaxHighlighting } from '@codemirror/language';
+import { ViewPlugin } from '@codemirror/view';
+import type { EditorView } from '@codemirror/view';
+import { classHighlighter } from '@lezer/highlight';
 import { useI18n } from '../../i18n/context';
 import { editorItalian } from '../../i18n/editor-it';
 import './visual-editor.css';
 
-const darkCode = [basicDark];
+function copyButton(label: string, done: string) {
+  return ViewPlugin.define((view: EditorView) => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'code-copy';
+    button.textContent = label;
+    button.addEventListener('mousedown', (event) => event.preventDefault());
+    button.addEventListener('click', () => {
+      void navigator.clipboard.writeText(view.state.doc.toString()).then(() => {
+        button.textContent = done;
+        setTimeout(() => (button.textContent = label), 1500);
+      });
+    });
+    const toolbar = view.dom.parentElement?.previousElementSibling;
+    toolbar?.insertBefore(button, toolbar.lastElementChild);
+    return { destroy: () => button.remove() };
+  });
+}
 
 export default function VisualEditor({
   content,
@@ -53,6 +73,10 @@ export default function VisualEditor({
   const lastValue = useRef(content);
   const [error, setError] = useState(false);
   const { t, locale } = useI18n();
+  const [codeExtensions] = useState(() => [
+    syntaxHighlighting(classHighlighter),
+    copyButton(t('copyCode'), t('codeCopied')),
+  ]);
   useEffect(() => {
     if (lastValue.current !== content) {
       ref.current?.setMarkdown(content);
@@ -105,7 +129,7 @@ export default function VisualEditor({
           imagePlugin({ imageUploadHandler: onUpload, disableImageResize: true }),
           codeBlockPlugin({ defaultCodeBlockLanguage: '' }),
           codeMirrorPlugin({
-            codeMirrorExtensions: dark ? darkCode : [],
+            codeMirrorExtensions: codeExtensions,
             codeBlockLanguages: {
               '': t('code'),
               js: 'JavaScript',
