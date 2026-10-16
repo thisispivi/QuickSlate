@@ -46,11 +46,23 @@ test('capture, reload, search, organise, revision, archive and Trash', async ({ 
     .getByRole('textbox', { name: 'Markdown', exact: true })
     .fill('# A useful thought\n\nSecond saved version.');
   await expect(page.locator('.sync-state')).toHaveText('Saved');
+  const folderName = `Projects ${title}`;
   await page.getByRole('button', { name: 'New folder', exact: true }).click();
-  await page.getByLabel('Folder name').fill(`Projects ${title}`);
+  await page.getByLabel('Folder name').fill(folderName);
   await page.getByRole('button', { name: 'Create', exact: true }).click();
   await page.getByRole('combobox', { name: 'Move to folder', exact: true }).click();
-  await page.getByRole('option', { name: `Projects ${title}` }).click();
+  await page.getByRole('option', { name: folderName }).click();
+  await page.locator('.sidebar-scroll').getByRole('button', { name: folderName }).click();
+  await page
+    .locator('.note-list-panel .list-heading')
+    .getByRole('button', { name: 'New note', exact: true })
+    .click();
+  await expect(page.getByRole('combobox', { name: 'Move to folder', exact: true })).toHaveText(
+    folderName,
+  );
+  await page.getByLabel('Give it a title, if you like').fill(`In ${folderName}`);
+  await page.getByRole('textbox', { name: 'Markdown', exact: true }).fill('Created in folder');
+  await expect(page.locator('.sync-state')).toHaveText('Saved');
   await page.getByRole('combobox', { name: 'Add a tag', exact: true }).fill('ideas');
   await page.getByRole('combobox', { name: 'Add a tag', exact: true }).press('Enter');
   await page.getByRole('button', { name: 'Pin note', exact: true }).click();

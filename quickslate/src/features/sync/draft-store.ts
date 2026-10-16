@@ -290,9 +290,9 @@ export function createDraftStore(userId: string) {
     accept,
     remove,
     sync,
-    create() {
+    create(fields: Partial<NoteFields> = {}) {
       const note = blankNote();
-      return edit(note, {});
+      return edit(note, fields);
     },
     getSnapshot: () => snapshot,
     subscribe(listener: () => void) {
