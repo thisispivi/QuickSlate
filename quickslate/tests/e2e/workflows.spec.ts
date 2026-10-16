@@ -63,7 +63,7 @@ test('capture, reload, search, organise, revision, archive and Trash', async ({ 
   await expect(page.getByRole('combobox', { name: 'Move to folder', exact: true })).toHaveText(
     folderName,
   );
-  await page.getByLabel('Give it a title, if you like').fill(`In ${folderName}`);
+  await page.getByLabel('Give it a title, if you like').fill(`Folder note ${Date.now()}`);
   await page.getByRole('textbox', { name: 'Markdown', exact: true }).fill('Created in folder');
   await expect(page.locator('.sync-state')).toHaveText('Saved');
   await page.getByRole('combobox', { name: 'Add a tag', exact: true }).fill('ideas');
