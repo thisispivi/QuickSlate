@@ -210,15 +210,15 @@ function Workspace({
     [store, onPreferences, notify, t],
   );
   const create = useCallback(() => {
-    const note = store.create();
-    setLocation({ view: 'inbox' });
+    const note = store.create(location.folder ? { folderId: location.folder } : {});
+    if (!location.folder) setLocation({ view: 'inbox' });
     setQuery('');
     setSelectedId(note.id);
     setMobileEditor(true);
     setMobileNav(false);
     onPreferences({ lastNote: note.id });
     history.replaceState(null, '', `/?note=${note.id}`);
-  }, [store, onPreferences]);
+  }, [store, location, onPreferences]);
   const navigate = useCallback(
     (value: Location) => {
       setLocation(value);

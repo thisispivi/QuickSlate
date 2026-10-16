@@ -46,11 +46,26 @@ test('capture, reload, search, organise, revision, archive and Trash', async ({ 
     .getByRole('textbox', { name: 'Markdown', exact: true })
     .fill('# A useful thought\n\nSecond saved version.');
   await expect(page.locator('.sync-state')).toHaveText('Saved');
+  const folderName = `Projects ${title}`;
   await page.getByRole('button', { name: 'New folder', exact: true }).click();
-  await page.getByLabel('Folder name').fill(`Projects ${title}`);
+  await page.getByLabel('Folder name').fill(folderName);
   await page.getByRole('button', { name: 'Create', exact: true }).click();
   await page.getByRole('combobox', { name: 'Move to folder', exact: true }).click();
-  await page.getByRole('option', { name: `Projects ${title}` }).click();
+  await page.getByRole('option', { name: folderName }).click();
+  await page
+    .locator('.sidebar-scroll')
+    .getByRole('button', { name: folderName, exact: true })
+    .click();
+  await page
+    .locator('.note-list-panel .list-heading')
+    .getByRole('button', { name: 'New note', exact: true })
+    .click();
+  await expect(page.getByRole('combobox', { name: 'Move to folder', exact: true })).toHaveText(
+    folderName,
+  );
+  await page.getByLabel('Give it a title, if you like').fill(`Folder note ${Date.now()}`);
+  await page.getByRole('textbox', { name: 'Markdown', exact: true }).fill('Created in folder');
+  await expect(page.locator('.sync-state')).toHaveText('Saved');
   await page.getByRole('combobox', { name: 'Add a tag', exact: true }).fill('ideas');
   await page.getByRole('combobox', { name: 'Add a tag', exact: true }).press('Enter');
   await page.getByRole('button', { name: 'Pin note', exact: true }).click();
@@ -61,6 +76,7 @@ test('capture, reload, search, organise, revision, archive and Trash', async ({ 
     .click();
   await page.getByRole('searchbox', { name: 'Search notes' }).fill(title);
   await expect(page.locator('.note-row-title').filter({ hasText: title })).toBeVisible();
+  await page.locator('.note-row').filter({ hasText: title }).locator('.note-row-content').click();
   await page.getByRole('button', { name: 'Version history', exact: true }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Close' }).hover();
   await expect(page.getByRole('dialog').getByRole('tooltip')).toHaveText('Close');
