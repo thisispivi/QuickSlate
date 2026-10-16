@@ -52,7 +52,10 @@ test('capture, reload, search, organise, revision, archive and Trash', async ({ 
   await page.getByRole('button', { name: 'Create', exact: true }).click();
   await page.getByRole('combobox', { name: 'Move to folder', exact: true }).click();
   await page.getByRole('option', { name: folderName }).click();
-  await page.locator('.sidebar-scroll').getByRole('button', { name: folderName }).click();
+  await page
+    .locator('.sidebar-scroll')
+    .getByRole('button', { name: folderName, exact: true })
+    .click();
   await page
     .locator('.note-list-panel .list-heading')
     .getByRole('button', { name: 'New note', exact: true })
