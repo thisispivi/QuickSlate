@@ -76,6 +76,7 @@ test('capture, reload, search, organise, revision, archive and Trash', async ({ 
     .click();
   await page.getByRole('searchbox', { name: 'Search notes' }).fill(title);
   await expect(page.locator('.note-row-title').filter({ hasText: title })).toBeVisible();
+  await page.locator('.note-row').filter({ hasText: title }).locator('.note-row-content').click();
   await page.getByRole('button', { name: 'Version history', exact: true }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Close' }).hover();
   await expect(page.getByRole('dialog').getByRole('tooltip')).toHaveText('Close');
