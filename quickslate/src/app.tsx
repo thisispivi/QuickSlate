@@ -31,6 +31,7 @@ import { CommandPalette } from './features/notes/command-palette';
 import type { Command } from './features/notes/command-palette';
 import { BulkDialog } from './features/notes/bulk-dialog';
 import { DeleteForeverDialog } from './features/notes/delete-forever-dialog';
+import { Dialog } from './components/dialog';
 import { ShortcutsDialog } from './features/notes/shortcuts-dialog';
 import { visibleNotes } from './features/notes/visible-notes';
 import { Tooltip } from './components/tooltip';
@@ -174,6 +175,7 @@ function Workspace({
   const [folderDialog, setFolderDialog] = useState<Folder | null | undefined>(undefined);
   const [tagDialog, setTagDialog] = useState<string | null | undefined>(undefined);
   const [deleting, setDeleting] = useState(false);
+  const [shared, setShared] = useState<string | null>(null);
   const [clearingTrash, setClearingTrash] = useState(false);
   const [selected, setSelected] = useState(new Set<string>());
   const [bulkDialog, setBulkDialog] = useState<'move' | 'tag' | null>(null);
@@ -241,19 +243,15 @@ function Workspace({
         setReady(true);
         const url = new URL(window.location.href);
         if (url.pathname === '/share') {
-          const note = store.create();
-          store.edit(note, {
-            content: [
-              url.searchParams.get('title'),
-              url.searchParams.get('text'),
-              url.searchParams.get('url'),
-            ]
-              .filter(Boolean)
-              .join('\n\n'),
-          });
-          setSelectedId(note.id);
-          setMobileEditor(true);
-          history.replaceState(null, '', `/?note=${note.id}`);
+          const content = [
+            url.searchParams.get('title'),
+            url.searchParams.get('text'),
+            url.searchParams.get('url'),
+          ]
+            .filter(Boolean)
+            .join('\n\n');
+          history.replaceState(null, '', '/');
+          if (content) setShared(content);
           return;
         }
         const id = url.searchParams.get('note') ?? lastNote;
@@ -761,6 +759,29 @@ function Workspace({
           onClose={() => setTagDialog(undefined)}
           onChanged={reloadOrganisation}
         />
+      )}
+      {shared !== null && (
+        <Dialog title={t('sharedTitle')} onClose={() => setShared(null)}>
+          <div className="revision-preview">
+            <pre>{shared}</pre>
+          </div>
+          <div className="dialog-actions">
+            <button onClick={() => setShared(null)}>{t('cancel')}</button>
+            <button
+              autoFocus
+              className="primary"
+              onClick={() => {
+                const note = store.create({ content: shared });
+                setShared(null);
+                setSelectedId(note.id);
+                setMobileEditor(true);
+                history.replaceState(null, '', `/?note=${note.id}`);
+              }}
+            >
+              {t('sharedCreate')}
+            </button>
+          </div>
+        </Dialog>
       )}
       {deleting && selectedNote && (
         <DeleteForeverDialog
