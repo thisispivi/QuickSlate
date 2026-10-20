@@ -42,7 +42,7 @@ To use another port, change both `QUICKSLATE_PORT` and the port in `APP_URL`. Fo
 | `MAX_UPLOAD_MB`         | Per-file upload and import limit, from 1 to 500              | `25`                                      |
 | `BACKUP_INTERVAL_HOURS` | Interval between backups                                     | `24`                                      |
 | `BACKUP_RETENTION_DAYS` | Completed backup retention                                   | `14`                                      |
-| `TRUST_PROXY`           | Comma-separated trusted proxy IPs/CIDRs; empty trusts none   | empty                                     |
+| `TRUST_PROXY`           | Comma-separated proxy IPs/CIDRs; required behind a proxy     | empty                                     |
 | `BUGSINK_DSN`           | Optional Bugsink project DSN for server error reports        | empty                                     |
 
 The application also accepts `DATABASE_URL`, `PORT`, `UPLOAD_DIR`, `BACKUP_DIR`, and `NODE_ENV` when run outside Compose. Compose and the image supply these automatically. Environment validation stops startup when required settings are missing or unsafe.
