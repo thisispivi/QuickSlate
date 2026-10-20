@@ -15,7 +15,7 @@ Open **http://localhost:15555**. Create the first account using `SETUP_TOKEN` fr
 
 Node is needed only to generate `.env` outside Docker. Alternatively copy `.env.example` to `.env`, generate at least 32 random bytes for `POSTGRES_PASSWORD` and 24 for `SETUP_TOKEN`, and fill them in yourself. Use hexadecimal values for the database password so the connection URL does not require escaping.
 
-To use another port, change both `QUICKSLATE_PORT` and the port in `APP_URL`. For public access, set `APP_URL` to the exact HTTPS origin and put a reverse proxy in front of the app. PostgreSQL has no published port in the production Compose file.
+To use another port, change both `QUICKSLATE_PORT` and the port in `APP_URL`. For public access, set `APP_URL` to the exact HTTPS origin and put a reverse proxy in front of the app. When the proxy runs on the same host, set `QUICKSLATE_PORT=127.0.0.1:15555` so the app accepts connections only through it. PostgreSQL has no published port in the production Compose file.
 
 ## What is included
 
@@ -35,7 +35,7 @@ To use another port, change both `QUICKSLATE_PORT` and the port in `APP_URL`. Fo
 | `APP_URL`               | Exact browser origin; mandatory; HTTPS for remote production | local setup uses `http://localhost:15555` |
 | `POSTGRES_PASSWORD`     | Database password; mandatory, randomly generated             | none                                      |
 | `SETUP_TOKEN`           | First-account setup token; mandatory                         | none                                      |
-| `QUICKSLATE_PORT`       | Published application port                                   | `15555`                                   |
+| `QUICKSLATE_PORT`       | Published port, optionally bound to an address               | `15555`                                   |
 | `POSTGRES_PATH`         | Host database directory                                      | `./data/postgres`                         |
 | `UPLOAD_PATH`           | Host attachment directory                                    | `./data/uploads`                          |
 | `BACKUP_PATH`           | Host backup directory, suitable for a NAS or separate disk   | `./backups`                               |

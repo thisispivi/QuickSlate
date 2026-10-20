@@ -129,6 +129,7 @@ export async function backup(config: Config) {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  process.umask(0o077);
   const config = readConfig();
   const run = async () => {
     try {
