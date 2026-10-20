@@ -309,6 +309,18 @@ test('attachments removed from a note can be deleted permanently', async ({ page
   await expect(row).toHaveCount(0);
 });
 
+test('copy Markdown puts the note source on the clipboard', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await login(page);
+  const content = `# Prompt ${Date.now()}
+
+- Keep **this** formatting`;
+  await newMarkdownNote(page, 'Saved prompt', content);
+  await page.getByRole('button', { name: 'Copy Markdown', exact: true }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'Copied to clipboard' })).toBeVisible();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(content);
+});
+
 test('shared text becomes a note only after confirmation', async ({ page }) => {
   await login(page);
   const saves: string[] = [];

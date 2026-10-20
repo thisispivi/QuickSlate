@@ -357,6 +357,10 @@ function Workspace({
         await openNote(copy.id);
         notify(t('duplicated'));
       }
+      if (action === 'copyMarkdown') {
+        await navigator.clipboard.writeText(note.content);
+        notify(t('copied'));
+      }
       if (action === 'copyLink') {
         await navigator.clipboard.writeText(`${window.location.origin}/?note=${note.id}`);
         notify(t('copied'));

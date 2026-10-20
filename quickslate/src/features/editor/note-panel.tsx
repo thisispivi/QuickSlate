@@ -13,6 +13,7 @@ import {
   XIcon,
   LinkIcon,
   CheckIcon,
+  CopyIcon,
   CloudSlashIcon,
   ArrowClockwiseIcon,
   NotePencilIcon,
@@ -219,6 +220,13 @@ export function NotePanel({
               <PushPinIcon weight={note.pinnedAt ? 'fill' : 'regular'} />
             </button>
           )}
+          <button
+            className="icon-button"
+            aria-label={t('copyMarkdown')}
+            onClick={() => onAction('copyMarkdown')}
+          >
+            <CopyIcon />
+          </button>
           <div className="menu-anchor">
             <button
               className="icon-button"
