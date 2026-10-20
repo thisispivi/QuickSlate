@@ -735,6 +735,7 @@ function Workspace({
                   return;
                 }
                 await api('/auth/logout', okSchema, { method: 'POST', body: '{}' });
+                await store.erase();
                 localStorage.removeItem('quickslate-bootstrap');
                 onLoggedOut();
               })

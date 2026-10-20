@@ -370,3 +370,21 @@ test('desktop and mobile visual review, dark theme, Italian and commands', async
   await page.locator('.mobile-capture').click();
   await expect(page.locator('.prose-editor[contenteditable]')).toBeFocused();
 });
+
+test('signing out removes offline notes from the browser', async ({ page }) => {
+  await login(page);
+  await newMarkdownNote(page, `Private ${Date.now()}`, 'Only on the server after sign-out');
+  const stored = () =>
+    page.evaluate(async () => ({
+      databases: (await indexedDB.databases()).filter(({ name }) => name?.startsWith('quickslate-'))
+        .length,
+      journal: Object.keys(localStorage).filter((key) => key.startsWith('quickslate-journal:'))
+        .length,
+    }));
+  expect((await stored()).databases).toBe(1);
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Account', exact: true }).click();
+  await page.getByRole('button', { name: 'Sign out', exact: true }).click();
+  await page.getByRole('button', { name: 'Sign in', exact: true }).waitFor();
+  await expect.poll(stored).toEqual({ databases: 0, journal: 0 });
+});
