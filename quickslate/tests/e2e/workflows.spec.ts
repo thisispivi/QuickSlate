@@ -360,6 +360,7 @@ test('signing out removes offline notes from the browser', async ({ page }) => {
     }));
   expect((await stored()).databases).toBe(1);
   await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Account', exact: true }).click();
   await page.getByRole('button', { name: 'Sign out', exact: true }).click();
   await page.getByRole('button', { name: 'Sign in', exact: true }).waitFor();
   await expect.poll(stored).toEqual({ databases: 0, journal: 0 });
