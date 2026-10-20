@@ -309,6 +309,29 @@ test('attachments removed from a note can be deleted permanently', async ({ page
   await expect(row).toHaveCount(0);
 });
 
+test('shared text becomes a note only after confirmation', async ({ page }) => {
+  await login(page);
+  const saves: string[] = [];
+  page.on('request', (request) => {
+    if (request.method() === 'PUT' && request.url().includes('/api/notes/'))
+      saves.push(request.url());
+  });
+  const text = `Shared ${Date.now()}`;
+  const dialog = page.getByRole('dialog', { name: 'Create a note from shared text?' });
+  await page.goto(`/share?text=${encodeURIComponent(text)}`);
+  await expect(dialog).toContainText(text);
+  await page.waitForTimeout(1500);
+  expect(saves).toHaveLength(0);
+  await dialog.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await expect(dialog).toBeHidden();
+  await page.waitForTimeout(1500);
+  expect(saves).toHaveLength(0);
+  await page.goto(`/share?text=${encodeURIComponent(text)}`);
+  await dialog.getByRole('button', { name: 'Create note', exact: true }).click();
+  await expect(page.locator('.sync-state')).toHaveText('Saved');
+  expect(saves.length).toBeGreaterThan(0);
+});
+
 test('desktop and mobile visual review, dark theme, Italian and commands', async ({ page }) => {
   await login(page);
   await newMarkdownNote(
