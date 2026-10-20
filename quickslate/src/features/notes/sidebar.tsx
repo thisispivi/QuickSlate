@@ -17,7 +17,6 @@ import {
   SidebarSimpleIcon,
 } from '@phosphor-icons/react';
 import type { Folder } from '../../shared/contracts';
-import type { MessageKey } from '../../i18n/messages';
 import { useI18n } from '../../i18n/context';
 
 export type View = 'scratchpad' | 'inbox' | 'pinned' | 'recent' | 'all' | 'archive' | 'trash';
@@ -158,7 +157,7 @@ export function Sidebar({
             onDrop={view === 'inbox' ? (event) => drop(event, null) : undefined}
           >
             <Icon />
-            <span>{t(view as MessageKey)}</span>
+            <span>{t(view)}</span>
             {view === 'scratchpad' && <Shortcut className="nav-shortcut" keys="Ctrl /" />}
           </button>
         ))}

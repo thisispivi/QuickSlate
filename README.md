@@ -15,9 +15,11 @@ A private, self-hosted scratchpad and Markdown notebook for quick capture on des
 
 ```text
 .
+├── .claude/             # Claude Code project settings and skills
 └── quickslate/          # Application, deployment, tests, and documentation
     ├── docs/            # Architecture, development, security, and operations guides
     ├── migrations/      # Versioned PostgreSQL schema
+    ├── public/          # PWA icons
     ├── scripts/         # Setup, backup, and restore tools
     ├── src/             # React client, API server, and shared contracts
     └── tests/           # Unit, integration, and end-to-end tests

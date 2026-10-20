@@ -8,7 +8,7 @@ pnpm run setup
 docker compose -f compose.yml -f compose.test.yml up -d postgres
 ```
 
-The test override exposes PostgreSQL only on `127.0.0.1:15432`. Never use this override for production. To run the app on the host, add `DATABASE_URL=postgres://quickslate:YOUR_PASSWORD@127.0.0.1:15432/quickslate` to `.env`, matching the generated database password. `APP_URL=http://localhost:15555` matches the Vite development server. Then run `pnpm dev`. Fastify uses port 3000 and Vite proxies `/api` requests.
+The test override exposes PostgreSQL only on `127.0.0.1:15432`. Never use this override for production. It uses the same Compose project and `POSTGRES_PATH` as a deployed instance in this directory, so on a machine that also runs your real QuickSlate, use a separate checkout or set a different `-p` project name and `POSTGRES_PATH`. To run the app on the host, add `DATABASE_URL=postgres://quickslate:YOUR_PASSWORD@127.0.0.1:15432/quickslate` to `.env`, matching the generated database password. `APP_URL=http://localhost:15555` matches the Vite development server. Then run `pnpm dev`. Fastify uses port 3000 and Vite proxies `/api` requests.
 
 ## Checks
 
@@ -19,7 +19,7 @@ pnpm test
 pnpm build
 ```
 
-`pnpm lint` runs ESLint, Prettier, and Knip. Knip reports unused files, exports, and dependencies; delete what it finds rather than ignoring it. `pnpm format` applies formatting. Do not bypass failed checks with disabled rules or unsafe casts.
+The [`check` skill](../../.claude/skills/check/SKILL.md) lists the full order, including integration and browser tests, and how to tell code failures from environment ones. `pnpm lint` runs ESLint, Prettier, and Knip. Knip reports unused files, exports, and dependencies; delete what it finds rather than ignoring it. `pnpm format` applies formatting. Do not bypass failed checks with disabled rules or unsafe casts.
 
 `pnpm install` installs Git hooks with Husky. The pre-commit hook runs ESLint and Prettier on staged files through lint-staged, and the commit-msg hook enforces [Conventional Commits](https://www.conventionalcommits.org/) with commitlint, for example `fix(editor): keep pending drafts on reload`.
 
@@ -42,5 +42,7 @@ Install the Taste and Ponytail skills for the coding agents in use:
 npx skills add Leonxlnx/taste-skill --skill design-taste-frontend gpt-taste -a claude-code codex -g
 npx skills add DietrichGebert/ponytail --skill ponytail -a claude-code codex -g
 ```
+
+The repository's `.claude/settings.json` also enables the Trail of Bits `insecure-defaults` and `differential-review` plugins for Claude Code; a new session picks them up.
 
 Taste targets marketing pages, so apply only its product-relevant rules here: audit before changing, one accent, one radius scale, plain copy without em dashes, complete empty, loading, and error states, both themes, reduced motion, and mobile. The authoritative project rules remain in `AGENTS.md` and `CODING_GUIDELINES.md`. User requirements override skill defaults, including the ban on Ponytail source comments.
