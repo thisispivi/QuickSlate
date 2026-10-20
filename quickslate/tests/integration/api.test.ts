@@ -99,6 +99,25 @@ describe.skipIf(!databaseUrl)('real PostgreSQL API', () => {
     expect(attempts.at(-1)).toBe(429);
   });
 
+  it('keeps health and setup status out of the shared API rate limit', async () => {
+    for (let attempt = 0; attempt < 601; attempt++) {
+      const response = await app.inject({ url: '/api/health', remoteAddress: '203.0.113.8' });
+      expect(response.statusCode).toBe(200);
+    }
+    expect(
+      (await app.inject({ url: '/api/auth/status', remoteAddress: '203.0.113.8' })).statusCode,
+    ).toBe(200);
+    expect(
+      (
+        await app.inject({
+          url: '/api/bootstrap',
+          headers: headers(),
+          remoteAddress: '203.0.113.8',
+        })
+      ).statusCode,
+    ).toBe(200);
+  });
+
   it('saves, searches, preserves conflicts, revisions and idempotent replays', async () => {
     const note = blankNote();
     const firstId = randomUUID();

@@ -52,8 +52,19 @@ export async function buildApp(config: Config, db: Database, serveStatic = true)
   await app.register(rateLimit, {
     max: 600,
     timeWindow: '1 minute',
-    allowList: (request) => !(request.routeOptions.url ?? request.url).startsWith('/api/'),
+    allowList: (request) => {
+      const path = request.routeOptions.url ?? request.url;
+      return !path.startsWith('/api/') || ['/api/health', '/api/auth/status'].includes(path);
+    },
   });
+  if (!config.TRUST_PROXY) {
+    let warned = false;
+    app.addHook('onRequest', async (request) => {
+      if (warned || !request.headers['x-forwarded-for']) return;
+      warned = true;
+      app.log.warn({ event: 'untrusted_proxy', peer: request.socket.remoteAddress });
+    });
+  }
   await app.register(multipart, {
     limits: { files: 1, fileSize: config.MAX_UPLOAD_MB * 1024 * 1024 },
   });
