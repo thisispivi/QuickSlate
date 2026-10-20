@@ -433,4 +433,67 @@ describe.skipIf(!databaseUrl)('real PostgreSQL API', () => {
     await expect(access(join(uploads, id))).rejects.toThrow();
     expect((await remove()).statusCode).toBe(404);
   });
+
+  it('erases attachment files and replay records on permanent deletion', async () => {
+    const boundary = 'eraseboundary';
+    const trashedNoteWithFile = async (content: string) => {
+      const note = blankNote();
+      const save = (fields: object, baseVersion: number) =>
+        app.inject({
+          method: 'PUT',
+          url: `/api/notes/${note.id}`,
+          headers: headers(),
+          payload: { ...note, ...fields, baseVersion, mutationId: randomUUID() },
+        });
+      expect((await save({ content }, 0)).statusCode).toBe(200);
+      const upload = await app.inject({
+        method: 'POST',
+        url: `/api/notes/${note.id}/attachments`,
+        headers: { ...headers(), 'content-type': `multipart/form-data; boundary=${boundary}` },
+        payload: `--${boundary}\r\nContent-Disposition: form-data; name="file"; filename="secret.txt"\r\nContent-Type: text/plain\r\n\r\n${content}\r\n--${boundary}--\r\n`,
+      });
+      expect(upload.statusCode).toBe(200);
+      const file = (upload.json() as { id: string }).id;
+      const trashed = await save(
+        {
+          content: `${content} [secret](/api/attachments/${file})`,
+          deletedAt: new Date().toISOString(),
+        },
+        1,
+      );
+      expect(trashed.statusCode).toBe(200);
+      await access(join(uploads, file));
+      return { id: note.id, file };
+    };
+    const single = await trashedNoteWithFile('Delete this one');
+    const cleared = await trashedNoteWithFile('Clear this one');
+    expect(
+      (
+        await app.inject({
+          method: 'DELETE',
+          url: `/api/notes/${single.id}`,
+          headers: headers(),
+          payload: { confirmation: 'DELETE', version: 2 },
+        })
+      ).statusCode,
+    ).toBe(200);
+    expect(
+      (
+        await app.inject({
+          method: 'DELETE',
+          url: '/api/trash',
+          headers: headers(),
+          payload: { confirmation: 'DELETE' },
+        })
+      ).statusCode,
+    ).toBe(200);
+    for (const { id, file } of [single, cleared]) {
+      await expect(access(join(uploads, file))).rejects.toThrow();
+      const replay = await db.query(
+        'SELECT 1 FROM mutations WHERE position($1 in result::text) > 0',
+        [id],
+      );
+      expect(replay.rowCount).toBe(0);
+    }
+  });
 });

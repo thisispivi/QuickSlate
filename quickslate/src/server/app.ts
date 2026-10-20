@@ -83,7 +83,7 @@ export async function buildApp(config: Config, db: Database, serveStatic = true)
     await db.query('SELECT 1');
     return { status: 'ok' };
   });
-  noteRoutes(app, db);
+  noteRoutes(app, db, config);
   organisationRoutes(app, db);
   attachmentRoutes(app, db, config);
   transferRoutes(app, db, config);

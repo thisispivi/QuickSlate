@@ -32,6 +32,17 @@ export async function transaction<T>(
   }
 }
 
+export async function withBackupLock<T>(db: Database, operation: () => Promise<T>): Promise<T> {
+  const lock = await db.connect();
+  try {
+    await lock.query('SELECT pg_advisory_lock_shared($1)', [BACKUP_LOCK]);
+    return await operation();
+  } finally {
+    await lock.query('SELECT pg_advisory_unlock_shared($1)', [BACKUP_LOCK]);
+    lock.release();
+  }
+}
+
 export async function migrate(db: Database) {
   await transaction(db, async (client) => {
     await client.query('SELECT pg_advisory_xact_lock(73415556)');
