@@ -1,0 +1,14 @@
+{
+  "enabledPlugins": {
+    "insecure-defaults@trailofbits": true,
+    "differential-review@trailofbits": true
+  },
+  "extraKnownMarketplaces": {
+    "trailofbits": {
+      "source": {
+        "source": "github",
+        "repo": "trailofbits/skills"
+      }
+    }
+  }
+}

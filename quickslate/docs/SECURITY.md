@@ -1,10 +1,10 @@
 # Security
 
-QuickSlate has no telemetry, external fonts, analytics scripts, or third-party note processing. Browser assets are served from the same host. Raw HTML processing is disabled in the visual editor, and a restrictive content security policy disallows external scripts, frames, objects, and remote image tracking.
+QuickSlate has no telemetry, external fonts, analytics scripts, or third-party note processing. Server error reporting to Bugsink is off unless `BUGSINK_DSN` is set. Browser assets are served from the same host. Raw HTML processing is disabled in the visual editor, and a restrictive content security policy disallows external scripts, frames, objects, and remote image tracking.
 
 Passwords are hashed with Argon2id. Session cookies are HttpOnly, SameSite=Strict, Secure under HTTPS, and expire after 30 days. Only token hashes are stored. Password changes revoke other sessions. Login and setup have rate limits; first-run setup additionally requires a random operator token and uses a database lock to prevent concurrent registrations.
 
-All authenticated routes scope data to the session's account. Unsafe requests require both the exact configured `Origin` and a custom header. SQL is parameterised. Inputs, imports, and browser persistence are validated. Uploaded filenames never determine storage paths. Raster image formats are detected from file content; other formats are served as downloads with a sandboxed response policy.
+All authenticated routes scope data to the session's account. Unsafe requests require both the exact configured `Origin` and a custom header. SQL is parameterised. Inputs, imports, and browser persistence are validated. Uploaded filenames never determine storage paths. Raster image formats are detected from file content. Only PNG, JPEG, GIF, WebP, and AVIF display inline; other formats are served as downloads with a sandboxed response policy.
 
 ## Reverse proxy
 

@@ -39,13 +39,13 @@ To use another port, change both `QUICKSLATE_PORT` and the port in `APP_URL`. Fo
 | `POSTGRES_PATH`         | Host database directory                                      | `./data/postgres`                         |
 | `UPLOAD_PATH`           | Host attachment directory                                    | `./data/uploads`                          |
 | `BACKUP_PATH`           | Host backup directory, suitable for a NAS or separate disk   | `./backups`                               |
-| `MAX_UPLOAD_MB`         | Per-file upload limit                                        | `25`                                      |
+| `MAX_UPLOAD_MB`         | Per-file upload and import limit, from 1 to 500              | `25`                                      |
 | `BACKUP_INTERVAL_HOURS` | Interval between backups                                     | `24`                                      |
 | `BACKUP_RETENTION_DAYS` | Completed backup retention                                   | `14`                                      |
 | `TRUST_PROXY`           | Comma-separated trusted proxy IPs/CIDRs; empty trusts none   | empty                                     |
 | `BUGSINK_DSN`           | Optional Bugsink project DSN for server error reports        | empty                                     |
 
-The application also accepts `DATABASE_URL`, `PORT`, `UPLOAD_DIR`, `BACKUP_DIR`, and `NODE_ENV` when run outside Compose. Compose supplies these automatically. Environment validation stops startup when required settings are missing or unsafe.
+The application also accepts `DATABASE_URL`, `PORT`, `UPLOAD_DIR`, `BACKUP_DIR`, and `NODE_ENV` when run outside Compose. Compose and the image supply these automatically. Environment validation stops startup when required settings are missing or unsafe.
 
 Set `BUGSINK_DSN` in `.env` to report unexpected server request and startup failures to Bugsink. Reports include an error type, stack location, and request ID when available. They omit error messages, request contents, user data, and breadcrumbs. Expected validation and permission errors are not reported. Leave the value empty to disable reporting.
 
@@ -53,9 +53,9 @@ Set `BUGSINK_DSN` in `.env` to report unexpected server request and startup fail
 
 Use Settings → Your data to import `.md` files, a Markdown folder hierarchy, a QuickSlate export, or a Google Keep Takeout ZIP. Keep notes keep their title, text or checklist, labels as tags, pinned, archived and trashed state, timestamps, and attached images. Imports always create new notes. ZIP exports include plain Markdown, attachments, and a versioned JSON manifest preserving note metadata and folder relationships. An imported Scratchpad becomes an ordinary note so your current Scratchpad stays intact.
 
-Exports are portable snapshots, not disaster-recovery backups. Revision history and account data are included in server backups. ZIP operations have a 250 MiB uncompressed safety limit; large workspaces should export individual folders or use server backups.
+Exports are portable snapshots, not disaster-recovery backups. Revision history and account data are included in server backups. ZIP operations have a 250 MiB uncompressed safety limit, and an uploaded import is also limited to `MAX_UPLOAD_MB`; large workspaces should export individual folders or use server backups.
 
-Trash never expires. Permanent deletion is available only from Trash with confirmation. Clear Trash permanently removes every trashed note and folder in one operation. Folder deletion moves its descendant folders and active notes to Trash; restoration restores the items deleted in that operation.
+Trash never expires. Notes and folders are deleted permanently only from Trash, with confirmation. The other permanent deletion is an attachment that no note uses any more, from the note's attachment list. Clear Trash permanently removes every trashed note and folder in one operation. Folder deletion moves its descendant folders and active notes to Trash; restoration restores the items deleted in that operation.
 
 ## Offline and mobile
 
