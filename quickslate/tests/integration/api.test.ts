@@ -79,6 +79,26 @@ describe.skipIf(!databaseUrl)('real PostgreSQL API', () => {
     ).toBe(409);
   });
 
+  it('applies authentication, origin checks, and rate limits to percent-encoded API paths', async () => {
+    expect((await app.inject({ url: '/%61pi/notes' })).statusCode).toBe(401);
+    expect((await app.inject({ url: '/%61pi/backup-status' })).statusCode).toBe(401);
+    expect(
+      (await app.inject({ method: 'POST', url: '/%61pi/auth/login', payload: {} })).statusCode,
+    ).toBe(403);
+    const attempts = [];
+    for (let attempt = 0; attempt < 11; attempt++) {
+      const response = await app.inject({
+        method: 'POST',
+        url: '/%61pi/auth/login',
+        headers: { origin, 'x-quickslate': '1' },
+        remoteAddress: '203.0.113.7',
+        payload: {},
+      });
+      attempts.push(response.statusCode);
+    }
+    expect(attempts.at(-1)).toBe(429);
+  });
+
   it('saves, searches, preserves conflicts, revisions and idempotent replays', async () => {
     const note = blankNote();
     const firstId = randomUUID();
