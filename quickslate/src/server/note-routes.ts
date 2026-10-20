@@ -1,8 +1,12 @@
 import { z } from 'zod';
 import { randomUUID } from 'node:crypto';
+import { unlink } from 'node:fs/promises';
+import { join } from 'node:path';
 import type { FastifyInstance } from 'fastify';
+import type { PoolClient } from 'pg';
+import type { Config } from './config.js';
 import type { Database } from './db.js';
-import { transaction } from './db.js';
+import { transaction, withBackupLock } from './db.js';
 import { noteColumns, summaryColumns, HttpError } from './rows.js';
 import { saveNoteSchema, uuid } from '../shared/contracts.js';
 import type { Note } from '../shared/contracts.js';
@@ -10,34 +14,49 @@ import { getNote, saveNote, recordRevision, insertNote } from './note-service.js
 
 const idParam = z.object({ id: uuid });
 
-export function noteRoutes(app: FastifyInstance, db: Database) {
+const purgeMutations = (client: PoolClient, userId: string, noteIds: string[]) =>
+  client.query(
+    "DELETE FROM mutations WHERE user_id=$1 AND (result->'note'->>'id'=ANY($2::text[]) OR result->'conflict'->>'id'=ANY($2::text[]))",
+    [userId, noteIds],
+  );
+
+export function noteRoutes(app: FastifyInstance, db: Database, config: Config) {
+  const removeUploads = (ids: string[]) =>
+    Promise.all(ids.map((id) => unlink(join(config.UPLOAD_DIR, id)).catch(() => undefined)));
+
   app.delete('/api/trash', async (request) => {
     z.object({ confirmation: z.literal('DELETE') }).parse(request.body);
-    return transaction(db, async (client) => {
-      const attachments = await client.query<{ attachment_id: string }>(
-        'SELECT DISTINCT attachment_id FROM attachment_links JOIN notes ON notes.id=attachment_links.note_id WHERE notes.user_id=$1 AND notes.kind=$2 AND notes.deleted_at IS NOT NULL',
-        [request.userId, 'note'],
-      );
-      const deleted = await client.query<{ id: string }>(
-        "DELETE FROM notes WHERE user_id=$1 AND kind='note' AND deleted_at IS NOT NULL RETURNING id",
-        [request.userId],
-      );
-      await client.query(
-        'UPDATE notes SET folder_id=NULL,version=version+1,updated_at=now() WHERE user_id=$1 AND folder_id IN (SELECT id FROM folders WHERE user_id=$1 AND deleted_at IS NOT NULL)',
-        [request.userId],
-      );
-      await client.query(
-        'UPDATE folders SET parent_id=NULL WHERE user_id=$1 AND deleted_at IS NULL AND parent_id IN (SELECT id FROM folders WHERE user_id=$1 AND deleted_at IS NOT NULL)',
-        [request.userId],
-      );
-      await client.query('DELETE FROM folders WHERE user_id=$1 AND deleted_at IS NOT NULL', [
-        request.userId,
-      ]);
-      await client.query(
-        'DELETE FROM attachments WHERE user_id=$1 AND id=ANY($2::uuid[]) AND NOT EXISTS(SELECT 1 FROM attachment_links WHERE attachment_id=attachments.id)',
-        [request.userId, attachments.rows.map(({ attachment_id }) => attachment_id)],
-      );
-      return { ids: deleted.rows.map(({ id }) => id) };
+    return withBackupLock(db, async () => {
+      const { ids, files } = await transaction(db, async (client) => {
+        const attachments = await client.query<{ attachment_id: string }>(
+          'SELECT DISTINCT attachment_id FROM attachment_links JOIN notes ON notes.id=attachment_links.note_id WHERE notes.user_id=$1 AND notes.kind=$2 AND notes.deleted_at IS NOT NULL',
+          [request.userId, 'note'],
+        );
+        const deleted = await client.query<{ id: string }>(
+          "DELETE FROM notes WHERE user_id=$1 AND kind='note' AND deleted_at IS NOT NULL RETURNING id",
+          [request.userId],
+        );
+        await client.query(
+          'UPDATE notes SET folder_id=NULL,version=version+1,updated_at=now() WHERE user_id=$1 AND folder_id IN (SELECT id FROM folders WHERE user_id=$1 AND deleted_at IS NOT NULL)',
+          [request.userId],
+        );
+        await client.query(
+          'UPDATE folders SET parent_id=NULL WHERE user_id=$1 AND deleted_at IS NULL AND parent_id IN (SELECT id FROM folders WHERE user_id=$1 AND deleted_at IS NOT NULL)',
+          [request.userId],
+        );
+        await client.query('DELETE FROM folders WHERE user_id=$1 AND deleted_at IS NOT NULL', [
+          request.userId,
+        ]);
+        const removed = await client.query<{ id: string }>(
+          'DELETE FROM attachments WHERE user_id=$1 AND id=ANY($2::uuid[]) AND NOT EXISTS(SELECT 1 FROM attachment_links WHERE attachment_id=attachments.id) RETURNING id',
+          [request.userId, attachments.rows.map(({ attachment_id }) => attachment_id)],
+        );
+        const ids = deleted.rows.map(({ id }) => id);
+        await purgeMutations(client, request.userId, ids);
+        return { ids, files: removed.rows.map(({ id }) => id) };
+      });
+      await removeUploads(files);
+      return { ids };
     });
   });
 
@@ -177,20 +196,25 @@ export function noteRoutes(app: FastifyInstance, db: Database) {
     const input = z
       .object({ confirmation: z.literal('DELETE'), version: z.number().int() })
       .parse(request.body);
-    return transaction(db, async (client) => {
-      const note = await getNote(client, request.userId, id, true);
-      if (!note) throw new HttpError(404, 'notFound');
-      if (!note.deletedAt || note.kind === 'scratchpad') throw new HttpError(400, 'trashOnly');
-      if (note.version !== input.version) throw new HttpError(409, 'versionConflict');
-      const attachments = await client.query<{ attachment_id: string }>(
-        'SELECT attachment_id FROM attachment_links WHERE note_id=$1',
-        [id],
-      );
-      await client.query('DELETE FROM notes WHERE id=$1 AND user_id=$2', [id, request.userId]);
-      await client.query(
-        'DELETE FROM attachments WHERE user_id=$1 AND id=ANY($2::uuid[]) AND NOT EXISTS(SELECT 1 FROM attachment_links WHERE attachment_id=attachments.id)',
-        [request.userId, attachments.rows.map(({ attachment_id }) => attachment_id)],
-      );
+    return withBackupLock(db, async () => {
+      const files = await transaction(db, async (client) => {
+        const note = await getNote(client, request.userId, id, true);
+        if (!note) throw new HttpError(404, 'notFound');
+        if (!note.deletedAt || note.kind === 'scratchpad') throw new HttpError(400, 'trashOnly');
+        if (note.version !== input.version) throw new HttpError(409, 'versionConflict');
+        const attachments = await client.query<{ attachment_id: string }>(
+          'SELECT attachment_id FROM attachment_links WHERE note_id=$1',
+          [id],
+        );
+        await client.query('DELETE FROM notes WHERE id=$1 AND user_id=$2', [id, request.userId]);
+        const removed = await client.query<{ id: string }>(
+          'DELETE FROM attachments WHERE user_id=$1 AND id=ANY($2::uuid[]) AND NOT EXISTS(SELECT 1 FROM attachment_links WHERE attachment_id=attachments.id) RETURNING id',
+          [request.userId, attachments.rows.map(({ attachment_id }) => attachment_id)],
+        );
+        await purgeMutations(client, request.userId, [id]);
+        return removed.rows.map((row) => row.id);
+      });
+      await removeUploads(files);
       return { ok: true };
     });
   });

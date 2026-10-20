@@ -9,7 +9,7 @@ import type { Database } from './db.js';
 import type { Config } from './config.js';
 import type { Attachment } from '../shared/contracts.js';
 import { uuid } from '../shared/contracts.js';
-import { BACKUP_LOCK, transaction } from './db.js';
+import { transaction, withBackupLock } from './db.js';
 import { HttpError, attachmentColumns } from './rows.js';
 
 export function attachmentRoutes(app: FastifyInstance, db: Database, config: Config) {
@@ -66,9 +66,7 @@ export function attachmentRoutes(app: FastifyInstance, db: Database, config: Con
 
   app.delete('/api/attachments/:id', async (request) => {
     const { id } = z.object({ id: uuid }).parse(request.params);
-    const lock = await db.connect();
-    try {
-      await lock.query('SELECT pg_advisory_lock_shared($1)', [BACKUP_LOCK]);
+    await withBackupLock(db, async () => {
       await transaction(db, async (client) => {
         const attachment = await client.query(
           'SELECT id FROM attachments WHERE id=$1 AND user_id=$2 FOR UPDATE',
@@ -83,10 +81,7 @@ export function attachmentRoutes(app: FastifyInstance, db: Database, config: Con
         await client.query('DELETE FROM attachments WHERE id=$1', [id]);
       });
       await unlink(join(config.UPLOAD_DIR, id)).catch(() => undefined);
-    } finally {
-      await lock.query('SELECT pg_advisory_unlock_shared($1)', [BACKUP_LOCK]);
-      lock.release();
-    }
+    });
     return { ok: true };
   });
 
