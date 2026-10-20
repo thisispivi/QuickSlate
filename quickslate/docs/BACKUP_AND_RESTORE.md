@@ -10,7 +10,7 @@ Set `BACKUP_PATH` to a directory on another disk or a mounted NAS for protection
 docker compose run --rm backup node dist/server/scripts/backup.js
 ```
 
-The backup takes a PostgreSQL advisory lock shared with all note mutations, writes a custom-format database dump, copies attachment storage, writes a versioned manifest, compresses the snapshot, and produces a SHA-256 sidecar. It publishes the archive and checksum before deleting expired complete archives. Partial or failed runs do not trigger retention cleanup. The Settings screen shows the latest completed backup.
+The backup takes a PostgreSQL advisory lock shared with all note mutations, writes a custom-format database dump, copies attachment storage, writes a versioned manifest, compresses the snapshot, and produces a SHA-256 sidecar. It publishes the archive and checksum before deleting expired complete archives. Partial or failed runs do not trigger retention cleanup. The Settings screen shows the latest completed backup. Archives, checksums, and the status file are readable only by the container user (mode `0600`); read them on the host as root or that user (UID 10001).
 
 Archives contain `database.dump`, `manifest.json`, and `uploads/`. No plaintext account passwords or `.env` secrets are included; the database does contain password hashes and session hashes and should be treated as private.
 
