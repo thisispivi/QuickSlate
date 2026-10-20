@@ -1,5 +1,5 @@
 import { spawn } from 'node:child_process';
-import { cp, mkdir, mkdtemp, readFile, rename, rm } from 'node:fs/promises';
+import { cp, lstat, mkdir, mkdtemp, readdir, readFile, rename, rm } from 'node:fs/promises';
 import { basename, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { z } from 'zod';
@@ -15,6 +15,17 @@ const manifestSchema = z.object({
   createdAt: z.iso.datetime(),
   migrations: z.array(z.string()),
 });
+
+export async function assertRegularEntries(directory: string) {
+  const uploads = await readdir(join(directory, 'uploads'), { withFileTypes: true });
+  if (
+    !(await lstat(join(directory, 'database.dump'))).isFile() ||
+    !(await lstat(join(directory, 'manifest.json'))).isFile() ||
+    !(await lstat(join(directory, 'uploads'))).isDirectory() ||
+    uploads.some((entry) => !entry.isFile())
+  )
+    throw new Error('Unexpected archive entries');
+}
 
 export async function restore(config: Config, archive: string, confirmed: boolean) {
   if (!confirmed)
@@ -57,6 +68,7 @@ export async function restore(config: Config, archive: string, confirmed: boolea
       '--no-same-owner',
       '--no-same-permissions',
     ]);
+    await assertRegularEntries(temporary);
     manifestSchema.parse(
       JSON.parse(await readFile(join(temporary, 'manifest.json'), 'utf8')) as unknown,
     );

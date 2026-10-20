@@ -24,7 +24,7 @@ docker compose run --rm --no-deps backup node dist/server/scripts/restore.js /ba
 docker compose up -d
 ```
 
-Replace the archive name with an actual file in your backup directory. The sidecar must be next to it. Without `--confirm-restore`, the tool refuses to change data. It checks the checksum, archive paths, and manifest before restoration. PostgreSQL restore runs in one transaction. Uploaded files use immutable UUID names; existing extra files are retained rather than risking an unrelated deletion.
+Replace the archive name with an actual file in your backup directory. The sidecar must be next to it. Without `--confirm-restore`, the tool refuses to change data. It checks the checksum, archive paths, entry types, and manifest before restoration; links and other non-regular entries are rejected. PostgreSQL restore runs in one transaction. Uploaded files use immutable UUID names; existing extra files are retained rather than risking an unrelated deletion.
 
 For a new host: copy the repository or build image, create a new `.env` with the correct origin and new database password, copy the archive and checksum into `BACKUP_PATH`, start only PostgreSQL (`docker compose up -d postgres`), run the restore command above, and start the remaining services. Account credentials come from the restored database, not the new setup token.
 
