@@ -46,17 +46,14 @@ export async function authRoutes(app: FastifyInstance, db: Database, config: Con
   }
 
   app.addHook('onRequest', async (request, reply) => {
-    if (!request.url.startsWith('/api/')) return;
+    const path = request.routeOptions.url ?? request.url.split('?')[0] ?? '';
+    if (!path.startsWith('/api/')) return;
     reply.header('Cache-Control', 'no-store');
     if (!['GET', 'HEAD', 'OPTIONS'].includes(request.method)) {
       if (request.headers.origin !== config.APP_URL || request.headers['x-quickslate'] !== '1')
         throw new HttpError(403, 'origin');
     }
-    if (
-      ['/api/health', '/api/auth/status', '/api/auth/setup', '/api/auth/login'].includes(
-        request.url.split('?')[0] ?? '',
-      )
-    )
+    if (['/api/health', '/api/auth/status', '/api/auth/setup', '/api/auth/login'].includes(path))
       return;
     const token = request.cookies.quickslate_session;
     if (!token) throw new HttpError(401, 'unauthorised');
