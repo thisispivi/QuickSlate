@@ -1,0 +1,42 @@
+import { afterEach, describe, expect, it } from 'vitest';
+import { mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { assertRegularEntries } from '../../scripts/restore';
+
+let directory = '';
+
+async function extracted() {
+  directory = await mkdtemp(join(tmpdir(), 'quickslate-restore-'));
+  await writeFile(join(directory, 'database.dump'), 'dump');
+  await writeFile(join(directory, 'manifest.json'), '{}');
+  await mkdir(join(directory, 'uploads'));
+  await writeFile(join(directory, 'uploads', '00000000-0000-4000-8000-000000000001'), 'file');
+  return directory;
+}
+
+describe('backup restore', () => {
+  afterEach(async () => {
+    await rm(directory, { recursive: true, force: true });
+  });
+
+  it('accepts regular files only', async () => {
+    await expect(assertRegularEntries(await extracted())).resolves.toBeUndefined();
+  });
+
+  it('rejects a symbolic link among uploads', async () => {
+    const root = await extracted();
+    await symlink(
+      join(root, 'manifest.json'),
+      join(root, 'uploads', '00000000-0000-4000-8000-000000000002'),
+    );
+    await expect(assertRegularEntries(root)).rejects.toThrow('Unexpected archive entries');
+  });
+
+  it('rejects a linked database dump', async () => {
+    const root = await extracted();
+    await rm(join(root, 'database.dump'));
+    await symlink(join(root, 'manifest.json'), join(root, 'database.dump'));
+    await expect(assertRegularEntries(root)).rejects.toThrow('Unexpected archive entries');
+  });
+});
