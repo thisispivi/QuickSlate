@@ -34,6 +34,6 @@ Configure TLS certificates using your normal Nginx deployment. With Traefik, use
 
 Set `TRUST_PROXY` only to actual proxy IPs or narrowly scoped CIDRs when forwarded client IPs are needed for rate limits. It is empty by default. Do not trust every forwarded address on an exposed application port. Restrict direct network access to the app when using a proxy.
 
-Offline notes reside in browser storage and are not application-encrypted. Use trusted device accounts and disk encryption. Browser storage clearing removes unsynced drafts; wait for Saved before clearing site data. Server backups and host directories are sensitive and should have appropriate filesystem access controls and encrypted off-host storage.
+Offline notes reside in browser storage and are not application-encrypted. Signing out removes them from that browser once every change has synced. Use trusted device accounts and disk encryption. Browser storage clearing removes unsynced drafts; wait for Saved before clearing site data. Server backups and host directories are sensitive and should have appropriate filesystem access controls and encrypted off-host storage.
 
 Report vulnerabilities privately to the repository maintainer. Avoid putting note contents, credentials, cookies, or setup tokens in public issue reports.

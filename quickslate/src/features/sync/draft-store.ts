@@ -1,4 +1,4 @@
-import { openDB } from 'idb';
+import { deleteDB, openDB } from 'idb';
 import type { DBSchema } from 'idb';
 import { z } from 'zod';
 import { noteSchema, saveResultSchema, blankNote } from '../../shared/contracts.js';
@@ -48,11 +48,15 @@ export function acknowledgeDraft(
 }
 
 export function createDraftStore(userId: string) {
-  const database = openDB<LocalDatabase>(`quickslate-${userId}`, 1, {
+  const name = `quickslate-${userId}`;
+  const database = openDB<LocalDatabase>(name, 1, {
     upgrade(db) {
       db.createObjectStore('notes', { keyPath: 'id' });
       db.createObjectStore('drafts', { keyPath: 'key' });
       db.createObjectStore('metadata');
+    },
+    blocking() {
+      void database.then((db) => db.close());
     },
   });
   const tabId = crypto.randomUUID();
@@ -282,6 +286,14 @@ export function createDraftStore(userId: string) {
   const retry = setInterval(() => {
     if (drafts.size) void sync();
   }, 30_000);
+  function dispose() {
+    disposed = true;
+    clearTimeout(timer);
+    clearInterval(retry);
+    window.removeEventListener('online', onOnline);
+    window.removeEventListener('offline', onOffline);
+    document.removeEventListener('visibilitychange', onVisibility);
+  }
   return {
     initialise,
     edit,
@@ -312,13 +324,13 @@ export function createDraftStore(userId: string) {
     async setMetadata(key: string, value: unknown) {
       await (await database).put('metadata', value, key);
     },
-    dispose() {
-      disposed = true;
-      clearTimeout(timer);
-      clearInterval(retry);
-      window.removeEventListener('online', onOnline);
-      window.removeEventListener('offline', onOffline);
-      document.removeEventListener('visibilitychange', onVisibility);
+    dispose,
+    async erase() {
+      dispose();
+      (await database).close();
+      await deleteDB(name);
+      for (const key of Object.keys(localStorage).filter((key) => key.startsWith(prefix)))
+        localStorage.removeItem(key);
     },
   };
 }
