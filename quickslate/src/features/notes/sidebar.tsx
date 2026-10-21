@@ -114,15 +114,12 @@ export function Sidebar({
               )}
               <button
                 className="folder-label"
-                aria-label={count ? `${folder.name}, ${t('notes_other', { count })}` : undefined}
                 onClick={() => onNavigate({ view: 'all', folder: folder.id })}
               >
                 {folder.name}
               </button>
               {count > 0 && (
-                <span className="folder-count" aria-hidden="true">
-                  {new Intl.NumberFormat(locale).format(count)}
-                </span>
+                <span className="folder-count">{new Intl.NumberFormat(locale).format(count)}</span>
               )}
               <button
                 className="row-action icon-button"
