@@ -256,6 +256,32 @@ describe.skipIf(!databaseUrl)('real PostgreSQL API', () => {
     expect((await folder(first, second)).statusCode).toBe(400);
   });
 
+  it('counts each folder’s active notes in the bootstrap', async () => {
+    const folder = randomUUID();
+    expect(
+      (
+        await app.inject({
+          method: 'PUT',
+          url: `/api/folders/${folder}`,
+          headers: headers(),
+          payload: { name: 'Counted', parentId: null, position: 0, deletedAt: null },
+        })
+      ).statusCode,
+    ).toBe(200);
+    for (const [archived, deleted] of [
+      [null, null],
+      [null, null],
+      ['now()', null],
+      [null, 'now()'],
+    ])
+      await db.query(
+        `INSERT INTO notes(id,user_id,content,folder_id,archived_at,deleted_at) VALUES($1,(SELECT id FROM users WHERE username='tester'),'',$2,${archived ?? 'NULL'},${deleted ?? 'NULL'})`,
+        [randomUUID(), folder],
+      );
+    const bootstrap = await app.inject({ url: '/api/bootstrap', headers: headers() });
+    expect(bootstrap.json().noteCounts[folder]).toBe(2);
+  });
+
   it('clears only this account’s trashed notes and nested folders after confirmation', async () => {
     const parent = randomUUID();
     const child = randomUUID();

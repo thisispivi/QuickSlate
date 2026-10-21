@@ -36,6 +36,7 @@ const views = [
 export function Sidebar({
   location,
   folders,
+  noteCounts,
   tags,
   collapsed,
   onCollapse,
@@ -50,6 +51,7 @@ export function Sidebar({
 }: {
   location: Location;
   folders: Folder[];
+  noteCounts: Record<string, number>;
   tags: string[];
   collapsed: string[];
   onCollapse: (id: string) => void;
@@ -62,7 +64,7 @@ export function Sidebar({
   onTag: (tag: string | null) => void;
   onHide: () => void;
 }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const active = (view: View) => location.view === view && !location.folder && !location.tag;
   const drop = (event: React.DragEvent, folderId: string | null) => {
     event.preventDefault();
@@ -79,6 +81,7 @@ export function Sidebar({
           (child) => child.parentId === folder.id && !child.deletedAt,
         );
         const isCollapsed = collapsed.includes(folder.id);
+        const count = noteCounts[folder.id] ?? 0;
         return (
           <div key={folder.id}>
             <div
@@ -111,10 +114,16 @@ export function Sidebar({
               )}
               <button
                 className="folder-label"
+                aria-label={count ? `${folder.name}, ${t('notes_other', { count })}` : undefined}
                 onClick={() => onNavigate({ view: 'all', folder: folder.id })}
               >
                 {folder.name}
               </button>
+              {count > 0 && (
+                <span className="folder-count" aria-hidden="true">
+                  {new Intl.NumberFormat(locale).format(count)}
+                </span>
+              )}
               <button
                 className="row-action icon-button"
                 aria-label={`${t('folderActions')}: ${folder.name}`}
