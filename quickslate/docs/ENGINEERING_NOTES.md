@@ -12,6 +12,8 @@ Images that share a Markdown paragraph render as one row in the visual editor; i
 
 Images linked by URL load directly from their host rather than through a server proxy. A proxy would hide the viewer's address but make the server fetch arbitrary URLs. Remote images are not cached for offline use and disappear if their host removes them; upload a copy to keep one.
 
+PDF export uses the browser's print dialog rather than a PDF library, which keeps text selectable and vector diagrams sharp at no bundle cost; the user picks Save as PDF. Word export embeds remote images only when their host allows cross-origin reads and leaves the others out, and converts WebP and AVIF to PNG because Word cannot show them. Diagrams in Word are SVG with a PNG fallback, drawn with SVG text labels so they can be rasterised.
+
 The note list refreshes every 20 seconds in the background. Only a change of view, filter or search shows the loading state or clears the list on failure, so background refreshes never replace visible content.
 
 Bugsink reporting is optional and server-side. It captures unexpected request and startup failures with stack locations but strips messages and request data because note content or credentials can surface in exception text. Browser errors and the separate backup worker are not sent; extending coverage requires similarly strict redaction at those boundaries.

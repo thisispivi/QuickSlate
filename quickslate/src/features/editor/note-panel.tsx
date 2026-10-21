@@ -31,6 +31,7 @@ import { Dialog } from '../../components/dialog';
 import { Select } from '../../components/select';
 import { folderOptions } from '../notes/folder-options';
 import { HistoryDialog } from './history-dialog';
+import { ExportDialog } from './export-dialog';
 import { DeleteForeverDialog } from '../notes/delete-forever-dialog';
 
 const VisualEditor = lazy(() => import('./visual-editor'));
@@ -65,6 +66,7 @@ export function NotePanel({
   const { t, locale } = useI18n();
   const [menu, setMenu] = useState(false);
   const [history, setHistory] = useState(false);
+  const [exporting, setExporting] = useState(false);
   const [attachmentList, setAttachmentList] = useState<Attachment[]>([]);
   const [uploading, setUploading] = useState(false);
   const [removing, setRemoving] = useState<Attachment | null>(null);
@@ -84,6 +86,7 @@ export function NotePanel({
   useEffect(() => {
     setMenu(false);
     setHistory(false);
+    setExporting(false);
     setAttachmentList([]);
     if (noteId)
       void api(`/notes/${noteId}/attachments`, z.array(attachmentSchema))
@@ -266,6 +269,7 @@ export function NotePanel({
                       onClick={() => {
                         setMenu(false);
                         if (action === 'revisions') setHistory(true);
+                        else if (action === 'exportNote') setExporting(true);
                         else onAction(action);
                       }}
                     >
@@ -530,6 +534,9 @@ export function NotePanel({
             notify(t('revisionRestored'));
           }}
         />
+      )}
+      {exporting && (
+        <ExportDialog note={note} onClose={() => setExporting(false)} notify={notify} />
       )}
       {removing && (
         <DeleteForeverDialog
