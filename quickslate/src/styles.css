@@ -48,7 +48,7 @@
     --hover: #eceef0;
     --selected: #e8ebee;
     --text: #25292e;
-    --muted: #646d77;
+    --muted: #5f6872;
     --faint: #8a929a;
     --line: #e5e8eb;
     --accent: #367c6c;
@@ -311,7 +311,7 @@
   .new-note kbd {
     margin-left: auto;
     color: inherit;
-    opacity: 0.6;
+    opacity: 0.75;
     border: 0;
   }
   .main-navigation {
@@ -345,7 +345,7 @@
   }
   .nav-shortcut {
     margin-left: auto;
-    color: var(--faint);
+    color: var(--muted);
     border: 0;
   }
   .sidebar-scroll {
@@ -442,7 +442,7 @@
     text-align: center;
     font-size: 11px;
     font-variant-numeric: tabular-nums;
-    color: var(--faint);
+    color: var(--muted);
     pointer-events: none;
   }
   .folder-row:hover .folder-count,
@@ -1630,7 +1630,7 @@
   }
   .empty-keyboard {
     display: block;
-    color: var(--faint);
+    color: var(--muted);
     margin-top: 18px;
     font-size: 10px;
   }
