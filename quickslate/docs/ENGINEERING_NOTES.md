@@ -6,7 +6,7 @@ This is a single local-account workspace, with account-scoped storage for isolat
 
 Raw SQL through `pg` keeps transactions and PostgreSQL full-text search explicit. Shared Zod contracts type the client boundaries; database constraints enforce relationships. A second ORM layer would not simplify these queries.
 
-The rich editor loads lazily. Its maintained Markdown editor and CodeMirror language support account for most frontend bytes; the application shell loads separately. Static assets are cached for offline operation. A bounded 250 MiB ZIP workflow is appropriate for small self-hosted workspaces; use server backups for larger datasets.
+The rich editor loads lazily. Its maintained Markdown editor and CodeMirror language support account for most frontend bytes; the application shell loads separately. Static assets are cached for offline operation. Mermaid loads only when a note contains a diagram, but its chunks are precached with the other static assets so diagrams render offline; this adds several megabytes to the first offline download. A bounded 250 MiB ZIP workflow is appropriate for small self-hosted workspaces; use server backups for larger datasets.
 
 Images that share a Markdown paragraph render as one row in the visual editor; images separated by a blank line stack. Attaching several images at once places them in one paragraph. This is plain Markdown, so other renderers show them inline side by side when they fit. There is no custom gallery syntax.
 

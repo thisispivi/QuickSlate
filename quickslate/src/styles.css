@@ -1268,6 +1268,40 @@
     color: var(--surface);
     background: var(--text);
   }
+  .mermaid-block {
+    margin-bottom: 17.5px;
+    overflow: hidden;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+  }
+  .mermaid-block:focus-within {
+    border-color: var(--faint);
+  }
+  .editor-panel .mdxeditor .mermaid-block [class*='_codeMirrorWrapper_'] {
+    margin: 0;
+    border: 0;
+    border-radius: 0;
+  }
+  .mermaid-preview {
+    display: flex;
+    justify-content: center;
+    padding: 20px 16px;
+    overflow-x: auto;
+    border-top: 1px solid var(--line);
+    background: var(--surface);
+  }
+  .mermaid-preview svg {
+    width: auto;
+    height: auto;
+    max-width: 100%;
+  }
+  .mermaid-status {
+    margin: 0;
+    padding: 14px 16px;
+    border-top: 1px solid var(--line);
+    color: var(--muted);
+    font-size: 12px;
+  }
   .prose-editor p:has(> [data-lexical-decorator] ~ [data-lexical-decorator] img) {
     display: flex;
     gap: 8px;

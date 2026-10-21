@@ -4,7 +4,7 @@ QuickSlate is one application: Vite builds a React browser client; Fastify serve
 
 Markdown is the portable editor representation. MDXEditor supplies visual editing; a source textarea preserves arbitrary Markdown. The UI loads full bodies only for opened notes. List and full-text search requests are bounded. PostgreSQL indexes note text; folder and tag filters remain metadata. The sidebar shows how many active notes each folder holds directly, excluding archived and trashed notes; the counts arrive with the bootstrap, which the client refetches after each completed sync and during background refreshes.
 
-The visual and Markdown editors use the available panel width. Visual-editor tables are compact and rounded. Columns fit their content between a narrow minimum and a readable maximum, wrap longer cell text, and scroll horizontally within the editor when they exceed that space. The Markdown source remains unchanged and portable.
+The visual and Markdown editors use the available panel width. Visual-editor tables are compact and rounded. Columns fit their content between a narrow minimum and a readable maximum, wrap longer cell text, and scroll horizontally within the editor when they exceed that space. The Markdown source remains unchanged and portable. Fenced code blocks tagged `mermaid` keep their editable source and show the diagram beneath it, rendered in the browser by Mermaid with the current theme tokens.
 
 Trash retains notes and folders until explicit permanent deletion. Clear Trash deletes an account's trashed notes and folders in one transaction, preserving active content and other accounts' data.
 
