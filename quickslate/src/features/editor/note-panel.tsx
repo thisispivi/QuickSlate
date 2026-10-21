@@ -1,5 +1,5 @@
 import { Shortcut } from '../../components/shortcut';
-import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useId, useRef, useState } from 'react';
 import { z } from 'zod';
 import {
   ArrowLeftIcon,
@@ -74,6 +74,8 @@ export function NotePanel({
   const [links, setLinks] = useState<z.infer<typeof listSchema>['notes']>([]);
   const [tagValue, setTagValue] = useState('');
   const input = useRef<HTMLInputElement>(null);
+  const menuButton = useRef<HTMLButtonElement>(null);
+  const menuId = useId();
   const source = useRef<HTMLTextAreaElement>(null);
   const currentNote = useRef(note);
   currentNote.current = note;
@@ -93,6 +95,16 @@ export function NotePanel({
         .then(setAttachmentList)
         .catch(() => undefined);
   }, [noteId]);
+  useEffect(() => {
+    if (!menu) return;
+    const anchor = menuButton.current?.parentElement;
+    anchor?.querySelector<HTMLElement>('[role="menuitem"]')?.focus();
+    const dismiss = (event: PointerEvent) => {
+      if (!(event.target instanceof Node && anchor?.contains(event.target))) setMenu(false);
+    };
+    document.addEventListener('pointerdown', dismiss);
+    return () => document.removeEventListener('pointerdown', dismiss);
+  }, [menu]);
   useEffect(() => {
     if (linkQuery === null) return;
     let cancelled = false;
@@ -232,52 +244,77 @@ export function NotePanel({
           </button>
           <div className="menu-anchor">
             <button
+              ref={menuButton}
               className="icon-button"
               aria-label={t('more')}
+              aria-haspopup="menu"
               aria-expanded={menu}
+              aria-controls={menu ? menuId : undefined}
               onClick={() => setMenu(!menu)}
             >
               <DotsThreeIcon weight="bold" />
             </button>
             {menu && (
-              <>
-                <button
-                  className="menu-dismiss"
-                  aria-label={t('close')}
-                  onClick={() => setMenu(false)}
-                />
-                <div className="dropdown" role="menu">
-                  {(isScratch
-                    ? ['exportNote', 'revisions']
-                    : note.deletedAt
-                      ? ['restore', 'deleteForever', 'exportNote']
-                      : [
-                          'duplicate',
-                          'copyLink',
-                          'exportNote',
-                          'revisions',
-                          note.archivedAt ? 'unarchive' : 'archiveNote',
-                          'deleteNote',
-                        ]
-                  ).map((action) => (
-                    <button
-                      role="menuitem"
-                      key={action}
-                      className={
-                        action === 'deleteForever' || action === 'deleteNote' ? 'danger' : ''
-                      }
-                      onClick={() => {
-                        setMenu(false);
-                        if (action === 'revisions') setHistory(true);
-                        else if (action === 'exportNote') setExporting(true);
-                        else onAction(action);
-                      }}
-                    >
-                      {t(action as 'duplicate')}
-                    </button>
-                  ))}
-                </div>
-              </>
+              <div
+                className="dropdown"
+                role="menu"
+                id={menuId}
+                aria-label={t('more')}
+                onKeyDown={(event) => {
+                  const items = [
+                    ...event.currentTarget.querySelectorAll<HTMLElement>('[role="menuitem"]'),
+                  ];
+                  const index = items.findIndex((item) => item === document.activeElement);
+                  const target: Record<string, number> = {
+                    ArrowDown: index + 1,
+                    ArrowUp: index - 1,
+                    Home: 0,
+                    End: items.length - 1,
+                  };
+                  const next = target[event.key];
+                  if (next !== undefined) {
+                    event.preventDefault();
+                    items.at(next % items.length)?.focus();
+                  }
+                  if (event.key === 'Escape') {
+                    event.preventDefault();
+                    setMenu(false);
+                    menuButton.current?.focus();
+                  }
+                  if (event.key === 'Tab') setMenu(false);
+                }}
+              >
+                {(isScratch
+                  ? ['exportNote', 'revisions']
+                  : note.deletedAt
+                    ? ['restore', 'deleteForever', 'exportNote']
+                    : [
+                        'duplicate',
+                        'copyLink',
+                        'exportNote',
+                        'revisions',
+                        note.archivedAt ? 'unarchive' : 'archiveNote',
+                        'deleteNote',
+                      ]
+                ).map((action) => (
+                  <button
+                    role="menuitem"
+                    key={action}
+                    className={
+                      action === 'deleteForever' || action === 'deleteNote' ? 'danger' : ''
+                    }
+                    onClick={() => {
+                      setMenu(false);
+                      menuButton.current?.focus();
+                      if (action === 'revisions') setHistory(true);
+                      else if (action === 'exportNote') setExporting(true);
+                      else onAction(action);
+                    }}
+                  >
+                    {t(action as 'duplicate')}
+                  </button>
+                ))}
+              </div>
             )}
           </div>
         </div>

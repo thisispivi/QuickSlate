@@ -446,6 +446,30 @@ test('the mobile navigation drawer is out of the tab order until opened', async 
   await expect(menu).toBeFocused();
 });
 
+test('the note menu works from the keyboard and closes on an outside click', async ({ page }) => {
+  await login(page);
+  await newMarkdownNote(page, `Menu ${Date.now()}`, 'Menu body');
+  const more = page.getByRole('button', { name: 'More actions', exact: true });
+  await more.focus();
+  await page.keyboard.press('Enter');
+  const items = page.getByRole('menu').getByRole('menuitem');
+  await expect(items.first()).toBeFocused();
+  await page.keyboard.press('ArrowDown');
+  await expect(items.nth(1)).toBeFocused();
+  await page.keyboard.press('ArrowUp');
+  await page.keyboard.press('ArrowUp');
+  await expect(items.last()).toBeFocused();
+  await page.keyboard.press('Home');
+  await expect(items.first()).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('menu')).toHaveCount(0);
+  await expect(more).toBeFocused();
+  await more.click();
+  await page.getByRole('combobox', { name: 'Move to folder', exact: true }).click();
+  await expect(page.getByRole('menu')).toHaveCount(0);
+  await expect(page.getByRole('listbox')).toBeVisible();
+});
+
 test('signing out removes offline notes from the browser', async ({ page }) => {
   await login(page);
   await newMarkdownNote(page, `Private ${Date.now()}`, 'Only on the server after sign-out');
