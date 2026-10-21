@@ -1,6 +1,6 @@
 # Security
 
-QuickSlate has no telemetry, external fonts, analytics scripts, or third-party note processing. Server error reporting to Bugsink is off unless `BUGSINK_DSN` is set. Browser assets are served from the same host. Raw HTML processing is disabled in the visual editor, and a restrictive content security policy disallows external scripts, frames, objects, and remote image tracking.
+QuickSlate has no telemetry, external fonts, analytics scripts, or third-party note processing. Server error reporting to Bugsink is off unless `BUGSINK_DSN` is set. Browser assets are served from the same host. Raw HTML processing is disabled in the visual editor, and a restrictive content security policy disallows external scripts, frames, and objects. Images linked in a note over HTTPS load from their host so web images render; the browser sends no referrer, but that host sees the viewer's address and request time. Plain HTTP images stay blocked.
 
 Passwords are hashed with Argon2id. Session cookies are HttpOnly, SameSite=Strict, Secure under HTTPS, and expire after 30 days. Only token hashes are stored. Password changes revoke other sessions. Login and setup have rate limits; first-run setup additionally requires a random operator token and uses a database lock to prevent concurrent registrations.
 

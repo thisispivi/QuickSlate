@@ -58,6 +58,14 @@ describe.skipIf(!databaseUrl)('real PostgreSQL API', () => {
     if (uploads) await rm(uploads, { recursive: true, force: true });
   });
 
+  it('allows remote HTTPS images without sending a referrer', async () => {
+    const response = await app.inject({ url: '/api/health' });
+    expect(response.headers['content-security-policy']).toContain(
+      "img-src 'self' blob: data: https:",
+    );
+    expect(response.headers['referrer-policy']).toBe('no-referrer');
+  });
+
   it('requires authentication, origin checks, and closes registration', async () => {
     expect((await app.inject({ url: '/api/notes' })).statusCode).toBe(401);
     expect(

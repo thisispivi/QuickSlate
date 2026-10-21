@@ -10,6 +10,8 @@ The rich editor loads lazily. Its maintained Markdown editor and CodeMirror lang
 
 Images that share a Markdown paragraph render as one row in the visual editor; images separated by a blank line stack. Attaching several images at once places them in one paragraph. This is plain Markdown, so other renderers show them inline side by side when they fit. There is no custom gallery syntax.
 
+Images linked by URL load directly from their host rather than through a server proxy. A proxy would hide the viewer's address but make the server fetch arbitrary URLs. Remote images are not cached for offline use and disappear if their host removes them; upload a copy to keep one.
+
 The note list refreshes every 20 seconds in the background. Only a change of view, filter or search shows the loading state or clears the list on failure, so background refreshes never replace visible content.
 
 Bugsink reporting is optional and server-side. It captures unexpected request and startup failures with stack locations but strips messages and request data because note content or credentials can surface in exception text. Browser errors and the separate backup worker are not sent; extending coverage requires similarly strict redaction at those boundaries.
