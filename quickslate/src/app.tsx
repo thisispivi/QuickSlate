@@ -14,7 +14,6 @@ import {
   listSchema,
   noteSchema,
   preferencesSchema,
-  noteTitle,
 } from './shared/contracts';
 import type { NoteFields, NoteSummary, Preferences, Folder } from './shared/contracts';
 import { LocaleContext, useI18n, errorKey } from './i18n/context';
@@ -372,15 +371,6 @@ function Workspace({
       if (action === 'copyLink') {
         await navigator.clipboard.writeText(`${window.location.origin}/?note=${note.id}`);
         notify(t('copied'));
-      }
-      if (action === 'exportNote') {
-        const blob = new Blob([note.content], { type: 'text/markdown;charset=utf-8' });
-        const url = URL.createObjectURL(blob);
-        const anchor = document.createElement('a');
-        anchor.href = url;
-        anchor.download = `${noteTitle(note, t('untitled')).replace(/[<>:"/\\|?*]/g, '_')}.md`;
-        anchor.click();
-        setTimeout(() => URL.revokeObjectURL(url), 1000);
       }
       if (action === 'deleteForever') setDeleting(true);
       if (action === 'convert') {

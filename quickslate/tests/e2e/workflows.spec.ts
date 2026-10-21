@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
 import type { Page } from '@playwright/test';
+import { readFile } from 'node:fs/promises';
 
 const username = process.env.E2E_USERNAME ?? 'verification';
 const password = process.env.E2E_PASSWORD ?? 'verification-password-only';
@@ -309,7 +310,7 @@ test('attachments removed from a note can be deleted permanently', async ({ page
   await expect(row).toHaveCount(0);
 });
 
-test('copy Markdown puts the note source on the clipboard', async ({ page, context }) => {
+test('copy Markdown and export share the note source', async ({ page, context }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   await login(page);
   const content = `# Prompt ${Date.now()}
@@ -319,6 +320,26 @@ test('copy Markdown puts the note source on the clipboard', async ({ page, conte
   await page.getByRole('button', { name: 'Copy Markdown', exact: true }).click();
   await expect(page.getByRole('status').filter({ hasText: 'Copied to clipboard' })).toBeVisible();
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(content);
+  await page.getByRole('textbox', { name: 'Markdown', exact: true }).fill(`${content}
+
+Some **bold** text <script>alert(1)</script>`);
+  await expect(page.locator('.sync-state')).toHaveText('Saved');
+  const exportAs = async (format: RegExp) => {
+    await page.getByRole('button', { name: 'More actions', exact: true }).click();
+    await page.getByRole('menuitem', { name: 'Export…', exact: true }).click();
+    const download = page.waitForEvent('download');
+    await page.getByRole('dialog').getByRole('button', { name: format }).click();
+    return download;
+  };
+  expect((await exportAs(/^Markdown/)).suggestedFilename()).toBe('Saved prompt.md');
+  const web = await exportAs(/^Web page/);
+  expect(web.suggestedFilename()).toBe('Saved prompt.html');
+  const html = await readFile(await web.path(), 'utf8');
+  expect(html).toContain('<strong>bold</strong>');
+  expect(html).not.toContain('<script>alert');
+  const word = await exportAs(/^Word document/);
+  expect(word.suggestedFilename()).toBe('Saved prompt.docx');
+  expect((await readFile(await word.path())).subarray(0, 2).toString()).toBe('PK');
 });
 
 test('shared text becomes a note only after confirmation', async ({ page }) => {

@@ -6,6 +6,8 @@ Markdown is the portable editor representation. MDXEditor supplies visual editin
 
 The visual and Markdown editors use the available panel width. Visual-editor tables are compact and rounded. Columns fit their content between a narrow minimum and a readable maximum, wrap longer cell text, and scroll horizontally within the editor when they exceed that space. The Markdown source remains unchanged and portable. Fenced code blocks tagged `mermaid` keep their editable source and show the diagram beneath it, rendered in the browser by Mermaid with the current theme tokens.
 
+A note exports from the browser as Markdown, HTML, PDF or Word, always in the light theme. Marked turns the Markdown into HTML with raw HTML escaped, as in the editor; Mermaid blocks become SVG and attachments are embedded as data URLs. The HTML file carries its own stylesheet built from the light theme tokens. PDF prints that page from a hidden frame through the browser's print dialog, and Word converts the same HTML and stylesheet with `docx/html`.
+
 Trash retains notes and folders until explicit permanent deletion. Clear Trash deletes an account's trashed notes and folders in one transaction, preserving active content and other accounts' data.
 
 IndexedDB stores opened notes and pending changes per account. An immediate localStorage recovery journal closes the asynchronous IndexedDB write window. Server saves use optimistic versions and a stable mutation ID. The server preserves conflicting submissions as separate notes and revisions. Clients reconcile acknowledgements against the exact draft sent, retaining edits made during a request. Web Locks serialise synchronisation across tabs; server versions remain the final defence across devices.

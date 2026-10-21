@@ -14,18 +14,27 @@ function subscribeToTheme(onChange: () => void) {
 }
 const currentTheme = () => root.dataset.theme ?? 'light';
 
-function renderMermaid(code: string) {
+/**
+ * Renders Mermaid source to an SVG string coloured from the theme tokens of `source`.
+ * Renders run one at a time because Mermaid keeps global configuration. `htmlLabels: false`
+ * gives pure SVG text, which can be drawn to a canvas. Rejects when the source is invalid.
+ */
+export function renderMermaid(
+  code: string,
+  { source = root, htmlLabels = true }: { source?: Element; htmlLabels?: boolean } = {},
+) {
   const run = queue.then(async () => {
     const { default: mermaid } = await import('mermaid');
-    const style = getComputedStyle(root);
+    const style = getComputedStyle(source);
     const token = (name: string) => style.getPropertyValue(name).trim();
     mermaid.initialize({
       startOnLoad: false,
       securityLevel: 'strict',
       theme: 'base',
+      htmlLabels,
       fontFamily: style.fontFamily,
       themeVariables: {
-        darkMode: currentTheme() === 'dark',
+        darkMode: source === root && currentTheme() === 'dark',
         fontSize: '14px',
         background: token('--surface'),
         primaryColor: token('--accent-soft'),
