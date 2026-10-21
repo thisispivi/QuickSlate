@@ -88,7 +88,7 @@ export function FolderDialog({
           </p>
         )}
         <div className="dialog-actions">
-          <button type="button" onClick={onClose}>
+          <button type="button" data-dialog-close>
             {t('cancel')}
           </button>
           <button className="primary" disabled={busy}>
@@ -164,7 +164,7 @@ export function TagDialog({
           </p>
         )}
         <div className="dialog-actions">
-          <button type="button" onClick={onClose}>
+          <button type="button" data-dialog-close>
             {t('cancel')}
           </button>
           <button className="primary">{t(tag ? 'saveChanges' : 'create')}</button>

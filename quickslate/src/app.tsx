@@ -801,7 +801,7 @@ function Workspace({
             <pre>{shared}</pre>
           </div>
           <div className="dialog-actions">
-            <button onClick={() => setShared(null)}>{t('cancel')}</button>
+            <button data-dialog-close>{t('cancel')}</button>
             <button
               data-autofocus
               className="primary"

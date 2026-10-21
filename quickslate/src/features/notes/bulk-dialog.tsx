@@ -59,7 +59,7 @@ export function BulkDialog({
           ))}
         </datalist>
         <div className="dialog-actions">
-          <button type="button" onClick={onClose}>
+          <button type="button" data-dialog-close>
             {t('cancel')}
           </button>
           <button className="primary">{t('saveChanges')}</button>

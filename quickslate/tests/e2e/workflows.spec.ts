@@ -427,6 +427,7 @@ test('dialogs focus their first field and return focus to the opener', async ({ 
   await expect(page.getByLabel('Folder name')).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(newFolder).toBeFocused();
+  await expect(page.locator('dialog')).toHaveCount(0);
   const settings = page.getByRole('button', { name: 'Settings', exact: true });
   await settings.click();
   await page.getByRole('dialog').getByRole('button', { name: 'Close', exact: true }).click();
@@ -505,6 +506,28 @@ test('a failed sign-in keeps focus in the form', async ({ page }) => {
   await page.keyboard.press('Enter');
   await expect(page.getByRole('alert')).toBeVisible();
   await expect(button).toBeFocused();
+});
+
+test('dialogs play an exit transition unless reduced motion is requested', async ({ page }) => {
+  await login(page);
+  const settings = page.getByRole('button', { name: 'Settings', exact: true });
+  const close = () =>
+    page.evaluate(() => {
+      const dialog = document.querySelector('dialog');
+      dialog?.close();
+      return dialog?.getAnimations().length ?? -1;
+    });
+  await settings.click();
+  await expect(page.locator('dialog[open]')).toBeVisible();
+  expect(await close()).toBeGreaterThan(0);
+  await expect(settings).toBeFocused();
+  await expect(page.locator('dialog')).toHaveCount(0);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await settings.click();
+  await expect(page.locator('dialog[open]')).toBeVisible();
+  expect(await close()).toBe(0);
+  await expect(page.locator('dialog')).toHaveCount(0);
+  await expect(settings).toBeFocused();
 });
 
 test('signing out removes offline notes from the browser', async ({ page }) => {

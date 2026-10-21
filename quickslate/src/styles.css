@@ -63,6 +63,12 @@
     --code-type: #953800;
     --code-comment: #6e7781;
   }
+  :root {
+    --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+    --duration-press: 120ms;
+    --duration-ui: 160ms;
+    --duration-exit: 110ms;
+  }
   :root[data-theme='dark'] {
     color-scheme: dark;
     --canvas: #181b1e;
@@ -401,7 +407,7 @@
   }
   .folder-toggle svg {
     width: 13px;
-    transition: transform 0.15s;
+    transition: transform var(--duration-ui) var(--ease-out);
   }
   .folder-toggle .expanded {
     transform: rotate(90deg);
@@ -1170,7 +1176,7 @@
     box-shadow: var(--shadow);
     opacity: 0;
     pointer-events: none;
-    transition: opacity 0.16s ease;
+    transition: opacity var(--duration-ui) ease;
   }
   .prose-editor [class*='imageWrapper']:hover [class*='editImageToolbar'],
   .prose-editor [class*='imageWrapper']:focus-within [class*='editImageToolbar'],
@@ -2650,21 +2656,66 @@
   @media (prefers-reduced-motion: no-preference) {
     button {
       transition:
-        background-color 0.12s,
-        color 0.12s,
-        transform 0.12s;
+        background-color var(--duration-press) ease,
+        color var(--duration-press) ease,
+        transform var(--duration-press) var(--ease-out);
     }
     .note-row {
-      animation: note-in 0.16s ease-out;
-    }
-    .dialog[open] {
-      animation: dialog-in 0.16s ease-out;
+      animation: note-in var(--duration-ui) var(--ease-out);
     }
     .sidebar {
-      transition: transform 0.18s ease-out;
+      transition: transform var(--duration-ui) var(--ease-out);
     }
-    .toast {
-      animation: toast-in 0.16s ease-out;
+    .dialog,
+    .dialog::backdrop,
+    .dropdown,
+    .select-content,
+    .tooltip,
+    .toast,
+    .nav-backdrop {
+      transition:
+        opacity var(--duration-ui) var(--ease-out),
+        translate var(--duration-ui) var(--ease-out);
+    }
+    @starting-style {
+      .dialog[open] {
+        opacity: 0;
+        translate: 0 6px;
+      }
+      .dialog[open]::backdrop,
+      .tooltip,
+      .nav-backdrop {
+        opacity: 0;
+      }
+      .dropdown,
+      .select-content[data-side='bottom'] {
+        opacity: 0;
+        translate: 0 -4px;
+      }
+      .select-content[data-side='top'],
+      .toast {
+        opacity: 0;
+        translate: 0 4px;
+      }
+    }
+    @supports (overlay: auto) {
+      .dialog,
+      .dialog::backdrop {
+        transition:
+          opacity var(--duration-ui) var(--ease-out),
+          translate var(--duration-ui) var(--ease-out),
+          display var(--duration-ui) allow-discrete,
+          overlay var(--duration-ui) allow-discrete;
+      }
+      .dialog:not([open]),
+      .dialog:not([open])::backdrop {
+        opacity: 0;
+        transition-duration: var(--duration-exit);
+      }
+      .dialog:not([open]) {
+        translate: 0 4px;
+        pointer-events: none;
+      }
     }
   }
   @media (prefers-reduced-motion: reduce) {
@@ -2685,26 +2736,6 @@
   to {
     opacity: 1;
     transform: translateY(0);
-  }
-}
-@keyframes dialog-in {
-  from {
-    opacity: 0;
-    transform: translateY(6px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-@keyframes toast-in {
-  from {
-    opacity: 0;
-    margin-bottom: -5px;
-  }
-  to {
-    opacity: 1;
-    margin-bottom: 0;
   }
 }
 .editor-panel .mdxeditor .cm-editor {
