@@ -698,6 +698,7 @@ function Workspace({
       <nav className="mobile-bottom">
         <button
           className={location.view === 'inbox' ? 'active' : ''}
+          aria-current={location.view === 'inbox' ? 'page' : undefined}
           onClick={() => navigate({ view: 'inbox' })}
         >
           <TrayIcon />
@@ -720,24 +721,26 @@ function Workspace({
           <PlusIcon />
         </button>
       </nav>
-      {toast && (
-        <div className="toast" role="status">
-          <span>{toast.message}</span>
-          {toast.undo && (
-            <button
-              onClick={() => {
-                toast.undo?.();
-                setToast(null);
-              }}
-            >
-              {t('undo')}
+      <div className="toast-region" role="status">
+        {toast && (
+          <div className="toast">
+            <span>{toast.message}</span>
+            {toast.undo && (
+              <button
+                onClick={() => {
+                  toast.undo?.();
+                  setToast(null);
+                }}
+              >
+                {t('undo')}
+              </button>
+            )}
+            <button className="icon-button" aria-label={t('close')} onClick={() => setToast(null)}>
+              <XIcon />
             </button>
-          )}
-          <button className="icon-button" aria-label={t('close')} onClick={() => setToast(null)}>
-            <XIcon />
-          </button>
-        </div>
-      )}
+          </div>
+        )}
+      </div>
       {['syncError', 'sessionExpired', 'storageError'].includes(snapshot.status) && (
         <div className="sync-banner" role="alert">
           {t(snapshot.status)}

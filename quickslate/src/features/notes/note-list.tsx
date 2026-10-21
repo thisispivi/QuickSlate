@@ -157,7 +157,11 @@ export function NoteList({
                 onChange={() => onSelect(note.id)}
               />
             )}
-            <button className="note-row-content" onClick={() => onOpen(note.id)}>
+            <button
+              className="note-row-content"
+              aria-current={selectedId === note.id ? 'true' : undefined}
+              onClick={() => onOpen(note.id)}
+            >
               <div className="note-row-title">
                 <span>{noteTitle({ ...note, content: note.excerpt }, t('untitled'))}</span>
                 {note.pinnedAt && <PushPinIcon weight="fill" />}

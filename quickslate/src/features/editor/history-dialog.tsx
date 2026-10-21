@@ -49,6 +49,7 @@ export function HistoryDialog({
           {revisions.map((revision) => (
             <button
               className={selected?.id === revision.id ? 'active' : ''}
+              aria-current={selected?.id === revision.id ? 'true' : undefined}
               key={revision.id}
               onClick={() => setSelected(revision)}
             >

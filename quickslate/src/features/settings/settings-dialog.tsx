@@ -117,6 +117,7 @@ export function SettingsDialog({
             <button
               key={name}
               className={tab === name ? 'active' : ''}
+              aria-current={tab === name ? 'true' : undefined}
               onClick={() => setTab(name)}
             >
               {t(name)}

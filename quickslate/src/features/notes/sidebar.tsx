@@ -116,6 +116,7 @@ export function Sidebar({
               )}
               <button
                 className="folder-label"
+                aria-current={location.folder === folder.id ? 'page' : undefined}
                 onClick={() => onNavigate({ view: 'all', folder: folder.id })}
               >
                 {folder.name}
@@ -158,6 +159,7 @@ export function Sidebar({
           <button
             key={view}
             className={`nav-item ${active(view) ? 'active' : ''}`}
+            aria-current={active(view) ? 'page' : undefined}
             onClick={() => onNavigate({ view })}
             onDragOver={view === 'inbox' ? (event) => event.preventDefault() : undefined}
             onDrop={view === 'inbox' ? (event) => drop(event, null) : undefined}
@@ -191,6 +193,7 @@ export function Sidebar({
             <div className="tag-row" key={tag}>
               <button
                 className={`nav-item ${location.tag === tag ? 'active' : ''}`}
+                aria-current={location.tag === tag ? 'page' : undefined}
                 onClick={() => onNavigate({ view: 'all', tag })}
               >
                 <HashIcon />
@@ -217,6 +220,7 @@ export function Sidebar({
           <button
             key={view}
             className={`nav-item ${active(view) ? 'active' : ''}`}
+            aria-current={active(view) ? 'page' : undefined}
             onClick={() => onNavigate({ view })}
           >
             <Icon />

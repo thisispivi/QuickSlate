@@ -20,6 +20,7 @@ export function Login({ setup, onLogin }: { setup: boolean; onLogin: () => void 
         <form
           onSubmit={(event) => {
             event.preventDefault();
+            if (busy) return;
             const data = new FormData(event.currentTarget);
             setBusy(true);
             setError('');
@@ -73,7 +74,7 @@ export function Login({ setup, onLogin }: { setup: boolean; onLogin: () => void 
               {error}
             </p>
           )}
-          <button className="primary" disabled={busy}>
+          <button className="primary" aria-disabled={busy}>
             {t(busy ? 'loading' : setup ? 'createAccount' : 'login')}
             <ArrowRightIcon />
           </button>

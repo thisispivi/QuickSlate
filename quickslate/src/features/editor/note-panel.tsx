@@ -323,12 +323,14 @@ export function NotePanel({
         <div className="segmented" aria-label={t('toggleEditor')}>
           <button
             className={preferences.mode === 'visual' ? 'active' : ''}
+            aria-pressed={preferences.mode === 'visual'}
             onClick={() => onPreferences({ mode: 'visual' })}
           >
             {t('visual')}
           </button>
           <button
             className={preferences.mode === 'markdown' ? 'active' : ''}
+            aria-pressed={preferences.mode === 'markdown'}
             onClick={() => onPreferences({ mode: 'markdown' })}
           >
             {t('markdown')}

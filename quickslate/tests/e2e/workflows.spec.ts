@@ -312,7 +312,9 @@ test('attachments removed from a note can be deleted permanently', async ({ page
   await expect(row).toContainText('Not in this note');
   await row.getByRole('button', { name: /Delete attachment/ }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Delete permanently' }).click();
-  await expect(page.getByRole('status').filter({ hasText: 'Attachment deleted' })).toBeVisible();
+  await expect(
+    page.locator('.toast-region .toast', { hasText: 'Attachment deleted' }),
+  ).toBeVisible();
   await expect(row).toHaveCount(0);
 });
 
@@ -324,7 +326,9 @@ test('copy Markdown and export share the note source', async ({ page, context })
 - Keep **this** formatting`;
   await newMarkdownNote(page, 'Saved prompt', content);
   await page.getByRole('button', { name: 'Copy Markdown', exact: true }).click();
-  await expect(page.getByRole('status').filter({ hasText: 'Copied to clipboard' })).toBeVisible();
+  await expect(
+    page.locator('.toast-region .toast', { hasText: 'Copied to clipboard' }),
+  ).toBeVisible();
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(content);
   await page.getByRole('textbox', { name: 'Markdown', exact: true }).fill(`${content}
 
@@ -468,6 +472,39 @@ test('the note menu works from the keyboard and closes on an outside click', asy
   await page.getByRole('combobox', { name: 'Move to folder', exact: true }).click();
   await expect(page.getByRole('menu')).toHaveCount(0);
   await expect(page.getByRole('listbox')).toBeVisible();
+});
+
+test('current views, toggles and messages are exposed to assistive technology', async ({
+  page,
+}) => {
+  await login(page);
+  const navigation = page.locator('.main-navigation');
+  await expect(navigation.locator('[aria-current="page"]')).toHaveText('Inbox');
+  await navigation.getByRole('button', { name: 'Pinned', exact: true }).click();
+  await expect(navigation.locator('[aria-current="page"]')).toHaveText('Pinned');
+  await navigation.getByRole('button', { name: 'Inbox', exact: true }).click();
+  await newMarkdownNote(page, `Status ${Date.now()}`, 'Announced');
+  await expect(page.getByRole('button', { name: 'Markdown', exact: true })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  await expect(page.locator('.note-row-content[aria-current="true"]')).toHaveCount(1);
+  const region = page.locator('.toast-region');
+  await expect(region).toHaveRole('status');
+  await expect(region).toBeEmpty();
+  await page.keyboard.press('Control+Shift+D');
+  await expect(region).toContainText('Note moved to Trash');
+});
+
+test('a failed sign-in keeps focus in the form', async ({ page }) => {
+  await page.goto('/');
+  const button = page.getByRole('button', { name: 'Sign in', exact: true });
+  await page.getByLabel('Username', { exact: true }).fill(username);
+  await page.getByLabel('Password', { exact: true }).fill('not-the-right-password');
+  await button.focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('alert')).toBeVisible();
+  await expect(button).toBeFocused();
 });
 
 test('signing out removes offline notes from the browser', async ({ page }) => {
