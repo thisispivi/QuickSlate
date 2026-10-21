@@ -361,6 +361,7 @@
     margin-bottom: 26px;
   }
   .folder-row {
+    position: relative;
     display: flex;
     align-items: center;
     min-height: 35px;
@@ -416,6 +417,20 @@
   .tag-row {
     display: flex;
     align-items: center;
+  }
+  .folder-count {
+    position: absolute;
+    right: 0;
+    width: 24px;
+    text-align: center;
+    font-size: 11px;
+    font-variant-numeric: tabular-nums;
+    color: var(--faint);
+    pointer-events: none;
+  }
+  .folder-row:hover .folder-count,
+  .folder-row:focus-within .folder-count {
+    display: none;
   }
   .tag-row .nav-item {
     min-width: 0;
@@ -2149,6 +2164,14 @@
     }
     .row-action {
       opacity: 1;
+    }
+    .folder-count,
+    .folder-row:hover .folder-count,
+    .folder-row:focus-within .folder-count {
+      display: block;
+      position: static;
+      width: auto;
+      font-size: 12px;
     }
     .note-list-panel,
     .scratchpad-view .note-list-panel {

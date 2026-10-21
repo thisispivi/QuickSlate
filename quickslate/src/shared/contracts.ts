@@ -58,6 +58,7 @@ export const bootstrapSchema = z.object({
   user: userSchema,
   folders: z.array(folderSchema),
   tags: z.array(z.string()),
+  noteCounts: z.record(uuid, z.number().int().nonnegative()).default({}),
 });
 export const preferencesSchema = z.object({
   theme: z.enum(['light', 'dark', 'system']).default('system'),

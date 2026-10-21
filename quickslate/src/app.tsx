@@ -187,15 +187,19 @@ function Workspace({
   );
   const selectedNote = selectedId ? (snapshot.notes.get(selectedId) ?? null) : null;
 
-  const reloadOrganisation = useCallback(() => {
-    void api('/bootstrap', bootstrapSchema)
-      .then((value) => {
+  const loadOrganisation = useCallback(
+    () =>
+      api('/bootstrap', bootstrapSchema).then((value) => {
         setData(value);
         localStorage.setItem('quickslate-bootstrap', JSON.stringify(value));
-        refresh();
-      })
+      }),
+    [],
+  );
+  const reloadOrganisation = useCallback(() => {
+    void loadOrganisation()
+      .then(refresh)
       .catch(() => undefined);
-  }, [refresh]);
+  }, [loadOrganisation, refresh]);
   const openNote = useCallback(
     async (id: string) => {
       try {
@@ -314,14 +318,18 @@ function Workspace({
     };
   }, [ready, location, query, refreshCount, store]);
   useEffect(() => {
+    if (snapshot.status === 'saved') void loadOrganisation().catch(() => undefined);
+  }, [snapshot.status, loadOrganisation]);
+  useEffect(() => {
     const timer = setInterval(() => {
       if (document.visibilityState === 'visible') {
         refresh();
+        void loadOrganisation().catch(() => undefined);
         if (selectedId) void store.refresh(selectedId);
       }
     }, 20_000);
     return () => clearInterval(timer);
-  }, [refresh, selectedId, store]);
+  }, [refresh, loadOrganisation, selectedId, store]);
   const visible = useMemo(
     () => visibleNotes(rows, snapshot.notes.values(), location, query, data.folders),
     [rows, snapshot.notes, location, query, data.folders],
@@ -555,6 +563,7 @@ function Workspace({
       <Sidebar
         location={location}
         folders={data.folders}
+        noteCounts={data.noteCounts}
         tags={data.tags}
         collapsed={preferences.collapsedFolders}
         onCollapse={(id) =>

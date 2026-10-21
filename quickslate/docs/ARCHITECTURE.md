@@ -2,7 +2,7 @@
 
 QuickSlate is one application: Vite builds a React browser client; Fastify serves its static files and a same-origin REST API. PostgreSQL is the authority for accounts, sessions, notes, folders, tags, revisions, and attachment metadata. The database is accessible only on the Compose network. SQL migrations run under a database advisory lock before HTTP startup.
 
-Markdown is the portable editor representation. MDXEditor supplies visual editing; a source textarea preserves arbitrary Markdown. The UI loads full bodies only for opened notes. List and full-text search requests are bounded. PostgreSQL indexes note text; folder and tag filters remain metadata.
+Markdown is the portable editor representation. MDXEditor supplies visual editing; a source textarea preserves arbitrary Markdown. The UI loads full bodies only for opened notes. List and full-text search requests are bounded. PostgreSQL indexes note text; folder and tag filters remain metadata. The sidebar shows how many active notes each folder holds directly, excluding archived and trashed notes; the counts arrive with the bootstrap, which the client refetches after each completed sync and during background refreshes.
 
 The visual and Markdown editors use the available panel width. Visual-editor tables are compact and rounded. Columns fit their content between a narrow minimum and a readable maximum, wrap longer cell text, and scroll horizontally within the editor when they exceed that space. The Markdown source remains unchanged and portable.
 
