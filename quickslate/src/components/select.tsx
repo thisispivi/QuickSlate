@@ -64,7 +64,7 @@ export function Select({
                 <Radix.ItemText>
                   <span className="select-item-text">
                     {option.icon}
-                    {option.label}
+                    <span className="select-label">{option.label}</span>
                   </span>
                 </Radix.ItemText>
                 <Radix.ItemIndicator className="select-check">

@@ -849,10 +849,13 @@
     border-color: var(--faint);
   }
   .select-trigger > span:first-child {
+    display: flex;
+    align-items: center;
     min-width: 0;
     overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+  }
+  .select-caret {
+    display: flex;
   }
   .select-caret svg {
     width: 14px;
@@ -940,6 +943,11 @@
     align-items: center;
     gap: 8px;
     min-width: 0;
+  }
+  .select-label {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
   .select-item-text svg {
     width: 16px;
