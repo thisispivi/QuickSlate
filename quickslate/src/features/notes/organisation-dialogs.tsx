@@ -55,7 +55,13 @@ export function FolderDialog({
       >
         <label>
           {t('folderName')}
-          <input name="name" defaultValue={folder?.name ?? ''} required maxLength={100} autoFocus />
+          <input
+            name="name"
+            defaultValue={folder?.name ?? ''}
+            required
+            maxLength={100}
+            data-autofocus
+          />
         </label>
         <label>
           {t('parentFolder')}
@@ -150,7 +156,7 @@ export function TagDialog({
       >
         <label>
           {t('tagName')}
-          <input name="name" defaultValue={tag ?? ''} required maxLength={60} autoFocus />
+          <input name="name" defaultValue={tag ?? ''} required maxLength={60} data-autofocus />
         </label>
         {error && (
           <p className="error" role="alert">

@@ -1,13 +1,18 @@
 import { test, expect } from '@playwright/test';
-import type { Page } from '@playwright/test';
+import type { Cookie, Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 
 const username = process.env.E2E_USERNAME ?? 'verification';
 const password = process.env.E2E_PASSWORD ?? 'verification-password-only';
 
+let cookies: Cookie[] = [];
+
 async function login(page: Page) {
+  await page.context().addCookies(cookies);
   await page.goto('/');
-  await page.getByRole('button', { name: /^(Create account|Sign in)$/ }).waitFor();
+  const signIn = page.getByRole('button', { name: /^(Create account|Sign in)$/ });
+  await expect(page.locator('.workspace').or(signIn)).toBeVisible();
+  if (await page.locator('.workspace').isVisible()) return;
   if (await page.getByLabel('Setup token', { exact: true }).isVisible()) {
     await page.getByLabel('Username', { exact: true }).fill(username);
     await page.getByLabel('Password', { exact: true }).fill(password);
@@ -19,6 +24,7 @@ async function login(page: Page) {
     await page.getByRole('button', { name: 'Sign in', exact: true }).click();
   }
   await expect(page.locator('.workspace')).toBeVisible();
+  cookies = await page.context().cookies();
 }
 
 async function newMarkdownNote(page: Page, title: string, content: string) {
@@ -402,6 +408,25 @@ test('desktop and mobile visual review, dark theme, Italian and commands', async
   await expect(page.locator('body')).toHaveJSProperty('scrollWidth', 390);
   await page.locator('.mobile-capture').click();
   await expect(page.locator('.prose-editor[contenteditable]')).toBeFocused();
+});
+
+test('dialogs focus their first field and return focus to the opener', async ({ page }) => {
+  await login(page);
+  await page.keyboard.press('Control+k');
+  await expect(page.getByRole('combobox', { name: 'Type a command…' })).toBeFocused();
+  await page.keyboard.type('theme');
+  await expect(page.getByRole('combobox', { name: 'Type a command…' })).toHaveValue('theme');
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  const newFolder = page.getByRole('button', { name: 'New folder', exact: true });
+  await newFolder.click();
+  await expect(page.getByLabel('Folder name')).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(newFolder).toBeFocused();
+  const settings = page.getByRole('button', { name: 'Settings', exact: true });
+  await settings.click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Close', exact: true }).click();
+  await expect(settings).toBeFocused();
 });
 
 test('signing out removes offline notes from the browser', async ({ page }) => {

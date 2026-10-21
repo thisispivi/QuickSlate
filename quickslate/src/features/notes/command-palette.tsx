@@ -40,7 +40,7 @@ export function CommandPalette({
       <div className="palette-search">
         <MagnifyingGlassIcon />
         <input
-          autoFocus
+          data-autofocus
           value={query}
           aria-label={t('commandPlaceholder')}
           placeholder={t('commandPlaceholder')}

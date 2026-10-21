@@ -19,7 +19,7 @@ export function DeleteForeverDialog({
     <Dialog title={title ?? t('confirmDelete')} onClose={onCancel}>
       <p>{body ?? t('confirmDeleteBody')}</p>
       <div className="dialog-actions">
-        <button autoFocus onClick={onCancel}>
+        <button data-autofocus onClick={onCancel}>
           {t('cancel')}
         </button>
         <button className="danger-button" onClick={onConfirm}>

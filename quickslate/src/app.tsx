@@ -772,7 +772,7 @@ function Workspace({
           <div className="dialog-actions">
             <button onClick={() => setShared(null)}>{t('cancel')}</button>
             <button
-              autoFocus
+              data-autofocus
               className="primary"
               onClick={() => {
                 const note = store.create({ content: shared });

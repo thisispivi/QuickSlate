@@ -561,7 +561,7 @@ export function NotePanel({
       {linkQuery !== null && (
         <Dialog title={t('linkNote')} onClose={() => setLinkQuery(null)}>
           <input
-            autoFocus
+            data-autofocus
             placeholder={t('linkHint')}
             aria-label={t('linkNote')}
             value={linkQuery}
