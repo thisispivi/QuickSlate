@@ -284,18 +284,8 @@
     letter-spacing: -0.55px;
   }
   .brand-symbol {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 28px;
+    width: 30px;
     height: 30px;
-    border-radius: 7px;
-    background: var(--text);
-    color: var(--surface);
-  }
-  .brand-symbol svg {
-    width: 20px;
-    height: 20px;
   }
   .brand .sidebar-hide {
     margin-left: auto;
@@ -2082,9 +2072,9 @@
     align-items: center;
     justify-content: center;
   }
-  .connection-screen > svg {
-    width: 40px;
-    height: 40px;
+  .connection-logo {
+    width: 48px;
+    height: 48px;
     margin-bottom: 20px;
   }
   .connection-screen h1 {

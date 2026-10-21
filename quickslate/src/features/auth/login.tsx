@@ -1,5 +1,5 @@
 import { useId, useState } from 'react';
-import { ArrowRightIcon, NotePencilIcon } from '@phosphor-icons/react';
+import { ArrowRightIcon } from '@phosphor-icons/react';
 import { api, okSchema } from '../sync/api';
 import { useI18n, errorKey } from '../../i18n/context';
 
@@ -11,9 +11,7 @@ export function Login({ setup, onLogin }: { setup: boolean; onLogin: () => void 
   return (
     <main className="auth-page">
       <div className="auth-brand">
-        <span className="brand-symbol">
-          <NotePencilIcon weight="bold" />
-        </span>
+        <img className="brand-symbol" src="/icon.svg" alt="" />
         {t('appName')}
       </div>
       <section className="auth-card">

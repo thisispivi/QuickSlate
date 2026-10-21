@@ -139,9 +139,7 @@ export function Sidebar({
   return (
     <aside className="sidebar">
       <div className="brand">
-        <span className="brand-symbol">
-          <NotePencilIcon weight="bold" />
-        </span>
+        <img className="brand-symbol" src="/icon.svg" alt="" />
         <span>{t('appName')}</span>
         <button
           className="icon-button sidebar-hide"
