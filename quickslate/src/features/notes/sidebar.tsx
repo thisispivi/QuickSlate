@@ -34,6 +34,7 @@ const views = [
 ] as const;
 
 export function Sidebar({
+  inert,
   location,
   folders,
   noteCounts,
@@ -49,6 +50,7 @@ export function Sidebar({
   onTag,
   onHide,
 }: {
+  inert: boolean;
   location: Location;
   folders: Folder[];
   noteCounts: Record<string, number>;
@@ -134,7 +136,7 @@ export function Sidebar({
         );
       });
   return (
-    <aside className="sidebar">
+    <aside className="sidebar" inert={inert}>
       <div className="brand">
         <img className="brand-symbol" src="/icon.svg" alt="" />
         <span>{t('appName')}</span>

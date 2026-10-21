@@ -429,6 +429,23 @@ test('dialogs focus their first field and return focus to the opener', async ({ 
   await expect(settings).toBeFocused();
 });
 
+test('the mobile navigation drawer is out of the tab order until opened', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await login(page);
+  const menu = page.getByRole('button', { name: 'Open navigation', exact: true });
+  for (let step = 0; step < 6; step++) {
+    await page.keyboard.press('Tab');
+    expect(await page.evaluate(() => Boolean(document.activeElement?.closest('.sidebar')))).toBe(
+      false,
+    );
+  }
+  await menu.click();
+  await expect(page.locator('.sidebar').getByRole('button', { name: 'Scratchpad' })).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.nav-open')).toHaveCount(0);
+  await expect(menu).toBeFocused();
+});
+
 test('signing out removes offline notes from the browser', async ({ page }) => {
   await login(page);
   await newMarkdownNote(page, `Private ${Date.now()}`, 'Only on the server after sign-out');

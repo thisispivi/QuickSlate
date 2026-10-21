@@ -37,6 +37,12 @@ import { Tooltip } from './components/tooltip';
 
 type Bootstrap = z.infer<typeof bootstrapSchema>;
 const colourScheme = matchMedia('(prefers-color-scheme: dark)');
+const narrowScreen = matchMedia('(max-width: 768px)');
+const isNarrow = () => narrowScreen.matches;
+function subscribeToNarrowScreen(onChange: () => void) {
+  narrowScreen.addEventListener('change', onChange);
+  return () => narrowScreen.removeEventListener('change', onChange);
+}
 const prefersDark = () => colourScheme.matches;
 function subscribeToColourScheme(onChange: () => void) {
   colourScheme.addEventListener('change', onChange);
@@ -185,6 +191,26 @@ function Workspace({
     [],
   );
   const selectedNote = selectedId ? (snapshot.notes.get(selectedId) ?? null) : null;
+  const narrow = useSyncExternalStore(subscribeToNarrowScreen, isNarrow);
+  useEffect(() => {
+    if (!mobileNav) return;
+    const behind = document.querySelectorAll<HTMLElement>(
+      '.note-list-panel, .editor-panel, .mobile-bottom, .show-sidebar',
+    );
+    for (const element of behind) element.inert = true;
+    document.querySelector<HTMLElement>('.sidebar .nav-item')?.focus();
+    const listener = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && !document.querySelector('dialog[open]')) setMobileNav(false);
+    };
+    window.addEventListener('keydown', listener);
+    return () => {
+      window.removeEventListener('keydown', listener);
+      for (const element of behind) element.inert = false;
+      const focused = document.activeElement;
+      if (!focused || focused === document.body || focused.closest('.sidebar'))
+        document.querySelector<HTMLElement>('.mobile-menu')?.focus();
+    };
+  }, [mobileNav]);
 
   const loadOrganisation = useCallback(
     () =>
@@ -547,10 +573,12 @@ function Workspace({
         <button
           className="nav-backdrop"
           aria-label={t('close')}
+          tabIndex={-1}
           onClick={() => setMobileNav(false)}
         />
       )}
       <Sidebar
+        inert={narrow && !mobileNav}
         location={location}
         folders={data.folders}
         noteCounts={data.noteCounts}
