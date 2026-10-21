@@ -28,4 +28,6 @@ The MDXEditor stylesheet is imported into the lowest `vendor` cascade layer so t
 
 Dropdowns use Radix Select, already present through MDXEditor, so their menus follow the theme tokens in every browser; native select popups cannot be styled consistently. The menu renders inside the open modal dialog to stay in the top layer. Folder choices are listed depth-first and indented like the sidebar. MDXEditor's block type and code language menus share the same styles. Language options show round flags from `circle-flags`, bundled locally.
 
+The logo in `public/icon.svg` is a Q whose tail is a pencil, with an S inside its bowl, on the dark text colour. The app shows the same file in the sidebar, sign-in and loading screens. The PNG app icons are full-bleed renders of it with the mark inside the maskable safe zone.
+
 Taste's product UI principles govern the implementation. Marketing-page requirements such as hero imagery, AIDA sections, and display typography are inapplicable to this editing application. The interface has no sample notes or fabricated activity in a new workspace.

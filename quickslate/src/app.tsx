@@ -134,7 +134,7 @@ function ConnectionScreen({ offline, retry }: { offline: boolean; retry: () => v
   const { t } = useI18n();
   return (
     <main className="connection-screen">
-      <NotePencilIcon />
+      <img className="connection-logo" src="/icon.svg" alt="" />
       <h1>{t('appName')}</h1>
       <p role="status">{t(offline ? 'onlineRequired' : 'loading')}</p>
       {offline && <button onClick={retry}>{t('retry')}</button>}
