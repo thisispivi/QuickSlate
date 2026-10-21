@@ -32,6 +32,7 @@ import type { EditorView } from '@codemirror/view';
 import { classHighlighter } from '@lezer/highlight';
 import { useI18n } from '../../i18n/context';
 import { editorItalian } from '../../i18n/editor-it';
+import { MermaidBlock } from './mermaid-block';
 import './visual-editor.css';
 
 function copyButton(label: string, done: string) {
@@ -127,7 +128,12 @@ export default function VisualEditor({
           linkDialogPlugin(),
           tablePlugin(),
           imagePlugin({ imageUploadHandler: onUpload, disableImageResize: true }),
-          codeBlockPlugin({ defaultCodeBlockLanguage: '' }),
+          codeBlockPlugin({
+            defaultCodeBlockLanguage: '',
+            codeBlockEditorDescriptors: [
+              { priority: 10, match: (language) => language === 'mermaid', Editor: MermaidBlock },
+            ],
+          }),
           codeMirrorPlugin({
             codeMirrorExtensions: codeExtensions,
             codeBlockLanguages: {
@@ -142,6 +148,7 @@ export default function VisualEditor({
               yaml: 'YAML',
               python: 'Python',
               sql: 'SQL',
+              mermaid: 'Mermaid',
             },
           }),
           markdownShortcutPlugin(),
