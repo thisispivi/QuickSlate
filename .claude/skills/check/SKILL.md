@@ -11,14 +11,14 @@ The definition of done is the `checks` job in `.github/workflows/ci.yml`, plus t
 
 Run every command from `quickslate/`, in this order, with the committed lockfile. Do not run `pnpm install` without `--frozen-lockfile`, and do not update dependencies to make a check pass.
 
-| Step | Command | Needs |
-| --- | --- | --- |
-| 1 | `pnpm lint` | ESLint, then `prettier --check .`, then Knip; stops at the first failure |
-| 2 | `pnpm typecheck` | `tsc --noEmit` over `src`, `scripts/**/*.ts`, `tests`, root `*.ts` |
-| 3 | `pnpm test` | Vitest unit tests in `tests/unit` |
-| 4 | `pnpm test:integration` | `TEST_DATABASE_URL` pointing at a disposable database whose name ends in `_test` |
-| 5 | `pnpm build` | Vite client to `dist/client`, then `tsc -p tsconfig.server.json` to `dist/server` |
-| 6 | `pnpm test:e2e` | A running disposable instance at `E2E_URL` (default `http://localhost:15556`) and its `SETUP_TOKEN` |
+| Step | Command                 | Needs                                                                                               |
+| ---- | ----------------------- | --------------------------------------------------------------------------------------------------- |
+| 1    | `pnpm lint`             | ESLint, then `prettier --check .`, then Knip; stops at the first failure                            |
+| 2    | `pnpm typecheck`        | `tsc --noEmit` over `src`, `scripts/**/*.ts`, `tests`, root `*.ts`                                  |
+| 3    | `pnpm test`             | Vitest unit tests in `tests/unit`                                                                   |
+| 4    | `pnpm test:integration` | `TEST_DATABASE_URL` pointing at a disposable database whose name ends in `_test`                    |
+| 5    | `pnpm build`            | Vite client to `dist/client`, then `tsc -p tsconfig.server.json` to `dist/server`                   |
+| 6    | `pnpm test:e2e`         | A running disposable instance at `E2E_URL` (default `http://localhost:15556`) and its `SETUP_TOKEN` |
 
 Record each exit code and the unit test count. Compare against the previous run or the baseline you took before changing anything; a lower test count is a regression even when everything passes.
 
@@ -29,7 +29,7 @@ Record each exit code and the unit test count. Compare against the previous run 
 - The integration suite runs `DROP SCHEMA public CASCADE` on `TEST_DATABASE_URL`. Never point it at a database you care about. `tests/integration/api.test.ts` refuses names that do not end in `_test`; do not weaken that guard.
 - End-to-end tests register the first account and create real notes. Use only a throwaway instance, never one holding real data.
 - Do not run `restore.js`, `docker compose down -v`, or anything touching `data/`, `backups/`, or `.verification/` as part of checking.
-- Do not disable rules, add Knip ignores, use `any`, or edit CI to get green. `docs/CODING_GUIDELINES.md` requires Knip to report nothing.
+- Do not disable rules, add Knip ignores, use `any`, or edit CI to get green. `CODING_GUIDELINES.md` requires Knip to report nothing.
 
 ## Integration database
 

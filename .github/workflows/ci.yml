@@ -1,4 +1,4 @@
-name: Verify
+name: CI
 on:
   push:
     branches: [main]
@@ -83,54 +83,3 @@ jobs:
         if: failure()
       - run: docker compose down
         if: always()
-  release:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    needs: [checks, browser-and-container]
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    defaults:
-      run:
-        working-directory: quickslate
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0
-      - name: Choose the next version
-        id: version
-        run: |
-          latest=$(git tag --list 'v*' --sort=-version:refname | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | head -n 1 || true)
-          if [ -n "$latest" ] && git merge-base --is-ancestor HEAD "$latest"; then
-            echo 'skip=true' >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          if [ -n "$latest" ]; then
-            messages=$(git log "$latest..HEAD" --format=%B)
-            bump=patch
-            if grep -Eq '(^[a-z]+(\([^)]+\))?!:|^BREAKING CHANGE:)' <<< "$messages"; then
-              bump=major
-            elif grep -Eq '^feat(\([^)]+\))?:' <<< "$messages"; then
-              bump=minor
-            fi
-            if [ "$(node -p 'require("./package.json").version')" != "${latest#v}" ]; then
-              echo 'Package version does not match the latest release tag.' >&2
-              exit 1
-            fi
-            npm version "$bump" --no-git-tag-version
-            echo 'changed=true' >> "$GITHUB_OUTPUT"
-          fi
-          echo "tag=v$(node -p 'require("./package.json").version')" >> "$GITHUB_OUTPUT"
-      - name: Publish GitHub Release
-        if: steps.version.outputs.skip != 'true'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-        run: |
-          if [ "${{ steps.version.outputs.changed }}" = 'true' ]; then
-            git config user.name 'github-actions[bot]'
-            git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-            git add package.json
-            git commit -m "chore(release): ${{ steps.version.outputs.tag }}"
-            git push origin HEAD:main
-          fi
-          gh release create '${{ steps.version.outputs.tag }}' --target "$(git rev-parse HEAD)" --title '${{ steps.version.outputs.tag }}' --generate-notes
