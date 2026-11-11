@@ -1,30 +1,71 @@
+# Dependabot: security updates open as soon as an advisory lands; version
+# updates arrive once a week, minor and patch grouped into one pull request.
+# Triage both with the fix-vulnerabilities skill (.claude/skills/).
 version: 2
 updates:
   - package-ecosystem: npm
     directory: /quickslate
     schedule:
       interval: weekly
-    cooldown:
-      default-days: 7
+    commit-message:
+      prefix: chore
+      include: scope
     groups:
-      compatible:
+      security:
+        applies-to: security-updates
+        patterns: ["*"]
+      dependencies:
+        applies-to: version-updates
+        patterns: ["*"]
         update-types: [minor, patch]
-    open-pull-requests-limit: 5
+
   - package-ecosystem: docker
     directory: /quickslate
     schedule:
       interval: weekly
-    cooldown:
-      default-days: 7
+    commit-message:
+      prefix: chore
+      include: scope
+    groups:
+      security:
+        applies-to: security-updates
+        patterns: ["*"]
+      dependencies:
+        applies-to: version-updates
+        patterns: ["*"]
+        update-types: [minor, patch]
     ignore:
       - dependency-name: node
         update-types: [version-update:semver-major]
+
+  - package-ecosystem: docker-compose
+    directory: /quickslate
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: chore
+      include: scope
+    groups:
+      security:
+        applies-to: security-updates
+        patterns: ["*"]
+      dependencies:
+        applies-to: version-updates
+        patterns: ["*"]
+        update-types: [minor, patch]
+
   - package-ecosystem: github-actions
     directory: /
     schedule:
-      interval: weekly
-    cooldown:
-      default-days: 7
+      interval: monthly
+    commit-message:
+      prefix: chore
+      include: scope
     groups:
+      security:
+        applies-to: security-updates
+        patterns: ["*"]
       actions:
-        patterns: ['*']
+        applies-to: version-updates
+        patterns: ["*"]
+        update-types: [minor, patch]

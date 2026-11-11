@@ -35,6 +35,12 @@ const sessionsSchema = z.array(
     agent: z.string(),
   }),
 );
+
+declare const __APP_VERSION__: string;
+const appVersion = __APP_VERSION__;
+const repositoryUrl = 'https://github.com/thisispivi/QuickSlate';
+const authorUrl = 'https://linktree.pivi.dev/';
+
 export function SettingsDialog({
   preferences,
   onPreferences,
@@ -328,6 +334,23 @@ export function SettingsDialog({
                   {t('logout')}
                 </button>
               </section>
+              <p className="settings-about">
+                <a
+                  href={`${repositoryUrl}/releases/tag/v${appVersion}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  QuickSlate v{appVersion}
+                </a>
+                {' · '}
+                <a href={repositoryUrl} target="_blank" rel="noopener noreferrer">
+                  {t('sourceCode')}
+                </a>
+                {' · '}
+                <a href={authorUrl} target="_blank" rel="noopener noreferrer">
+                  {t('author')}
+                </a>
+              </p>
             </>
           )}
         </div>
