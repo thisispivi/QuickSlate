@@ -1,8 +1,8 @@
 # Backup and restore
 
-Compose runs a backup scheduler using the same application image. It backs up on startup, then every 24 hours by default. Set `BACKUP_INTERVAL_HOURS` and `BACKUP_RETENTION_DAYS` to change the default 14-day archive retention. Retention never touches Trash.
+Compose runs a backup scheduler using the same application image. It backs up on startup, then every 24 hours by default, and keeps archives for 14 days. `BACKUP_INTERVAL_HOURS` changes the interval and `BACKUP_RETENTION_DAYS` the retention. Retention never touches Trash.
 
-Set `BACKUP_PATH` to a directory on another disk or a mounted NAS for protection against failure of the application disk. Backups on the same disk protect against application mistakes, but cannot recover a failed disk. Copy completed archives and their `.sha256` files to your independent backup system.
+Set `BACKUP_PATH` to a directory on another disk or a mounted NAS so a failure of the application disk does not take the backups with it. Backups on the same disk protect against application mistakes but cannot recover a failed disk. Copy completed archives and their `.sha256` files to your independent backup system.
 
 ## Create a backup
 

@@ -10,9 +10,9 @@ A note exports from the browser as Markdown, HTML, PDF or Word, always in the li
 
 Trash retains notes and folders until explicit permanent deletion. Clear Trash deletes an account's trashed notes and folders in one transaction, preserving active content and other accounts' data.
 
-IndexedDB stores opened notes and pending changes per account. An immediate localStorage recovery journal closes the asynchronous IndexedDB write window. Server saves use optimistic versions and a stable mutation ID. The server preserves conflicting submissions as separate notes and revisions. Clients reconcile acknowledgements against the exact draft sent, retaining edits made during a request. Web Locks serialise synchronisation across tabs; server versions remain the final defence across devices.
+IndexedDB stores opened notes and pending changes per account. An immediate localStorage recovery journal closes the asynchronous IndexedDB write window. Server saves use optimistic versions and a stable mutation ID. The server preserves conflicting submissions as separate notes and revisions. Clients reconcile acknowledgements against the exact draft sent, retaining edits made during a request. Web Locks serialise synchronisation across tabs, and server versions are the last check between devices.
 
-Authentication is local and registration closes after the first account. Initial setup requires the operator's one-time setup token. Passwords use Argon2id, sessions are random HttpOnly cookies whose hashes are stored server-side. Unsafe methods require an exact configured origin and a custom header. Each query enforces account ownership.
+Authentication is local and registration closes after the first account. Initial setup requires the operator's one-time setup token. Passwords use Argon2id. Sessions are random HttpOnly cookies, and the server stores only their hashes. Unsafe methods require an exact configured origin and a custom header. Each query enforces account ownership.
 
 Uploads use random UUID filenames in a persistent directory. Metadata retains original names, detected content type, length, and SHA-256. Files are served only through authorised routes. A file can be deleted permanently once no note's current text refers to it. Only PNG, JPEG, GIF, WebP, and AVIF render inline; every other file, including SVG, downloads as an attachment.
 

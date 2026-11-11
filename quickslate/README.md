@@ -1,32 +1,32 @@
 # QuickSlate
 
-A private scratchpad and Markdown notebook, built for quick capture on desktop and mobile. Notes save automatically, work offline after their first visit, and sync when the server returns. Organisation is optional.
+QuickSlate is a self-hosted scratchpad and Markdown notebook for quick capture on desktop and mobile. Notes save automatically, stay available offline once they have been opened, and sync when the server is reachable again. You can write without choosing a folder or tag first.
 
 ## Start with Docker
 
-Install Docker Engine with Compose. Run these commands from this directory:
+You need Docker Engine with Compose. Run these commands from this directory:
 
 ```sh
 node scripts/setup.mjs
 docker compose up -d --build
 ```
 
-Open **http://localhost:15555**. Create the first account using `SETUP_TOKEN` from the generated `.env` file. Registration closes after that account is created. The setup script generates random database credentials and never overwrites an existing `.env`.
+Open <http://localhost:15555> and create the first account with the `SETUP_TOKEN` from the generated `.env` file. Registration closes once that account exists. The setup script generates random database credentials and never overwrites an existing `.env`.
 
-Node is needed only to generate `.env` outside Docker. Alternatively copy `.env.example` to `.env`, generate at least 32 random bytes for `POSTGRES_PASSWORD` and 24 for `SETUP_TOKEN`, and fill them in yourself. Use hexadecimal values for the database password so the connection URL does not require escaping.
+Node is needed only to generate `.env` outside Docker. You can instead copy `.env.example` to `.env` and fill it in yourself, with at least 32 random bytes for `POSTGRES_PASSWORD` and 24 for `SETUP_TOKEN`. Write the database password in hexadecimal so the connection URL needs no escaping.
 
-To use another port, change both `QUICKSLATE_PORT` and the port in `APP_URL`. For public access, set `APP_URL` to the exact HTTPS origin and put a reverse proxy in front of the app. When the proxy runs on the same host, set `QUICKSLATE_PORT=127.0.0.1:15555` so the app accepts connections only through it. PostgreSQL has no published port in the production Compose file.
+To use another port, change both `QUICKSLATE_PORT` and the port in `APP_URL`. For public access, set `APP_URL` to the exact HTTPS origin and put a reverse proxy in front of the app. If the proxy runs on the same host, set `QUICKSLATE_PORT=127.0.0.1:15555` so the app accepts connections only through it. The production Compose file publishes no PostgreSQL port.
 
 ## What is included
 
-- Scratchpad, Inbox, pinned/recent notes, nested folders, tags, archive, and permanent-retention Trash.
+- Scratchpad, Inbox, pinned and recent notes, nested folders, tags, archive, and a Trash that keeps items until you delete them.
 - Visual and Markdown editing with headings, lists, checklists, tables, code blocks, links, and images.
 - Local autosave, an offline outbox, optimistic concurrency, recovery copies, and revision history.
 - PostgreSQL full-text search with folder, tag, pin, archive, Trash, and date filters.
-- Attachments, Markdown/ZIP/Google Keep import, folder/workspace export, and internal note links.
+- Attachments, Markdown, ZIP and Google Keep import, folder and workspace export, and internal note links.
 - Command palette, keyboard shortcuts, bulk organisation, drag-and-drop, and mobile capture.
-- English (UK), Italian, light/dark/system appearance, and an installable PWA.
-- Local authentication, session controls, daily backups, and verified restore tooling.
+- English (UK) and Italian, light, dark and system appearance, and an installable PWA.
+- Local authentication, session controls, daily backups, and restore tooling that verifies archives.
 
 ## Configuration
 
@@ -45,23 +45,23 @@ To use another port, change both `QUICKSLATE_PORT` and the port in `APP_URL`. Fo
 | `TRUST_PROXY`           | Comma-separated proxy IPs/CIDRs; required behind a proxy     | empty                                     |
 | `BUGSINK_DSN`           | Optional Bugsink project DSN for server error reports        | empty                                     |
 
-The application also accepts `DATABASE_URL`, `PORT`, `UPLOAD_DIR`, `BACKUP_DIR`, and `NODE_ENV` when run outside Compose. Compose and the image supply these automatically. Environment validation stops startup when required settings are missing or unsafe.
+Outside Compose, the application also reads `DATABASE_URL`, `PORT`, `UPLOAD_DIR`, `BACKUP_DIR`, and `NODE_ENV`. Compose and the image set these for you. Startup stops when a required setting is missing or unsafe.
 
-Set `BUGSINK_DSN` in `.env` to report unexpected server request and startup failures to Bugsink. Reports include an error type, stack location, and request ID when available. They omit error messages, request contents, user data, and breadcrumbs. Expected validation and permission errors are not reported. Leave the value empty to disable reporting.
+Set `BUGSINK_DSN` in `.env` to send unexpected server request and startup failures to Bugsink. A report has the error type, the stack location, and the request ID when there is one. It leaves out error messages, request contents, user data, and breadcrumbs. Expected validation and permission errors are never sent. An empty value turns reporting off.
 
 ## Your data
 
-Use Settings → Your data to import `.md` files, a Markdown folder hierarchy, a QuickSlate export, or a Google Keep Takeout ZIP. Keep notes keep their title, text or checklist, labels as tags, pinned, archived and trashed state, timestamps, and attached images. Imports always create new notes. ZIP exports include plain Markdown, attachments, and a versioned JSON manifest preserving note metadata and folder relationships. An imported Scratchpad becomes an ordinary note so your current Scratchpad stays intact.
+Settings → Your data imports `.md` files, a Markdown folder hierarchy, a QuickSlate export, or a Google Keep Takeout ZIP. A Keep note brings its title, text or checklist, labels (as tags), pinned, archived and trashed state, timestamps, and attached images. Every import creates new notes. An imported Scratchpad becomes an ordinary note, so your current Scratchpad is left as it is. A ZIP export holds plain Markdown, the attachments, and a versioned JSON manifest with note metadata and folder relationships.
 
-Exports are portable snapshots, not disaster-recovery backups. Revision history and account data are included in server backups. ZIP operations have a 250 MiB uncompressed safety limit, and an uploaded import is also limited to `MAX_UPLOAD_MB`; large workspaces should export individual folders or use server backups.
+Exports are portable snapshots and do not replace disaster-recovery backups. Server backups include revision history and account data. ZIP operations have a 250 MiB uncompressed safety limit, and an uploaded import is also capped by `MAX_UPLOAD_MB`. For a large workspace, export individual folders or use server backups.
 
-Trash never expires. Notes and folders are deleted permanently only from Trash, with confirmation. The other permanent deletion is an attachment that no note uses any more, from the note's attachment list. Clear Trash permanently removes every trashed note and folder in one operation. Folder deletion moves its descendant folders and active notes to Trash; restoration restores the items deleted in that operation.
+Trash never expires. Notes and folders can be deleted permanently only from Trash, after a confirmation. The one other permanent deletion is an attachment that no note uses any more, from the note's attachment list. Clear Trash permanently removes every trashed note and folder in one operation. Deleting a folder moves its descendant folders and active notes to Trash, and restoring it brings back the items deleted in that operation.
 
 ## Offline and mobile
 
-Open QuickSlate online once to install its application cache. Previously opened notes stay available offline; new notes and Scratchpad edits queue on the device. A status indicator distinguishes local pending changes from server acknowledgement. Conflicts preserve both versions as separate notes. Attachments, organisation metadata changes, imports, and exports require connectivity.
+Open QuickSlate online once to install its application cache. Notes you have opened before stay available offline, and new notes and Scratchpad edits queue on the device. A status indicator shows whether a change is still pending on the device or the server has acknowledged it. A conflict keeps both versions as separate notes. Attachments, changes to organisation metadata, imports, and exports need a connection.
 
-Install through the browser's **Install app** action on Windows/Android or **Add to Home Screen** in Safari on iOS. HTTPS is required away from localhost. Text/URL sharing is supported where the browser implements Web Share Target. Browser or OS shortcuts may override app shortcuts; use the command palette when needed.
+To install the app, use the browser's **Install app** action on Windows and Android, or **Add to Home Screen** in Safari on iOS. Away from localhost this needs HTTPS. Sharing text and URLs into QuickSlate works in browsers that implement Web Share Target. Browser or OS shortcuts can take precedence over the app's; use the command palette when that happens.
 
 | Action     | Shortcut             |
 | ---------- | -------------------- |
@@ -75,7 +75,7 @@ Install through the browser's **Install app** action on Windows/Android or **Add
 
 ## Maintenance
 
-Migrations run transactionally before the HTTP server starts. Back up before updating. For a source checkout:
+Migrations run in a transaction before the HTTP server starts. Back up before updating. To update a source checkout:
 
 ```sh
 git pull
@@ -83,6 +83,6 @@ docker compose build
 docker compose up -d
 ```
 
-The health endpoint checks PostgreSQL. SIGTERM closes the HTTP listener and database pool. Runtime files live on host bind mounts, so container replacement preserves notes and attachments. Keep `.env` securely alongside your deployment configuration; backups intentionally omit its secrets.
+The health endpoint checks PostgreSQL. SIGTERM closes the HTTP listener and the database pool. Runtime files live on host bind mounts, so replacing the container keeps notes and attachments. Backups leave out the secrets in `.env`, so store that file securely with your deployment configuration.
 
 See [backup and restore](docs/BACKUP_AND_RESTORE.md), [development](docs/DEVELOPMENT.md), [architecture](docs/ARCHITECTURE.md), [security](docs/SECURITY.md), and [engineering notes](docs/ENGINEERING_NOTES.md).
