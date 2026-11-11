@@ -38,7 +38,7 @@ and mobile widths in both themes.
 
 `quickslate/package.json` holds the version, and it is what triggers a release. When
 CI passes on `main` and that version has no tag yet, the Release workflow tags
-it, publishes the GitHub release with generated notes. Nobody
+it and publishes the GitHub release with generated notes. Nobody
 releases by hand, and nothing is committed back to `main`.
 
 Every change that reaches `main` bumps the version in the same pull request,

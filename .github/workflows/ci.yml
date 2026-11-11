@@ -63,7 +63,8 @@ jobs:
           cache: pnpm
           cache-dependency-path: quickslate/pnpm-lock.yaml
       - run: pnpm install --frozen-lockfile
-      - run: pnpm exec playwright install --with-deps chromium
+      # The runner image already has the libraries Chromium needs; --with-deps would apt-get them from a mirror CI cannot always reach.
+      - run: pnpm exec playwright install chromium
       - run: pnpm run setup
       - run: docker compose up -d --build --wait
       - run: |
