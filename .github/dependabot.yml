@@ -7,6 +7,8 @@ updates:
     directory: /quickslate
     schedule:
       interval: weekly
+    cooldown:
+      default-days: 3
     commit-message:
       prefix: chore
       include: scope
@@ -23,6 +25,8 @@ updates:
     directory: /quickslate
     schedule:
       interval: weekly
+    cooldown:
+      default-days: 3
     commit-message:
       prefix: chore
       include: scope
@@ -42,6 +46,8 @@ updates:
     directory: /quickslate
     schedule:
       interval: weekly
+    cooldown:
+      default-days: 3
     commit-message:
       prefix: chore
       include: scope
@@ -58,6 +64,8 @@ updates:
     directory: /
     schedule:
       interval: monthly
+    cooldown:
+      default-days: 3
     commit-message:
       prefix: chore
       include: scope
