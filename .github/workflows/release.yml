@@ -22,7 +22,7 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  VERSION_FILE: quickslate/package.json
+  VERSION_FILE: apps/quickslate/package.json
 
 jobs:
   version-bump:

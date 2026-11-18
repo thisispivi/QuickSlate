@@ -1,0 +1,2 @@
+message="$(realpath "$1")"
+pnpm lint:commit "$message"

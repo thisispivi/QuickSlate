@@ -1,7 +1,9 @@
 name: quickslate
 services:
   app:
-    build: .
+    build:
+      context: ../..
+      dockerfile: apps/quickslate/Dockerfile
     image: quickslate:local
     restart: unless-stopped
     init: true
@@ -56,7 +58,9 @@ services:
       retries: 10
   backup:
     image: quickslate:local
-    build: .
+    build:
+      context: ../..
+      dockerfile: apps/quickslate/Dockerfile
     restart: unless-stopped
     init: true
     command: ['node', 'dist/server/scripts/backup.js', '--schedule']

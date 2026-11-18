@@ -1,24 +1,25 @@
 # Agent instructions
 
 Read [CODING_GUIDELINES.md](./CODING_GUIDELINES.md) and
-[quickslate/docs/ARCHITECTURE.md](./quickslate/docs/ARCHITECTURE.md) before
+[apps/quickslate/docs/ARCHITECTURE.md](./apps/quickslate/docs/ARCHITECTURE.md) before
 changing code. They are canonical; update them when behaviour changes. Existing
 deviations are not precedent.
 
-This file holds the workflow rules. `CLAUDE.md`, `quickslate/AGENTS.md`, and
+This file holds the workflow rules. `CLAUDE.md`, `apps/quickslate/AGENTS.md`, and
 `.github/copilot-instructions.md` are thin adapters; do not copy rules into
 them.
 
 ## Repository layout
 
-- `quickslate/` holds the application and its tooling. Run every `pnpm`
-  command there.
+- `apps/quickslate/` holds the application and its tooling. Run `pnpm`
+  commands from the repository root; run `docker compose` from
+  `apps/quickslate/`, where `compose.yml` and `.env` live.
 - `.claude/skills/` holds step-by-step workflows: `check` (definition of done)
   and `fix-vulnerabilities`.
 
 ## Required verification
 
-From `quickslate/`: `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build`,
+From the repository root: `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build`,
 and the integration and end-to-end checks the change affects
 (`pnpm test:integration`, `pnpm test:e2e`). Inspect affected screens at desktop
 and mobile widths in both themes.
@@ -29,14 +30,14 @@ and mobile widths in both themes.
   standard library and add nothing that is not needed yet.
 - Never add Ponytail annotations or explanatory inline comments to source
   files. Document meaningful architectural limitations in
-  `quickslate/docs/ENGINEERING_NOTES.md`.
+  `apps/quickslate/docs/ENGINEERING_NOTES.md`.
 - Use the installed Taste skills for design and visual review.
 - Do not commit secrets, runtime data, build output, or test artefacts. Use
   pnpm consistently.
 
 ## Versioning and releases
 
-`quickslate/package.json` holds the version, and it is what triggers a release. When
+`apps/quickslate/package.json` holds the version, and it is what triggers a release. When
 CI passes on `main` and that version has no tag yet, the Release workflow tags
 it and publishes the GitHub release with generated notes. Nobody
 releases by hand, and nothing is committed back to `main`.

@@ -1,3 +1,0 @@
-message="$(realpath "$1")"
-cd quickslate
-pnpm exec commitlint --edit "$message"

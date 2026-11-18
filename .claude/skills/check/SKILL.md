@@ -5,11 +5,11 @@ description: Run QuickSlate's definition of done and diagnose failures. Use befo
 
 # QuickSlate checks
 
-The definition of done is the `checks` job in `.github/workflows/ci.yml`, plus the `browser-and-container` job when a change affects the UI, Docker image, Compose files, or backups. `quickslate/AGENTS.md` and `quickslate/docs/DEVELOPMENT.md` describe the same commands.
+The definition of done is the `checks` job in `.github/workflows/ci.yml`, plus the `browser-and-container` job when a change affects the UI, Docker image, Compose files, or backups. `apps/quickslate/AGENTS.md` and `apps/quickslate/docs/DEVELOPMENT.md` describe the same commands.
 
 ## Run order
 
-Run every command from `quickslate/`, in this order, with the committed lockfile. Do not run `pnpm install` without `--frozen-lockfile`, and do not update dependencies to make a check pass.
+Run every command from the repository root, in this order, with the committed lockfile. Do not run `pnpm install` without `--frozen-lockfile`, and do not update dependencies to make a check pass.
 
 | Step | Command                 | Needs                                                                                               |
 | ---- | ----------------------- | --------------------------------------------------------------------------------------------------- |
