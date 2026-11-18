@@ -1,4 +1,4 @@
-FROM node:24-alpine@sha256:a34ab6d7f6f4813f4d0c5469d74685604b962fbdbf5793a7bc7b4998ecb867c8 AS build
+FROM node:24-alpine@sha256:116b800c3754b440ee0aa3ed2f20f5bf3d99a554bfd9adeea09ea8017f6e85f5 AS build
 # Build from the repository root: the lockfile and pnpm-workspace.yaml live there.
 WORKDIR /app
 RUN corepack enable
@@ -9,7 +9,7 @@ COPY apps/quickslate apps/quickslate
 WORKDIR /app/apps/quickslate
 RUN pnpm build && pnpm prune --prod --ignore-scripts
 
-FROM postgres:18-alpine@sha256:10a5c69a83035ab5239f5620d708520e8b28f5aa1f2b20143e6024532edadfb5 AS runtime
+FROM postgres:18-alpine@sha256:b6972e1115a4ff8eba5d7f7d19184926d1e16d7d1136ae1e1a7ebf286da0f015 AS runtime
 RUN apk add --no-cache nodejs tar su-exec && addgroup -g 10001 quickslate && adduser -D -u 10001 -G quickslate quickslate
 WORKDIR /app/apps/quickslate
 COPY --from=build --chown=quickslate:quickslate /app/node_modules /app/node_modules
