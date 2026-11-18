@@ -4,7 +4,7 @@
 version: 2
 updates:
   - package-ecosystem: npm
-    directory: /quickslate
+    directory: /
     schedule:
       interval: weekly
     cooldown:
@@ -22,7 +22,7 @@ updates:
         update-types: [minor, patch]
 
   - package-ecosystem: docker
-    directory: /quickslate
+    directory: /apps/quickslate
     schedule:
       interval: weekly
     cooldown:
@@ -43,7 +43,7 @@ updates:
         update-types: [version-update:semver-major]
 
   - package-ecosystem: docker-compose
-    directory: /quickslate
+    directory: /apps/quickslate
     schedule:
       interval: weekly
     cooldown:

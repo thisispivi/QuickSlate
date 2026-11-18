@@ -1,9 +1,8 @@
 {
   "name": "quickslate",
-  "version": "1.7.3",
+  "version": "1.7.4",
   "private": true,
   "type": "module",
-  "packageManager": "pnpm@12.21.0",
   "engines": {
     "node": ">=24"
   },
@@ -20,7 +19,8 @@
     "setup": "node scripts/setup.mjs",
     "backup": "node dist/server/scripts/backup.js",
     "restore": "node dist/server/scripts/restore.js",
-    "prepare": "cd .. && husky quickslate/.husky"
+    "lint:staged": "lint-staged --max-arg-length 7000",
+    "lint:commit": "commitlint --edit"
   },
   "dependencies": {
     "@codemirror/language": "^6.13.1",
@@ -62,7 +62,6 @@
     "concurrently": "^10.0.7",
     "eslint": "^10.15.0",
     "eslint-plugin-react-hooks": "^7.1.1",
-    "husky": "^9.1.7",
     "knip": "^6.45.1",
     "lint-staged": "^17.6.1",
     "prettier": "^3.10.1",

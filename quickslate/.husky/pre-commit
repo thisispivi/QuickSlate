@@ -1,2 +1,0 @@
-cd quickslate
-pnpm exec lint-staged

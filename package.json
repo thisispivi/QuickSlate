@@ -1,0 +1,28 @@
+{
+  "name": "quickslate-workspace",
+  "private": true,
+  "packageManager": "pnpm@12.21.0",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "dev": "pnpm --filter quickslate dev",
+    "build": "pnpm --filter quickslate build",
+    "start": "pnpm --filter quickslate start",
+    "typecheck": "pnpm --filter quickslate typecheck",
+    "lint": "pnpm --filter quickslate lint",
+    "format": "pnpm --filter quickslate format",
+    "test": "pnpm --filter quickslate test",
+    "test:integration": "pnpm --filter quickslate test:integration",
+    "test:e2e": "pnpm --filter quickslate test:e2e",
+    "setup": "pnpm --filter quickslate setup",
+    "backup": "pnpm --filter quickslate backup",
+    "restore": "pnpm --filter quickslate restore",
+    "lint:staged": "pnpm --filter quickslate lint:staged",
+    "lint:commit": "pnpm --filter quickslate lint:commit",
+    "prepare": "husky"
+  },
+  "devDependencies": {
+    "husky": "^9.1.7"
+  }
+}
