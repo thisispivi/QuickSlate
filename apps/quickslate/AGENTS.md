@@ -1,6 +1,6 @@
 # Application guidance
 
-Read [`../AGENTS.md`](../AGENTS.md), [coding guidelines](../CODING_GUIDELINES.md), and [architecture](docs/ARCHITECTURE.md) before implementation. These are canonical; update them when behaviour changes.
+Read [`../../AGENTS.md`](../../AGENTS.md), [coding guidelines](../../CODING_GUIDELINES.md), and [architecture](docs/ARCHITECTURE.md) before implementation. These are canonical; update them when behaviour changes.
 
 Use `pnpm`. Run `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build`, and the appropriate integration/end-to-end checks. Inspect affected screens at desktop and mobile widths in both themes.
 
