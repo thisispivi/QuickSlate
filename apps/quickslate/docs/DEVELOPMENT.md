@@ -1,6 +1,6 @@
 # Development
 
-Use Node 24 and pnpm 11.8.0. The committed lockfile provides reproducible dependency installation. The app uses a compatible TypeScript 6 release because the current typescript-eslint release does not yet support TypeScript 7.
+Use Node 24 and pnpm 12.21.0. The committed lockfile provides reproducible dependency installation. The app uses a compatible TypeScript 6 release because the current typescript-eslint release does not yet support TypeScript 7.
 
 ```sh
 pnpm install --frozen-lockfile
@@ -19,7 +19,7 @@ pnpm test
 pnpm build
 ```
 
-The [`check` skill](../../.claude/skills/check/SKILL.md) lists the full order, including integration and browser tests, and how to tell code failures from environment ones. `pnpm lint` runs ESLint, Prettier, and Knip. Knip reports unused files, exports, and dependencies; delete what it finds rather than ignoring it. `pnpm format` applies formatting. Do not bypass failed checks with disabled rules or unsafe casts.
+The [`check` skill](../../../.claude/skills/check/SKILL.md) lists the full order, including integration and browser tests, and how to tell code failures from environment ones. `pnpm lint` runs ESLint, Prettier, and Knip. Knip reports unused files, exports, and dependencies; delete what it finds rather than ignoring it. `pnpm format` applies formatting. Do not bypass failed checks with disabled rules or unsafe casts.
 
 `pnpm install` installs Git hooks with Husky. The pre-commit hook runs ESLint and Prettier on staged files through lint-staged, and the commit-msg hook enforces [Conventional Commits](https://www.conventionalcommits.org/) with commitlint, for example `fix(editor): keep pending drafts on reload`.
 
