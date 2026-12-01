@@ -1,5 +1,5 @@
 <div align="center">
-  <img alt="QuickSlate logo" src="./apps/quickslate/public/icon-512.png" height="96">
+  <img alt="QuickSlate banner" src="./images/readme-banner.png" width="100%">
 </div>
 
 # [QuickSlate](https://github.com/thisispivi/QuickSlate)
