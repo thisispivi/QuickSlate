@@ -1,5 +1,5 @@
 <div align="center">
-  <img alt="QuickSlate logo" src="./quickslate/public/icon-512.png" height="96">
+  <img alt="QuickSlate logo" src="./apps/quickslate/public/icon-512.png" height="96">
 </div>
 
 # [QuickSlate](https://github.com/thisispivi/QuickSlate)
@@ -29,33 +29,85 @@ The [application guide](apps/quickslate/README.md) covers configuration, imports
 
 The [application guide](apps/quickslate/README.md#what-is-included) has the full feature list.
 
+## How it works
+
+```mermaid
+flowchart LR
+    Browser["Browser or installed PWA"] --> Local[("IndexedDB drafts and recovery journal")]
+    Browser --> Proxy["HTTPS reverse proxy"]
+    Proxy --> Api["Fastify API"]
+    Api --> Database[("PostgreSQL")]
+    Api --> Files["Attachments and backups on disk"]
+```
+
+1. The client writes every edit to IndexedDB first, so notes survive a lost
+   connection or a closed tab.
+2. When the server is reachable, the client syncs with the Fastify API. If the
+   same note changed on two devices, both versions are kept.
+3. PostgreSQL holds accounts, notes, folders, and tags. Attachments and daily
+   backups live on the server's persistent storage.
+
+The [architecture](apps/quickslate/docs/ARCHITECTURE.md) describes the data
+model and sync design in detail.
+
 ## Getting Started
 
-You need Docker Engine with Compose, and Node.js to run the setup script. Development uses Node.js 24 and pnpm 12.21.0. Run these commands from `apps/quickslate/`:
+```sh
+git clone https://github.com/thisispivi/QuickSlate.git
+cd QuickSlate
+```
+
+### Quick start
+
+You need Docker Engine with Compose, and Node.js to run the setup script. Run these commands from `apps/quickslate/`:
 
 ```sh
+cd apps/quickslate
 node scripts/setup.mjs
 docker compose up -d --build
 ```
 
 Open [http://localhost:15555](http://localhost:15555) and create the first account with the `SETUP_TOKEN` from the generated `.env`. The setup script generates the database credentials and leaves an existing `.env` untouched.
 
+### Development
+
+You need Node.js 24 and pnpm 12.21.0. The [development guide](apps/quickslate/docs/DEVELOPMENT.md) covers the local database and environment.
+
+### Commands
+
+Run them from the repository root.
+
+| Command                 | What it does                                |
+| ----------------------- | ------------------------------------------- |
+| `pnpm dev`              | Starts the client and the API in watch mode |
+| `pnpm lint`             | ESLint                                      |
+| `pnpm typecheck`        | TypeScript                                  |
+| `pnpm test`             | Unit tests                                  |
+| `pnpm test:integration` | Integration tests against PostgreSQL        |
+| `pnpm test:e2e`         | Playwright end-to-end tests                 |
+| `pnpm build`            | Production build                            |
+| `pnpm format`           | Fixes formatting                            |
+| `pnpm backup`           | Creates a backup                            |
+| `pnpm restore`          | Restores a backup                           |
+
 ## Development checks
 
-Run the project checks from the repository root:
-
-```sh
-pnpm lint
-pnpm typecheck
-pnpm test
-pnpm build
-```
+Run `pnpm lint`, `pnpm typecheck`, `pnpm test`, and `pnpm build` before pushing. Husky runs the staged-file checks on commit and checks the commit message format.
 
 Integration tests need PostgreSQL, and end-to-end tests use Playwright. The [development guide](apps/quickslate/docs/DEVELOPMENT.md) explains how to set both up, and the [architecture](apps/quickslate/docs/ARCHITECTURE.md) describes the data model and sync design.
 
 ## Deployment
 
 QuickSlate runs with Docker Compose. For public access, set `APP_URL` to the exact HTTPS origin and put a reverse proxy in front of the app. Read the [security guide](apps/quickslate/docs/SECURITY.md) before exposing an instance publicly, and the [backup and restore guide](apps/quickslate/docs/BACKUP_AND_RESTORE.md) for how backups are made and restored.
+
+## Security
+
+- Passwords are hashed with Argon2id. Session cookies are HttpOnly and `SameSite=Strict`, and only token hashes are stored.
+- Every authenticated route scopes data to the session's account, and unsafe requests need the exact configured `Origin`.
+- Inputs, imports, and browser persistence are validated, and SQL is parameterised.
+- No telemetry, analytics, or external fonts. Error reporting to Bugsink is off unless `BUGSINK_DSN` is set.
+
+The [security guide](apps/quickslate/docs/SECURITY.md) has the full list and the reverse proxy setup.
 
 ## Versioning and releases
 
@@ -69,16 +121,16 @@ triages them.
 
 ## Documentation
 
-| Guide                                                       | Covers                                                                     |
-| ----------------------------------------------------------- | -------------------------------------------------------------------------- |
+| Guide                                                            | Covers                                                                     |
+| ---------------------------------------------------------------- | -------------------------------------------------------------------------- |
 | [Application guide](apps/quickslate/README.md)                   | Docker setup, configuration, imports and exports, offline use, updates     |
 | [Architecture](apps/quickslate/docs/ARCHITECTURE.md)             | Data model, sync design, authentication, uploads, and backups              |
 | [Backup and restore](apps/quickslate/docs/BACKUP_AND_RESTORE.md) | Scheduled backups, manual backups, and restoring to the same or a new host |
 | [Development](apps/quickslate/docs/DEVELOPMENT.md)               | Local setup, checks, integration and browser tests, and agent skills       |
 | [Security](apps/quickslate/docs/SECURITY.md)                     | Security controls, reverse proxy setup, and reporting vulnerabilities      |
 | [Engineering notes](apps/quickslate/docs/ENGINEERING_NOTES.md)   | Deliberate boundaries and design direction                                 |
-| [Coding guidelines](./CODING_GUIDELINES.md)                 | The canonical coding standard                                              |
-| [Agent instructions](./AGENTS.md)                           | Workflow, verification, versioning, and commit rules                       |
+| [Coding guidelines](./CODING_GUIDELINES.md)                      | The canonical coding standard                                              |
+| [Agent instructions](./AGENTS.md)                                | Workflow, verification, versioning, and commit rules                       |
 
 ## Project Structure
 
