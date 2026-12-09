@@ -1,6 +1,6 @@
 {
   "name": "quickslate",
-  "version": "1.7.10",
+  "version": "1.7.11",
   "private": true,
   "type": "module",
   "engines": {
@@ -31,7 +31,7 @@
     "@fastify/rate-limit": "^11.3.0",
     "@fastify/static": "^11.0.0",
     "@lezer/highlight": "^1.2.5",
-    "@mdxeditor/editor": "^4.6.1",
+    "@mdxeditor/editor": "^4.6.2",
     "@node-rs/argon2": "^2.2.2",
     "@phosphor-icons/react": "^2.1.10",
     "@radix-ui/react-select": "2.4.2",
