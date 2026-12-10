@@ -24,6 +24,8 @@ import {
 } from '@phosphor-icons/react';
 import type { Attachment, Folder, Note, NoteFields, Preferences } from '../../shared/contracts';
 import { attachmentPath, attachmentSchema, noteTitle, listSchema } from '../../shared/contracts';
+import type { VisualEditorHandle } from './visual-editor';
+import { attachmentBlock, countLinkMarkers, insertBlock, insertInline } from './insert';
 import { useI18n, errorKey } from '../../i18n/context';
 import type { MessageKey } from '../../i18n/messages';
 import type { DraftStore, SyncStatus } from '../sync/draft-store';
@@ -80,10 +82,16 @@ export function NotePanel({
   const menuButton = useRef<HTMLButtonElement>(null);
   const menuId = useId();
   const source = useRef<HTMLTextAreaElement>(null);
+  const sourceFocused = useRef(false);
+  const visual = useRef<VisualEditorHandle | null>(null);
+  const fromMarker = useRef(false);
   const currentNote = useRef(note);
   currentNote.current = note;
   const noteId = note?.id;
   const isScratch = note?.kind === 'scratchpad';
+  useEffect(() => {
+    sourceFocused.current = false;
+  }, [noteId]);
   const change = (fields: Partial<NoteFields>) => {
     const current = currentNote.current;
     if (current && !current.deletedAt) store.edit(current, fields);
@@ -153,26 +161,41 @@ export function NotePanel({
       setUploading(false);
     }
   }
+  function place(noteId: string, text: string, block: boolean, marker = false) {
+    const current = currentNote.current;
+    if (!current || current.id !== noteId || current.deletedAt) return;
+    if (preferences.mode !== 'markdown') {
+      if (visual.current?.insert(text, marker ? '[[' : undefined)) return;
+    }
+    const area = preferences.mode === 'markdown' && sourceFocused.current ? source.current : null;
+    let start = area?.selectionStart ?? current.content.length;
+    const end = area?.selectionEnd ?? start;
+    if (marker && current.content.slice(start - 2, start) === '[[') start -= 2;
+    const result = (block ? insertBlock : insertInline)(current.content, start, end, text);
+    store.edit(current, { content: result.content });
+    if (area)
+      requestAnimationFrame(() => {
+        area.focus();
+        area.setSelectionRange(result.caret, result.caret);
+      });
+  }
   async function attach(files: FileList | File[]) {
-    let previousImage = false;
+    const noteId = currentNote.current?.id;
+    if (!noteId) return;
+    const links: { link: string; image: boolean }[] = [];
     for (const file of Array.from(files)) {
       try {
         const url = await upload(file);
         const image = file.type.startsWith('image/');
-        const link = `${image ? '!' : ''}[${file.name.replace(/[[\]\\]/g, '')}](${url})`;
-        const current = currentNote.current;
-        if (current)
-          store.edit(current, {
-            content:
-              image && previousImage
-                ? `${current.content.trimEnd()} ${link}\n`
-                : `${current.content}\n\n${link}\n`,
-          });
-        previousImage = image;
+        links.push({
+          link: `${image ? '!' : ''}[${file.name.replace(/[[\]\\]/g, '')}](${url})`,
+          image,
+        });
       } catch {
         notify(t(navigator.onLine ? 'attachmentFailure' : 'uploadOffline'));
       }
     }
+    if (links.length) place(noteId, attachmentBlock(links), true);
   }
   if (!note)
     return (
@@ -208,6 +231,14 @@ export function NotePanel({
         event.currentTarget.classList.remove('file-drop');
         if (event.defaultPrevented) return;
         event.preventDefault();
+        const area = source.current;
+        if (area && event.target === area) {
+          const position = document.caretPositionFromPoint(event.clientX, event.clientY);
+          if (position?.offsetNode === area) {
+            area.setSelectionRange(position.offset, position.offset);
+            sourceFocused.current = true;
+          }
+        }
         if (event.dataTransfer.files.length) void attach(event.dataTransfer.files);
       }}
     >
@@ -471,20 +502,31 @@ export function NotePanel({
             readOnly={Boolean(note.deletedAt)}
             autoFocus={note.version === 0}
             spellCheck={false}
+            onFocus={() => {
+              sourceFocused.current = true;
+            }}
             onChange={(event) => {
               change({ content: event.target.value });
-              if (event.target.value.slice(0, event.target.selectionStart).endsWith('[['))
+              if (event.target.value.slice(0, event.target.selectionStart).endsWith('[[')) {
+                fromMarker.current = true;
                 setLinkQuery('');
+              }
             }}
           />
         ) : (
           <Suspense fallback={<div className="loading-state">{t('loading')}</div>}>
             <VisualEditor
               key={note.id}
+              handle={visual}
               content={note.content}
               onChange={(content) => {
+                const added =
+                  countLinkMarkers(content) > countLinkMarkers(currentNote.current?.content ?? '');
                 change({ content });
-                if (content.endsWith('[[')) setLinkQuery('');
+                if (added) {
+                  fromMarker.current = true;
+                  setLinkQuery('');
+                }
               }}
               onUpload={async (file) => {
                 try {
@@ -550,7 +592,10 @@ export function NotePanel({
           <button
             className="icon-button"
             aria-label={t('linkNote')}
-            onClick={() => setLinkQuery('')}
+            onClick={() => {
+              fromMarker.current = false;
+              setLinkQuery('');
+            }}
           >
             <LinkIcon />
           </button>
@@ -632,9 +677,12 @@ export function NotePanel({
                       { ...linked, content: linked.excerpt },
                       t('untitled'),
                     ).replace(/[[\]\\]/g, '');
-                    const content = note.content.replace(/\[\[$/, '');
-                    change({ content: `${content}[${label}](/?note=${linked.id})` });
+                    const marker = fromMarker.current;
+                    fromMarker.current = false;
                     setLinkQuery(null);
+                    setTimeout(() =>
+                      place(note.id, `[${label}](/?note=${linked.id})`, false, marker),
+                    );
                   }}
                 >
                   {noteTitle({ ...linked, content: linked.excerpt }, t('untitled'))}
