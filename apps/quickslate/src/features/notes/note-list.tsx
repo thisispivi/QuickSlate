@@ -9,6 +9,7 @@ import {
   HashIcon,
   ListIcon,
   NotePencilIcon,
+  XIcon,
 } from '@phosphor-icons/react';
 import type { NoteSummary } from '../../shared/contracts';
 import type { Folder } from '../../shared/contracts';
@@ -24,6 +25,7 @@ export function NoteList({
   selectedId,
   query,
   onQuery,
+  scope,
   onOpen,
   onNew,
   onMenu,
@@ -44,6 +46,7 @@ export function NoteList({
   selectedId: string | null;
   query: string;
   onQuery: (value: string) => void;
+  scope?: { name: string; active: boolean; onChange: (active: boolean) => void };
   onOpen: (id: string) => void;
   onNew: () => void;
   onMenu: () => void;
@@ -86,6 +89,24 @@ export function NoteList({
           onChange={(event) => onQuery(event.target.value)}
         />
       </div>
+      {scope && (
+        <div className="search-scope">
+          {scope.active ? (
+            <button
+              className="scope-chip"
+              aria-label={t('removeScope', { name: scope.name })}
+              onClick={() => scope.onChange(false)}
+            >
+              <span>{t('scopeChip', { name: scope.name })}</span>
+              <XIcon />
+            </button>
+          ) : (
+            <button className="scope-toggle" onClick={() => scope.onChange(true)}>
+              <span>{t('scopeOnly', { name: scope.name })}</span>
+            </button>
+          )}
+        </div>
+      )}
       <div className="list-caption">
         <span>
           {selected.size
@@ -203,17 +224,26 @@ export function NoteList({
                         : 'emptyTitle',
                 )}
               </h2>
-              <p>
-                {t(
-                  query
-                    ? 'emptySearchBody'
-                    : view === 'trash'
-                      ? 'trashHint'
-                      : view === 'archive'
-                        ? 'archiveHint'
-                        : 'emptyBody',
-                )}
-              </p>
+              {query && scope?.active ? (
+                <>
+                  <p>{t('emptyScopedBody', { name: scope.name })}</p>
+                  <button className="button" onClick={() => scope.onChange(false)}>
+                    {t('searchAllNotes')}
+                  </button>
+                </>
+              ) : (
+                <p>
+                  {t(
+                    query
+                      ? 'emptySearchBody'
+                      : view === 'trash'
+                        ? 'trashHint'
+                        : view === 'archive'
+                          ? 'archiveHint'
+                          : 'emptyBody',
+                  )}
+                </p>
+              )}
             </div>
           )}
         {loading && !notes.length && (

@@ -2,19 +2,45 @@ import { summarise } from '../../shared/contracts';
 import type { Folder, Note, NoteSummary } from '../../shared/contracts';
 import type { Location } from './sidebar';
 
-function belongsTo(location: Location, query: string, note: NoteSummary) {
+function descendants(folderId: string, folders: Folder[]) {
+  const ids = new Set([folderId]);
+  for (let added = true; added;) {
+    added = false;
+    for (const folder of folders)
+      if (folder.parentId && ids.has(folder.parentId) && !ids.has(folder.id)) {
+        ids.add(folder.id);
+        added = true;
+      }
+  }
+  return ids;
+}
+
+function belongsTo(
+  location: Location,
+  query: string,
+  scoped: boolean,
+  folders: Folder[],
+  note: NoteSummary,
+) {
+  const searching = Boolean(query.trim());
+  const limited = !searching || scoped;
+  const trash = location.view === 'trash' || query.includes('is:trash');
+  const archived = location.view === 'archive' || query.includes('is:archived');
+  const pinned = (limited && location.view === 'pinned') || query.includes('is:pinned');
+  const folderMatch =
+    !limited ||
+    !location.folder ||
+    (searching
+      ? descendants(location.folder, folders).has(note.folderId ?? '')
+      : note.folderId === location.folder);
   return (
     note.kind === 'note' &&
-    (location.view === 'trash' ? Boolean(note.deletedAt) : !note.deletedAt) &&
-    (location.view === 'archive'
-      ? Boolean(note.archivedAt)
-      : query || location.view === 'trash'
-        ? true
-        : !note.archivedAt) &&
-    (location.view !== 'inbox' || !note.folderId) &&
-    (location.view !== 'pinned' || Boolean(note.pinnedAt)) &&
-    (!location.folder || note.folderId === location.folder) &&
-    (!location.tag || note.tags.includes(location.tag))
+    (trash ? Boolean(note.deletedAt) : !note.deletedAt) &&
+    (archived ? Boolean(note.archivedAt) : location.view === 'trash' || !note.archivedAt) &&
+    (!limited || location.view !== 'inbox' || !note.folderId) &&
+    (!pinned || Boolean(note.pinnedAt)) &&
+    folderMatch &&
+    (!limited || !location.tag || note.tags.includes(location.tag))
   );
 }
 
@@ -22,6 +48,8 @@ function belongsTo(location: Location, query: string, note: NoteSummary) {
  * Overlays locally held drafts on a page of server results for the current view.
  * A draft replaces its server row unless the server copy is newer; drafts absent from
  * the server results appear only when they match the view and the plain-text query.
+ * A query searches every note unless `scoped` limits it to the current folder, with its
+ * subfolders, or tag; the Archive and Trash stay separate places.
  */
 export function visibleNotes(
   rows: NoteSummary[],
@@ -29,6 +57,7 @@ export function visibleNotes(
   location: Location,
   query: string,
   folders: Folder[],
+  scoped = false,
 ): NoteSummary[] {
   const notes = new Map(rows.map((note) => [note.id, note]));
   const needle = query.toLocaleLowerCase();
@@ -42,10 +71,11 @@ export function visibleNotes(
       `${note.title} ${note.content} ${note.tags.join(' ')} ${folderName}`
         .toLocaleLowerCase()
         .includes(needle);
-    if (belongsTo(location, query, summary) && (server || queryMatch)) notes.set(note.id, summary);
+    if (belongsTo(location, query, scoped, folders, summary) && (server || queryMatch))
+      notes.set(note.id, summary);
     else notes.delete(note.id);
   }
   return [...notes.values()]
-    .filter((note) => belongsTo(location, query, note))
+    .filter((note) => belongsTo(location, query, scoped, folders, note))
     .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
 }

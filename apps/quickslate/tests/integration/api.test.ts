@@ -531,6 +531,56 @@ describe.skipIf(!databaseUrl)('real PostgreSQL API', () => {
     expect(linked.rows.map((row) => row.title)).toEqual(['Linked import']);
   });
 
+  it('searches every note unless the search is limited to a folder or tag', async () => {
+    const userId = "(SELECT id FROM users WHERE username='tester')";
+    const work = randomUUID();
+    const projects = randomUUID();
+    const home = randomUUID();
+    await db.query(
+      `INSERT INTO folders(id,user_id,name,parent_id) VALUES($1,${userId},'Scope work',NULL),($2,${userId},'Scope projects',$1),($3,${userId},'Scope home',NULL)`,
+      [work, projects, home],
+    );
+    const word = `scopeword${Date.now()}`;
+    const insert = async (title: string, folderId: string | null, extra = '') => {
+      const id = randomUUID();
+      await db.query(
+        `INSERT INTO notes(id,user_id,title,content,folder_id,tags,archived_at) VALUES($1,${userId},$2,$3,$4,$5,${extra === 'archived' ? 'now()' : 'NULL'})`,
+        [id, title, word, folderId, extra === 'tagged' ? ['scope-tag'] : []],
+      );
+      return title;
+    };
+    await insert('Scope in projects', projects);
+    await insert('Scope in home', home);
+    await insert('Scope in inbox', null, 'tagged');
+    await insert('Scope archived', null, 'archived');
+    const titles = async (query: Record<string, string>) => {
+      const response = await app.inject({
+        url: `/api/notes?${new URLSearchParams(query)}`,
+        headers: headers(),
+      });
+      expect(response.statusCode).toBe(200);
+      return response
+        .json<{ notes: NoteSummary[] }>()
+        .notes.map((note) => note.title)
+        .sort();
+    };
+    expect(await titles({ view: 'inbox', q: word })).toEqual([
+      'Scope in home',
+      'Scope in inbox',
+      'Scope in projects',
+    ]);
+    expect(await titles({ view: 'inbox', q: '' })).not.toContain('Scope in home');
+    expect(await titles({ view: 'all', folder: work, q: word })).toHaveLength(3);
+    expect(await titles({ view: 'all', folder: work, q: word, scope: 'view' })).toEqual([
+      'Scope in projects',
+    ]);
+    expect(await titles({ view: 'all', folder: work })).toEqual([]);
+    expect(await titles({ view: 'all', tag: 'scope-tag', q: word, scope: 'view' })).toEqual([
+      'Scope in inbox',
+    ]);
+    expect(await titles({ view: 'all', q: `is:archived ${word}` })).toEqual(['Scope archived']);
+  });
+
   it('deletes an attachment only after no note uses it', async () => {
     const note = blankNote();
     const save = (content: string, baseVersion: number) =>

@@ -636,3 +636,40 @@ test('shortcuts work from the editor, the list and the page, and hints match the
   await expect(help).toContainText('Alt N');
   await expect(help).toContainText('is:archived');
 });
+
+test('search finds filed notes from any view and can be limited to a folder', async ({ page }) => {
+  await login(page);
+  const word = `findme${Date.now()}`;
+  const filed = `Filed ${word}`;
+  await newMarkdownNote(page, filed, `${word} lives in a folder`);
+  const folderName = `Scope ${word}`;
+  await page.getByRole('button', { name: 'New folder', exact: true }).click();
+  await page.getByLabel('Folder name').fill(folderName);
+  await page.getByRole('button', { name: 'Create', exact: true }).click();
+  await page.getByRole('combobox', { name: 'Move to folder', exact: true }).click();
+  await page.getByRole('option', { name: folderName }).click();
+  await expect(page.locator('.sync-state')).toHaveText('Saved');
+  await newMarkdownNote(page, `Loose ${word}`, `${word} stays in the Inbox`);
+  await page.locator('.main-navigation').getByRole('button', { name: 'Inbox' }).click();
+  const list = page.locator('.note-list-panel');
+  await page.locator('#note-search').fill(word);
+  await expect(list.getByText(filed)).toBeVisible();
+  await expect(list.getByText(`Loose ${word}`)).toBeVisible();
+  await expect(list.locator('.search-scope')).toHaveCount(0);
+  await page.locator('#note-search').fill('');
+  await page
+    .locator('.sidebar-scroll')
+    .getByRole('button', { name: folderName, exact: true })
+    .click();
+  await page.locator('#note-search').fill(word);
+  await expect(list.getByText(`Loose ${word}`)).toBeVisible();
+  await list.getByRole('button', { name: `Only in ${folderName}` }).click();
+  await expect(list.getByText(`Loose ${word}`)).toBeHidden();
+  await expect(list.getByText(filed)).toBeVisible();
+  await page.locator('#note-search').fill(`${word} nothing-here`);
+  await expect(list.getByText(`Nothing in ${folderName} matches.`)).toBeVisible();
+  await list.getByRole('button', { name: 'Search all notes', exact: true }).click();
+  await expect(list.getByRole('button', { name: `Only in ${folderName}` })).toBeVisible();
+  await page.locator('#note-search').fill(word);
+  await expect(list.getByText(`Loose ${word}`)).toBeVisible();
+});

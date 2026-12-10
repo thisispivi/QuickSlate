@@ -48,4 +48,39 @@ describe('visibleNotes', () => {
     const result = visibleNotes([], [older, scratchpad, newer], { view: 'all' }, '', []);
     expect(result.map(({ id }) => id)).toEqual([newer.id, older.id]);
   });
+
+  it('searches every note unless the search is limited to the folder or tag', () => {
+    const folder = (name: string, parentId: string | null) => ({
+      id: crypto.randomUUID(),
+      name,
+      parentId,
+      position: 0,
+      deletedAt: null,
+    });
+    const work = folder('Work', null);
+    const projects = folder('Projects', work.id);
+    const home = folder('Home', null);
+    const folders = [work, projects, home];
+    const inProjects = note({ content: 'plan', folderId: projects.id });
+    const inHome = note({ content: 'plan', folderId: home.id });
+    const inInbox = note({ content: 'plan', tags: ['meeting'] });
+    const archived = note({ content: 'plan', archivedAt: '2026-01-01T00:00:00.000Z' });
+    const drafts = [inProjects, inHome, inInbox, archived];
+    const ids = (result: { id: string }[]) => result.map(({ id }) => id).sort();
+    expect(ids(visibleNotes([], drafts, { view: 'inbox' }, 'plan', folders))).toEqual(
+      ids([inProjects, inHome, inInbox]),
+    );
+    expect(ids(visibleNotes([], drafts, { view: 'inbox' }, '', folders))).toEqual(ids([inInbox]));
+    const inWork = { view: 'all' as const, folder: work.id };
+    expect(ids(visibleNotes([], drafts, inWork, 'plan', folders))).toHaveLength(3);
+    expect(ids(visibleNotes([], drafts, inWork, 'plan', folders, true))).toEqual(ids([inProjects]));
+    expect(visibleNotes([], drafts, inWork, '', folders)).toEqual([]);
+    const meeting = { view: 'all' as const, tag: 'meeting' };
+    expect(ids(visibleNotes([], drafts, meeting, 'plan', folders, true))).toEqual(ids([inInbox]));
+    const rows = drafts.map(summarise);
+    expect(ids(visibleNotes(rows, [], { view: 'all' }, 'plan', folders))).toHaveLength(3);
+    expect(ids(visibleNotes(rows, [], { view: 'all' }, 'is:archived plan', folders))).toEqual(
+      ids([archived]),
+    );
+  });
 });

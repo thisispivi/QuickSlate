@@ -545,6 +545,41 @@
     font-size: 12px;
     outline-offset: 0;
   }
+  .search-scope {
+    margin: -6px 20px 12px;
+  }
+  .scope-toggle,
+  .scope-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 28px;
+    padding: 0 10px;
+    border-radius: 14px;
+    font-size: 12px;
+    color: var(--muted);
+    border: 1px dashed var(--line);
+  }
+  .scope-chip {
+    color: var(--text);
+    background: var(--accent-soft);
+    border: 1px solid transparent;
+  }
+  .scope-chip svg {
+    flex: none;
+    width: 12px;
+    height: 12px;
+  }
+  .scope-toggle,
+  .scope-chip {
+    max-width: 100%;
+  }
+  .scope-toggle span,
+  .scope-chip span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
   .list-caption {
     display: flex;
     align-items: center;
@@ -2335,6 +2370,15 @@
     .search-field svg {
       width: 18px;
       height: 18px;
+    }
+    .search-scope {
+      margin: -8px 24px 14px;
+    }
+    .scope-toggle,
+    .scope-chip {
+      min-height: 44px;
+      border-radius: 22px;
+      padding: 0 14px;
     }
     .list-caption {
       margin: 0 26px 8px;
