@@ -102,6 +102,23 @@ describe('data safety contracts', () => {
     expect(() => readConfig({})).toThrow('Invalid configuration');
     expect(preferencesSchema.parse({}).theme).toBe('system');
   });
+  it('requires TRUST_PROXY behind an HTTPS proxy in production', () => {
+    const production = {
+      NODE_ENV: 'production',
+      DATABASE_URL: 'postgres://user:pass@localhost/db',
+      APP_URL: 'https://notes.example.com',
+      SETUP_TOKEN: 'x'.repeat(30),
+    };
+    expect(() => readConfig(production)).toThrow('TRUST_PROXY');
+    expect(() => readConfig({ ...production, TRUST_PROXY: '  ' })).toThrow('TRUST_PROXY');
+    expect(readConfig({ ...production, TRUST_PROXY: '172.18.0.1' }).TRUST_PROXY).toBe('172.18.0.1');
+    expect(readConfig({ ...production, APP_URL: 'http://localhost:15555' }).APP_URL).toBe(
+      'http://localhost:15555',
+    );
+    expect(readConfig({ ...production, NODE_ENV: 'development' }).APP_URL).toBe(
+      'https://notes.example.com',
+    );
+  });
   it('uses Italian and British translations with interpolation', () => {
     expect(translator('it-IT')('newNote')).toBe('Nuova nota');
     expect(translator('en-GB')('selected', { count: 2 })).toBe('2 selected');

@@ -12,7 +12,7 @@ const environmentSchema = z.object({
   MAX_UPLOAD_MB: z.coerce.number().int().min(1).max(500).default(25),
   BACKUP_INTERVAL_HOURS: z.coerce.number().int().min(1).default(24),
   BACKUP_RETENTION_DAYS: z.coerce.number().int().min(1).default(14),
-  TRUST_PROXY: z.string().default(''),
+  TRUST_PROXY: z.string().trim().default(''),
   BUGSINK_DSN: z.union([z.literal(''), z.url()]).default(''),
 });
 
@@ -36,6 +36,11 @@ export function readConfig(environment = process.env) {
     !['localhost', '127.0.0.1'].includes(url.hostname)
   ) {
     throw new Error('Production APP_URL requires HTTPS except on localhost');
+  }
+  if (config.NODE_ENV === 'production' && url.protocol === 'https:' && !config.TRUST_PROXY) {
+    throw new Error(
+      'TRUST_PROXY is required when APP_URL uses HTTPS: set it to the address of the reverse proxy, as described in docs/SECURITY.md',
+    );
   }
   return {
     ...config,
