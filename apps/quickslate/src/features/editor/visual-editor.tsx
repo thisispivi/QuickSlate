@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import type { RefObject } from 'react';
 import {
   MDXEditor,
   headingsPlugin,
@@ -55,7 +56,18 @@ function copyButton(label: string, done: string) {
   });
 }
 
+/**
+ * Lets the note panel insert Markdown at the editor's last selection, which survives the
+ * focus moving to a dialog or file picker. `insert` returns false when the editor has had
+ * no selection yet, so the caller can append instead. `replacing` is text typed right
+ * before the caret, such as `[[`, that the insertion replaces.
+ */
+export interface VisualEditorHandle {
+  insert: (markdown: string, replacing?: string) => boolean;
+}
+
 export default function VisualEditor({
+  handle,
   content,
   onChange,
   onUpload,
@@ -63,6 +75,7 @@ export default function VisualEditor({
   autoFocus,
   dark,
 }: {
+  handle: RefObject<VisualEditorHandle | null>;
   content: string;
   onChange: (content: string) => void;
   onUpload: (file: File) => Promise<string>;
@@ -74,6 +87,46 @@ export default function VisualEditor({
   const original = useRef(content);
   const lastValue = useRef(content);
   const [error, setError] = useState(false);
+  const wrapper = useRef<HTMLDivElement>(null);
+  const range = useRef<Range | null>(null);
+  const track = useCallback(() => {
+    const selection = document.getSelection();
+    const root = wrapper.current?.querySelector('.prose-editor');
+    if (selection?.rangeCount && root?.contains(selection.anchorNode))
+      range.current = selection.getRangeAt(0).cloneRange();
+  }, []);
+  useEffect(() => {
+    document.addEventListener('selectionchange', track);
+    return () => document.removeEventListener('selectionchange', track);
+  }, [track]);
+  useEffect(() => {
+    handle.current = {
+      insert: (markdown, replacing) => {
+        const editor = ref.current;
+        const saved = range.current;
+        const root = wrapper.current?.querySelector<HTMLElement>('.prose-editor');
+        if (!editor || !saved || !root?.contains(saved.startContainer)) return false;
+        root.focus({ preventScroll: true });
+        const node = saved.startContainer;
+        const offset = saved.startOffset;
+        if (
+          replacing &&
+          saved.collapsed &&
+          node instanceof Text &&
+          node.data.slice(offset - replacing.length, offset) === replacing
+        )
+          saved.setStart(node, offset - replacing.length);
+        const selection = document.getSelection();
+        selection?.removeAllRanges();
+        selection?.addRange(saved);
+        setTimeout(() => editor.insertMarkdown(markdown));
+        return true;
+      },
+    };
+    return () => {
+      handle.current = null;
+    };
+  }, [handle]);
   const { t, locale } = useI18n();
   const [codeExtensions] = useState(() => [
     syntaxHighlighting(classHighlighter),
@@ -86,7 +139,7 @@ export default function VisualEditor({
     }
   }, [content]);
   return (
-    <div className="visual-editor">
+    <div className="visual-editor" ref={wrapper}>
       {error && (
         <p className="editor-warning" role="alert">
           {t('editorError')}
@@ -98,6 +151,7 @@ export default function VisualEditor({
         markdown={original.current}
         onChange={(value, initial) => {
           if (!initial && !error) {
+            track();
             const markdown = normaliseEditorMarkdown(value);
             lastValue.current = markdown;
             onChange(markdown);

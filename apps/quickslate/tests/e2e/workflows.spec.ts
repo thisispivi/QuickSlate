@@ -700,3 +700,52 @@ test('visual typing never writes whitespace entities into the Markdown', async (
   await page.getByRole('button', { name: 'Markdown', exact: true }).click();
   await expect(source).toHaveValue(markdown);
 });
+
+test('attachments and note links are inserted at the cursor in both modes', async ({ page }) => {
+  await login(page);
+  const target = `Target ${Date.now()}`;
+  await newMarkdownNote(page, target, 'Linked from elsewhere');
+  await newMarkdownNote(page, `Host ${Date.now()}`, 'alpha\n\nomega');
+  const source = page.getByRole('textbox', { name: 'Markdown', exact: true });
+  const caretAfterAlpha = () =>
+    source.evaluate((area: HTMLTextAreaElement) => {
+      area.focus();
+      area.setSelectionRange(5, 5);
+    });
+  const chooseTarget = async () => {
+    const dialog = page.getByRole('dialog', { name: 'Link to a note' });
+    await dialog.getByRole('textbox').fill(target);
+    await dialog.getByRole('button', { name: target }).click();
+    await expect(dialog).toBeHidden();
+  };
+  await caretAfterAlpha();
+  await page
+    .locator('input[type=file]')
+    .setInputFiles([{ name: 'mid.txt', mimeType: 'text/plain', buffer: Buffer.from('Mid') }]);
+  await expect(source).toHaveValue(/^alpha\n\n\[mid\.txt\]\(\/api\/attachments\/[^)]+\)\n\nomega$/);
+  await caretAfterAlpha();
+  await page.keyboard.type(' [[');
+  await chooseTarget();
+  await expect(source).toHaveValue(
+    new RegExp(`^alpha \\[${target}\\]\\(/\\?note=[^)]+\\)\\n\\n\\[mid`),
+  );
+  await expect(page.locator('.sync-state')).toHaveText('Saved');
+  await page.getByRole('button', { name: 'Visual', exact: true }).click();
+  const visual = page.locator('.mdxeditor [contenteditable="true"]');
+  await visual.getByText('omega').click();
+  await page.keyboard.press('End');
+  await page.keyboard.type(' [[');
+  await chooseTarget();
+  await visual.getByText('alpha').click();
+  await page.keyboard.press('Home');
+  await page
+    .locator('input[type=file]')
+    .setInputFiles([{ name: 'top.txt', mimeType: 'text/plain', buffer: Buffer.from('Top') }]);
+  await expect(visual.getByRole('link', { name: 'top.txt' })).toBeVisible();
+  await expect(page.locator('.sync-state')).toHaveText('Saved');
+  await page.getByRole('button', { name: 'Markdown', exact: true }).click();
+  const markdown = await source.inputValue();
+  expect(markdown).not.toMatch(/\\?\[\\?\[/);
+  expect(markdown).toMatch(new RegExp(`omega \\[${target}\\]\\(/\\?note=[^)]+\\)\\s*$`));
+  expect(markdown.indexOf('top.txt')).toBeLessThan(markdown.indexOf('mid.txt'));
+});

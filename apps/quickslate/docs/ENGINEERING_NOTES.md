@@ -10,6 +10,8 @@ The rich editor loads lazily. Its maintained Markdown editor and CodeMirror lang
 
 MDXEditor writes `&#x20;` or `&#x9;` to keep a space typed at the start or end of a line. Markdown drops those spaces anyway, so `editor-markdown.ts` removes the entities from every visual edit before it reaches the draft store, skipping fenced code. Notes that already contain them are not rewritten until the next visual edit; they render as spaces.
 
+Attachments and note links are inserted at the cursor. Markdown mode splices the textarea value at its selection; a file dropped on the textarea goes where `caretPositionFromPoint` puts it. Visual mode remembers the last DOM selection inside the editor, because Lexical drops its selection when focus moves to a dialog or the file picker, restores it, and calls MDXEditor's `insertMarkdown`; for a typed `[[` the restored range is widened over the two brackets so the link replaces them. When the editor has not been focused yet, the content is appended as before. A batch of files is inserted once every upload has finished, and not at all if the user has opened another note meanwhile; the attachment then shows as unused.
+
 Images that share a Markdown paragraph render as one row in the visual editor; images separated by a blank line stack. Attaching several images at once places them in one paragraph. This is plain Markdown, so other renderers show them inline side by side when they fit. There is no custom gallery syntax.
 
 Images linked by URL load directly from their host rather than through a server proxy. A proxy would hide the viewer's address but make the server fetch arbitrary URLs. Remote images are not cached for offline use and disappear if their host removes them; upload a copy to keep one.
