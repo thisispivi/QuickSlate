@@ -32,6 +32,7 @@ import { BulkDialog } from './features/notes/bulk-dialog';
 import { DeleteForeverDialog } from './features/notes/delete-forever-dialog';
 import { Dialog } from './components/dialog';
 import { ShortcutsDialog } from './features/notes/shortcuts-dialog';
+import { shortcutFor } from './features/notes/shortcuts';
 import { visibleNotes } from './features/notes/visible-notes';
 import { Tooltip } from './components/tooltip';
 
@@ -445,23 +446,23 @@ function Workspace({
           : { deletedAt: new Date().toISOString() },
       ).catch((error: unknown) => notify(t(errorKey(error))));
   };
+  function focusSearch() {
+    setMobileEditor(false);
+    setTimeout(() => document.getElementById('note-search')?.focus(), 0);
+  }
   const commandList: Command[] = [
-    { id: 'new', label: t('newNote'), shortcut: 'Ctrl N', run: create },
+    { id: 'new', label: t('newNote'), shortcut: 'newNote', run: create },
     {
       id: 'scratchpad',
       label: t('scratchpad'),
-      shortcut: 'Ctrl /',
       run: () => navigate({ view: 'scratchpad' }),
     },
     { id: 'inbox', label: t('inbox'), run: () => navigate({ view: 'inbox' }) },
     {
       id: 'search',
       label: t('search'),
-      shortcut: 'Ctrl Shift F',
-      run: () => {
-        setMobileEditor(false);
-        setTimeout(() => document.getElementById('note-search')?.focus(), 0);
-      },
+      shortcut: 'search',
+      run: focusSearch,
     },
     {
       id: 'mode',
@@ -477,7 +478,12 @@ function Workspace({
         }),
     },
     { id: 'settings', label: t('settings'), run: () => setSettings(true) },
-    { id: 'shortcuts', label: t('shortcuts'), run: () => setShortcuts(true) },
+    {
+      id: 'shortcuts',
+      label: t('shortcuts'),
+      shortcut: 'shortcuts',
+      run: () => setShortcuts(true),
+    },
     ...(selectedNote?.kind === 'note'
       ? [
           {
@@ -520,45 +526,22 @@ function Workspace({
         ]
       : []),
   ];
-  const shortcutsRef = useRef({ create, navigate, perform });
-  shortcutsRef.current = { create, navigate, perform };
+  const createRef = useRef(create);
+  createRef.current = create;
   useEffect(() => {
     const listener = (event: KeyboardEvent) => {
-      if (!(event.ctrlKey || event.metaKey) || event.altKey) return;
-      const key = event.key.toLowerCase();
-      if (key === 'k') {
-        event.preventDefault();
-        setCommandsOpen((open) => !open);
-      }
-      if (document.querySelector('dialog[open]')) return;
-      if (key === 'n') {
-        event.preventDefault();
-        shortcutsRef.current.create();
-      }
-      if (key === '/') {
-        event.preventDefault();
-        shortcutsRef.current.navigate({ view: 'scratchpad' });
-      }
-      if (key === 'f' && event.shiftKey) {
-        event.preventDefault();
-        setMobileEditor(false);
-        setTimeout(() => document.getElementById('note-search')?.focus(), 0);
-      }
-      if (key === 'p' && event.shiftKey) {
-        event.preventDefault();
-        void shortcutsRef.current.perform('pin');
-      }
-      if (key === 'a' && event.shiftKey) {
-        event.preventDefault();
-        void shortcutsRef.current.perform('archiveNote');
-      }
-      if (key === 'd' && event.shiftKey) {
-        event.preventDefault();
-        void shortcutsRef.current.perform('deleteNote');
-      }
+      const shortcut = shortcutFor(event);
+      if (!shortcut) return;
+      if (shortcut !== 'commands' && document.querySelector('dialog[open]')) return;
+      event.preventDefault();
+      event.stopPropagation();
+      if (shortcut === 'commands') setCommandsOpen((open) => !open);
+      if (shortcut === 'newNote') createRef.current();
+      if (shortcut === 'search') focusSearch();
+      if (shortcut === 'shortcuts') setShortcuts(true);
     };
-    window.addEventListener('keydown', listener);
-    return () => window.removeEventListener('keydown', listener);
+    window.addEventListener('keydown', listener, { capture: true });
+    return () => window.removeEventListener('keydown', listener, { capture: true });
   }, []);
   const viewTitle = location.folder
     ? (data.folders.find((folder) => folder.id === location.folder)?.name ?? t('folders'))
@@ -758,6 +741,10 @@ function Workspace({
           preferences={preferences}
           onPreferences={onPreferences}
           onClose={() => setSettings(false)}
+          onShortcuts={() => {
+            setSettings(false);
+            setShortcuts(true);
+          }}
           notify={notify}
           onImported={reloadOrganisation}
           onLogout={() => {

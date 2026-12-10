@@ -49,11 +49,13 @@ export function SettingsDialog({
   onClose,
   onLogout,
   onImported,
+  onShortcuts,
   notify,
 }: {
   preferences: Preferences;
   onPreferences: (changes: Partial<Preferences>) => void;
   onClose: () => void;
+  onShortcuts: () => void;
   onLogout: () => void;
   onImported: () => void;
   notify: (message: string) => void;
@@ -192,6 +194,12 @@ export function SettingsDialog({
                   ]}
                 />
               </label>
+              <section className="settings-section">
+                <h3>{t('shortcuts')}</h3>
+                <button type="button" className="button" onClick={onShortcuts}>
+                  {t('showShortcuts')}
+                </button>
+              </section>
               <section className="settings-section">
                 <h3>{t('install')}</h3>
                 <p>{t('installHint')}</p>

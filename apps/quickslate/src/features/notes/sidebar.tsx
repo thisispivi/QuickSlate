@@ -1,4 +1,4 @@
-import { Shortcut } from '../../components/shortcut';
+import { Shortcut } from './shortcut';
 import {
   NotePencilIcon,
   PlusIcon,
@@ -13,8 +13,8 @@ import {
   DotsThreeIcon,
   HashIcon,
   GearSixIcon,
-  CommandIcon,
   SidebarSimpleIcon,
+  CommandIcon,
 } from '@phosphor-icons/react';
 import type { Folder } from '../../shared/contracts';
 import { useI18n } from '../../i18n/context';
@@ -152,7 +152,7 @@ export function Sidebar({
       <button className="new-note" onClick={onNew}>
         <PlusIcon weight="bold" />
         {t('newNote')}
-        <Shortcut keys="Ctrl N" />
+        <Shortcut id="newNote" />
       </button>
       <nav aria-label={t('welcome')} className="main-navigation">
         {views.map(([view, Icon]) => (
@@ -166,7 +166,6 @@ export function Sidebar({
           >
             <Icon />
             <span>{t(view)}</span>
-            {view === 'scratchpad' && <Shortcut className="nav-shortcut" keys="Ctrl /" />}
           </button>
         ))}
       </nav>
@@ -232,8 +231,14 @@ export function Sidebar({
             <GearSixIcon />
             {t('settings')}
           </button>
-          <button className="icon-button" onClick={onCommands} aria-label={t('commandPalette')}>
-            <CommandIcon />
+          <button
+            className="commands-button"
+            aria-label={t('commandPalette')}
+            data-tooltip={t('commandPalette')}
+            onClick={onCommands}
+          >
+            <CommandIcon className="touch-only" />
+            <Shortcut id="commands" />
           </button>
         </div>
       </div>

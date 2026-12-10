@@ -493,7 +493,9 @@ test('current views, toggles and messages are exposed to assistive technology', 
   const region = page.locator('.toast-region');
   await expect(region).toHaveRole('status');
   await expect(region).toBeEmpty();
-  await page.keyboard.press('Control+Shift+D');
+  await page.keyboard.press('Control+k');
+  await page.getByRole('combobox', { name: 'Type a command…' }).fill('Move to Trash');
+  await page.keyboard.press('Enter');
   await expect(region).toContainText('Note moved to Trash');
 });
 
@@ -592,4 +594,45 @@ test('failed loads show an error with Retry instead of empty lists', async ({ pa
   await backup.getByRole('button', { name: 'Retry', exact: true }).click();
   await expect(backup.getByRole('alert')).toHaveCount(0);
   await expect(backup.locator('p')).toBeVisible();
+});
+
+test('shortcuts work from the editor, the list and the page, and hints match them', async ({
+  page,
+}) => {
+  await login(page);
+  await expect(page.locator('.new-note kbd')).toHaveText('Alt N');
+  await expect(page.locator('.commands-button kbd')).toHaveText('Ctrl K');
+  await page.locator('.new-note').click();
+  const visual = page.locator('.mdxeditor [contenteditable="true"]');
+  await visual.click();
+  await page.keyboard.press('Control+k');
+  const palette = page.getByRole('combobox', { name: 'Type a command…' });
+  await expect(palette).toBeVisible();
+  await expect(page.getByRole('option', { name: /New note\s*Alt N/ })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(palette).toBeHidden();
+  await expect(page.locator("[class*='linkDialog']")).toHaveCount(0);
+  await page.getByRole('button', { name: 'Markdown', exact: true }).click();
+  const source = page.getByRole('textbox', { name: 'Markdown', exact: true });
+  await source.fill('Shortcut ');
+  await source.press('End');
+  await page.keyboard.type('a/b?');
+  await expect(source).toHaveValue('Shortcut a/b?');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(page.locator('.sync-state')).toHaveText('Saved');
+  const rows = page.locator('.note-row-content');
+  const before = await rows.count();
+  await source.press('Alt+n');
+  await expect(rows).toHaveCount(before + 1);
+  await expect(source).toHaveValue('');
+  await page.locator('.note-list-panel').click({ position: { x: 5, y: 5 } });
+  await page.keyboard.press('/');
+  await expect(page.locator('#note-search')).toBeFocused();
+  await page.keyboard.press('Escape');
+  await page.locator('body').click({ position: { x: 1, y: 1 } });
+  await page.keyboard.press('Shift+?');
+  const help = page.getByRole('dialog', { name: 'Keyboard shortcuts' });
+  await expect(help).toBeVisible();
+  await expect(help).toContainText('Alt N');
+  await expect(help).toContainText('is:archived');
 });
