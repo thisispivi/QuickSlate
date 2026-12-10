@@ -1,4 +1,5 @@
-import { Shortcut } from '../../components/shortcut';
+import { Shortcut } from './shortcut';
+import type { ShortcutId } from './shortcuts';
 import { useState } from 'react';
 import { MagnifyingGlassIcon, ArrowElbowDownLeftIcon } from '@phosphor-icons/react';
 import { Dialog } from '../../components/dialog';
@@ -7,7 +8,7 @@ import { useI18n } from '../../i18n/context';
 export interface Command {
   id: string;
   label: string;
-  shortcut?: string;
+  shortcut?: ShortcutId;
   run: () => void;
 }
 function fuzzyMatch(query: string, text: string) {
@@ -79,7 +80,7 @@ export function CommandPalette({
             onClick={() => run(command)}
           >
             <span>{command.label}</span>
-            {command.shortcut ? <Shortcut keys={command.shortcut} /> : <ArrowElbowDownLeftIcon />}
+            {command.shortcut ? <Shortcut id={command.shortcut} /> : <ArrowElbowDownLeftIcon />}
           </button>
         ))}
         {!matches.length && <p>{t('noCommands')}</p>}

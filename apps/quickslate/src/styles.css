@@ -340,7 +340,7 @@
     width: 18px;
     height: 18px;
   }
-  .nav-item span:not(.nav-shortcut) {
+  .nav-item span {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -349,11 +349,6 @@
     color: var(--text);
     background: var(--selected);
     font-weight: 600;
-  }
-  .nav-shortcut {
-    margin-left: auto;
-    color: var(--muted);
-    border: 0;
   }
   .sidebar-scroll {
     overflow-y: auto;
@@ -485,6 +480,15 @@
   }
   .sidebar-footer svg {
     width: 18px;
+  }
+  .commands-button {
+    display: inline-flex;
+    align-items: center;
+    padding: 6px 8px;
+    border-radius: 6px;
+  }
+  .touch-only {
+    display: none;
   }
   .drop-target {
     background: var(--accent-soft) !important;
@@ -2147,6 +2151,14 @@
 }
 
 @layer responsive {
+  @media (hover: none) and (pointer: coarse) {
+    .shortcut-hint {
+      display: none;
+    }
+    .touch-only {
+      display: inline-block;
+    }
+  }
   @media (min-width: 1600px) {
     .workspace {
       grid-template-columns: 244px 330px minmax(0, 1fr);

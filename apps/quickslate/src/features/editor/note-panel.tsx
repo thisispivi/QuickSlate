@@ -1,4 +1,4 @@
-import { Shortcut } from '../../components/shortcut';
+import { Shortcut } from '../notes/shortcut';
 import { lazy, Suspense, useCallback, useEffect, useId, useRef, useState } from 'react';
 import { z } from 'zod';
 import {
@@ -186,7 +186,7 @@ export function NotePanel({
             {t('newNote')}
           </button>
           <span className="empty-keyboard">
-            <Shortcut keys="Ctrl N" />
+            <Shortcut id="newNote" />
           </span>
         </div>
       </main>
