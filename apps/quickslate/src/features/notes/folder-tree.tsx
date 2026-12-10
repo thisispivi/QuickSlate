@@ -1,4 +1,4 @@
-import { Fragment, useRef, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 import type { DragEvent, KeyboardEvent, MouseEvent, ReactNode } from 'react';
 import {
   CaretRightIcon,
@@ -19,6 +19,7 @@ import { moveFocus } from '../../components/roving';
 import { ContextMenu } from '../../components/context-menu';
 import type { Location } from './sidebar';
 
+type Zone = 'before' | 'inside' | 'after';
 type Editing = { mode: 'create'; parentId: string | null } | { mode: 'rename'; id: string };
 
 export function FolderTree({
@@ -33,6 +34,7 @@ export function FolderTree({
   onMove,
   onNewNote,
   onDrop,
+  onReorder,
 }: {
   folders: Folder[];
   noteCounts: Record<string, number>;
@@ -45,6 +47,7 @@ export function FolderTree({
   onMove: (folder: Folder) => void;
   onNewNote: (folderId: string) => void;
   onDrop: (kind: string, id: string, folderId: string | null) => void;
+  onReorder: (id: string, parentId: string | null, index: number) => Promise<void>;
 }) {
   const { t, locale } = useI18n();
   const tree = useRef<HTMLDivElement>(null);
@@ -60,6 +63,9 @@ export function FolderTree({
   const press = useRef<{ timer: ReturnType<typeof setTimeout>; x: number; y: number } | null>(null);
   const opened = useRef(false);
   const settled = useRef(false);
+  const dragging = useRef<string | null>(null);
+  const expanding = useRef<{ id: string; timer: ReturnType<typeof setTimeout> } | null>(null);
+  const [dropAt, setDropAt] = useState<{ id: string; zone: Zone } | null>(null);
   const live = folders.filter((folder) => !folder.deletedAt);
   const children = (parentId: string | null) =>
     live.filter((folder) => folder.parentId === parentId);
@@ -71,10 +77,20 @@ export function FolderTree({
   const tabbable = shown.some((folder) => folder.id === location.folder)
     ? location.folder
     : shown[0]?.id;
-  const focusFolder = (id: string) =>
-    requestAnimationFrame(() =>
-      tree.current?.querySelector<HTMLElement>(`[data-folder="${id}"]`)?.focus(),
-    );
+  const pendingFocus = useRef<string | null>(null);
+  const applyFocus = () => {
+    const element = pendingFocus.current
+      ? tree.current?.querySelector<HTMLElement>(`[data-folder="${pendingFocus.current}"]`)
+      : null;
+    if (!element) return;
+    pendingFocus.current = null;
+    element.focus();
+  };
+  useEffect(applyFocus);
+  const focusFolder = (id: string) => {
+    pendingFocus.current = id;
+    requestAnimationFrame(applyFocus);
+  };
   const validate = (name: string, parentId: string | null, id?: string) => {
     if (!name) return t('folderNameRequired');
     const taken = children(parentId).some(
@@ -176,6 +192,14 @@ export function FolderTree({
     if (event.target !== event.currentTarget) return;
     const items = [...(tree.current?.querySelectorAll<HTMLElement>('[role="treeitem"]') ?? [])];
     if (moveFocus(event, items, 'vertical')) return;
+    if (event.altKey && (event.key === 'ArrowUp' || event.key === 'ArrowDown')) {
+      event.preventDefault();
+      const siblings = children(folder.parentId);
+      const position = siblings.findIndex((item) => item.id === folder.id);
+      const next = position + (event.key === 'ArrowUp' ? -1 : 1);
+      if (next >= 0 && next < siblings.length) reorder(folder.id, folder.parentId, next);
+      return;
+    }
     const index = items.indexOf(event.currentTarget);
     const open = isOpen(folder);
     const hasChildren = children(folder.id).length > 0;
@@ -206,11 +230,66 @@ export function FolderTree({
     event.preventDefault();
     target?.focus();
   };
-  const drop = (event: DragEvent, folderId: string | null) => {
+  const within = (id: string, ancestor: string) => {
+    let current = live.find((folder) => folder.id === id);
+    const seen = new Set<string>();
+    while (current && !seen.has(current.id)) {
+      if (current.id === ancestor) return true;
+      seen.add(current.id);
+      current = live.find((folder) => folder.id === current?.parentId);
+    }
+    return false;
+  };
+  const stopExpanding = () => {
+    if (expanding.current) clearTimeout(expanding.current.timer);
+    expanding.current = null;
+  };
+  const endDrag = () => {
+    dragging.current = null;
+    stopExpanding();
+    setDropAt(null);
+  };
+  const reorder = (id: string, parentId: string | null, index: number) => {
+    void onReorder(id, parentId, index).then(() => focusFolder(id));
+  };
+  const dragOver = (event: DragEvent<HTMLDivElement>, folder: Folder) => {
+    const dragged = dragging.current;
+    if (dragged && within(folder.id, dragged)) return;
     event.preventDefault();
-    event.currentTarget.classList.remove('drop-target');
-    const [kind, id] = event.dataTransfer.getData('application/quickslate').split(':');
-    if (kind && id && id !== folderId) onDrop(kind, id, folderId);
+    const rect = event.currentTarget.getBoundingClientRect();
+    const share = (event.clientY - rect.top) / rect.height;
+    const zone: Zone = !dragged
+      ? 'inside'
+      : share < 0.25
+        ? 'before'
+        : share > 0.75
+          ? 'after'
+          : 'inside';
+    if (dropAt?.id !== folder.id || dropAt.zone !== zone) setDropAt({ id: folder.id, zone });
+    if (zone !== 'inside' || isOpen(folder) || !children(folder.id).length) stopExpanding();
+    else if (expanding.current?.id !== folder.id) {
+      stopExpanding();
+      expanding.current = { id: folder.id, timer: setTimeout(() => onCollapse(folder.id), 700) };
+    }
+  };
+  const drop = (event: DragEvent, folder: Folder) => {
+    event.preventDefault();
+    const dragged = dragging.current;
+    const zone = dropAt?.id === folder.id ? dropAt.zone : 'inside';
+    endDrag();
+    if (!dragged) {
+      const [kind, id] = event.dataTransfer.getData('application/quickslate').split(':');
+      if (kind && id) onDrop(kind, id, folder.id);
+      return;
+    }
+    if (within(folder.id, dragged)) return;
+    if (zone === 'inside') {
+      reorder(dragged, folder.id, children(folder.id).filter((item) => item.id !== dragged).length);
+      return;
+    }
+    const siblings = children(folder.parentId).filter((item) => item.id !== dragged);
+    const index = siblings.findIndex((item) => item.id === folder.id);
+    reorder(dragged, folder.parentId, zone === 'before' ? index : index + 1);
   };
   const contextMenu = (event: MouseEvent<HTMLElement>, folder: Folder) => {
     event.preventDefault();
@@ -247,7 +326,7 @@ export function FolderTree({
               aria-description={[count ? t('notes_other', { count }) : '', t('folderKeys')]
                 .filter(Boolean)
                 .join('. ')}
-              aria-keyshortcuts="Shift+F10 F2 Delete"
+              aria-keyshortcuts="Shift+F10 F2 Delete Alt+ArrowUp Alt+ArrowDown"
               tabIndex={folder.id === tabbable ? 0 : -1}
               onKeyDown={(event) => keyDown(event, folder)}
               className={`folder-row ${location.folder === folder.id ? 'active' : ''}`}
@@ -289,15 +368,24 @@ export function FolderTree({
                 if (press.current) clearTimeout(press.current.timer);
                 press.current = null;
               }}
-              onDragStart={(event) =>
-                event.dataTransfer.setData('application/quickslate', `folder:${folder.id}`)
-              }
-              onDragOver={(event) => {
-                event.preventDefault();
-                event.currentTarget.classList.add('drop-target');
+              data-drop={dropAt?.id === folder.id ? dropAt.zone : undefined}
+              onDragStart={(event) => {
+                event.dataTransfer.setData('application/quickslate', `folder:${folder.id}`);
+                event.dataTransfer.effectAllowed = 'move';
+                dragging.current = folder.id;
               }}
-              onDragLeave={(event) => event.currentTarget.classList.remove('drop-target')}
-              onDrop={(event) => drop(event, folder.id)}
+              onDragEnd={endDrag}
+              onDragOver={(event) => dragOver(event, folder)}
+              onDragLeave={(event) => {
+                if (
+                  event.relatedTarget instanceof Node &&
+                  event.currentTarget.contains(event.relatedTarget)
+                )
+                  return;
+                if (dropAt?.id === folder.id) setDropAt(null);
+                if (expanding.current?.id === folder.id) stopExpanding();
+              }}
+              onDrop={(event) => drop(event, folder)}
             >
               <span
                 className="folder-toggle"

@@ -802,6 +802,15 @@ function Workspace({
         }}
         onMoveFolder={setMovingFolder}
         onNewNoteIn={createIn}
+        onReorderFolder={(id, parentId, index) =>
+          api(`/folders/${id}/move`, okSchema, {
+            method: 'POST',
+            body: JSON.stringify({ parentId, index }),
+          })
+            .then(loadOrganisation)
+            .then(refresh)
+            .catch((error: unknown) => notify(t(errorKey(error)), undefined, 'error'))
+        }
         onTag={setTagDialog}
         onSettings={() => setSettings(true)}
         onCommands={() => setCommandsOpen(true)}

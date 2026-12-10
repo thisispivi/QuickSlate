@@ -54,6 +54,7 @@ export function Sidebar({
   onTrashFolder,
   onMoveFolder,
   onNewNoteIn,
+  onReorderFolder,
   onDrop,
   onSettings,
   onCommands,
@@ -73,6 +74,7 @@ export function Sidebar({
   onTrashFolder: (folder: Folder) => void;
   onMoveFolder: (folder: Folder) => void;
   onNewNoteIn: (folderId: string) => void;
+  onReorderFolder: (id: string, parentId: string | null, index: number) => Promise<void>;
   onDrop: (kind: string, id: string, folderId: string | null) => void;
   onSettings: () => void;
   onCommands: () => void;
@@ -146,6 +148,7 @@ export function Sidebar({
           onMove={onMoveFolder}
           onNewNote={onNewNoteIn}
           onDrop={onDrop}
+          onReorder={onReorderFolder}
         />
         <div className="section-label">
           <button onClick={() => onTag(null)}>{t('tags')}</button>

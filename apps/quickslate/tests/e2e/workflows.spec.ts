@@ -1142,3 +1142,38 @@ test('folders behave like an Explorer tree with inline rename and a context menu
   await expect(item(`Home ${word}`)).toBeVisible();
   await expect(page.getByRole('dialog')).toHaveCount(0);
 });
+
+test('folders reorder and nest by drag and drop or with Alt and the arrow keys', async ({
+  page,
+}) => {
+  await login(page);
+  const word = `order${Date.now()}`;
+  const tree = page.getByRole('tree', { name: 'Folders' });
+  const item = (name: string) => tree.getByRole('treeitem', { name, exact: true });
+  const [a, b, c] = ['A', 'B', 'C'].map((letter) => `${letter} ${word}`) as [
+    string,
+    string,
+    string,
+  ];
+  for (const name of [a, b, c]) await newFolder(page, name);
+  const order = async () =>
+    (await tree.getByRole('treeitem').allTextContents()).filter((text) => text.includes(word));
+  await expect.poll(order).toEqual([a, b, c]);
+
+  const box = await item(a).boundingBox();
+  if (!box) throw new Error('missing row');
+  await item(c).dragTo(item(a), { targetPosition: { x: box.width / 2, y: 3 } });
+  await expect.poll(order).toEqual([c, a, b]);
+
+  await item(c).focus();
+  await page.keyboard.press('Alt+ArrowDown');
+  await expect.poll(order).toEqual([a, c, b]);
+  await expect(item(c)).toBeFocused();
+
+  await item(b).dragTo(item(a), { targetPosition: { x: box.width / 2, y: box.height / 2 } });
+  await expect(item(b)).toHaveAttribute('aria-level', '2');
+  await expect(item(a)).toHaveAttribute('aria-expanded', 'true');
+  await page.reload();
+  await expect.poll(order).toEqual([a, b, c]);
+  await expect(item(b)).toHaveAttribute('aria-level', '2');
+});
