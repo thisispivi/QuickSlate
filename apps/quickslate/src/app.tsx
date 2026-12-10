@@ -259,6 +259,24 @@ function Workspace({
         .then(refresh),
     [loadOrganisation, refresh],
   );
+  const loadFolderNotes = useCallback(
+    async (folderId: string, offset: number) => {
+      const key = `tree:${folderId}`;
+      try {
+        const result = await api(
+          `/notes?${new URLSearchParams({ view: 'all', folder: folderId, sort: 'name', offset: String(offset) })}`,
+          listSchema,
+        );
+        if (!offset) void store.setMetadata(key, result);
+        return result;
+      } catch (error) {
+        const cached = listSchema.safeParse(offset ? null : await store.metadata(key));
+        if (cached.success) return cached.data;
+        throw error;
+      }
+    },
+    [store],
+  );
   const reloadOrganisation = useCallback(() => {
     void loadOrganisation()
       .then(refresh)
@@ -272,12 +290,14 @@ function Workspace({
       })),
     [onPreferences],
   );
+  const [openCount, setOpenCount] = useState(0);
   const openNote = useCallback(
     async (id: string, record = true) => {
       try {
         await store.open(id);
         if (record) historyMode.current = 'push';
         setSelectedId(id);
+        setOpenCount((count) => count + 1);
         setMobileEditor(true);
         remember(id);
         void store.refresh(id);
@@ -485,8 +505,10 @@ function Workspace({
       if (current) store.edit(current, { deletedAt: null });
     });
   }
-  async function perform(action: string) {
-    const note = selectedId ? store.getSnapshot().notes.get(selectedId) : null;
+  async function perform(action: string, id = selectedId) {
+    const note = id
+      ? (store.getSnapshot().notes.get(id) ?? (await store.open(id).catch(() => null)))
+      : null;
     if (!note) return;
     const now = new Date().toISOString();
     try {
@@ -819,6 +841,28 @@ function Workspace({
         }}
         onMoveFolder={setMovingFolder}
         onNewNoteIn={createIn}
+        noteTree={{
+          showNotes: preferences.treeNotes,
+          onToggleNotes: () => onPreferences({ treeNotes: !preferences.treeNotes }),
+          drafts: snapshot.notes,
+          selectedNoteId: selectedId,
+          openCount,
+          refreshKey: refreshCount,
+          loadNotes: loadFolderNotes,
+          onOpenNote: (id) => void openNote(id),
+          onNoteAction: (action, id) => {
+            if (action === 'move') {
+              setSelected(new Set([id]));
+              setBulkDialog('move');
+            } else void perform(action, id);
+          },
+          onRenameNote: (id, title) => {
+            void store
+              .open(id)
+              .then((note) => store.edit(note, { title }))
+              .catch((error: unknown) => notify(t(errorKey(error)), undefined, 'error'));
+          },
+        }}
         onReorderFolder={(id, parentId, index) =>
           api(`/folders/${id}/move`, okSchema, {
             method: 'POST',

@@ -510,6 +510,25 @@
   .folder-row[data-drop='after']::after {
     bottom: -1px;
   }
+  .note-node .folder-glyph {
+    width: 15px;
+    height: 15px;
+    color: var(--faint);
+  }
+  .note-node .folder-label {
+    font-size: var(--text-xs);
+  }
+  .note-node-pin {
+    flex: none;
+    width: 11px;
+    height: 11px;
+    margin-right: 8px;
+    color: var(--muted);
+  }
+  .tree-more {
+    color: var(--accent);
+    font-size: var(--text-xs);
+  }
   .folder-row:has(.folder-edit) {
     align-items: flex-start;
   }
