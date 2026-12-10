@@ -77,6 +77,8 @@ export function NotePanel({
   notify,
   tabStrip,
   tabsButton,
+  overlay,
+  onClose,
 }: {
   note: Note | null;
   store: DraftStore;
@@ -92,7 +94,11 @@ export function NotePanel({
   notify: (message: string, undo?: () => void, tone?: 'success' | 'error') => void;
   tabStrip?: ReactNode;
   tabsButton?: ReactNode;
+  overlay?: ReactNode;
+  onClose?: () => void;
 }) {
+  const Root = onClose ? 'section' : 'main';
+  const suggestions = useId();
   const { t, locale } = useI18n();
   const [menu, setMenu] = useState(false);
   const [history, setHistory] = useState(false);
@@ -253,8 +259,9 @@ export function NotePanel({
   const folder = folders.find((folder) => folder.id === note.folderId);
   const words = note.content.trim().split(/\s+/).filter(Boolean).length;
   return (
-    <main
-      className="editor-panel"
+    <Root
+      className={`editor-panel ${onClose ? 'split-secondary' : ''}`}
+      aria-label={onClose ? t('splitView') : undefined}
       onDragOver={(event) => {
         if (event.dataTransfer.types.includes('Files')) {
           event.preventDefault();
@@ -278,6 +285,7 @@ export function NotePanel({
       }}
     >
       {tabStrip}
+      {overlay}
       <header className="editor-heading">
         <button className="icon-button mobile-back" aria-label={t('back')} onClick={onBack}>
           <ArrowLeftIcon />
@@ -400,6 +408,11 @@ export function NotePanel({
               </div>
             )}
           </div>
+          {onClose && (
+            <button className="icon-button" aria-label={t('closeSplit')} onClick={onClose}>
+              <XIcon />
+            </button>
+          )}
         </div>
       </header>
       <div className="editor-mode-bar">
@@ -506,7 +519,7 @@ export function NotePanel({
                 ))}
                 <input
                   className="tag-input"
-                  list="tag-suggestions"
+                  list={suggestions}
                   aria-label={t('addTag')}
                   placeholder={`+ ${t('addTag')}`}
                   value={tagValue}
@@ -520,7 +533,7 @@ export function NotePanel({
                     }
                   }}
                 />
-                <datalist id="tag-suggestions">
+                <datalist id={suggestions}>
                   {tags
                     .filter((tag) => !note.tags.includes(tag))
                     .map((tag) => (
@@ -732,6 +745,6 @@ export function NotePanel({
           </div>
         </Dialog>
       )}
-    </main>
+    </Root>
   );
 }

@@ -60,6 +60,12 @@ type Bootstrap = z.infer<typeof bootstrapSchema>;
 const colourScheme = matchMedia('(prefers-color-scheme: dark)');
 const narrowScreen = matchMedia('(max-width: 768px)');
 const isNarrow = () => narrowScreen.matches;
+const wideScreen = matchMedia('(min-width: 1280px)');
+const isWide = () => wideScreen.matches;
+function subscribeToWideScreen(onChange: () => void) {
+  wideScreen.addEventListener('change', onChange);
+  return () => wideScreen.removeEventListener('change', onChange);
+}
 function subscribeToNarrowScreen(onChange: () => void) {
   narrowScreen.addEventListener('change', onChange);
   return () => narrowScreen.removeEventListener('change', onChange);
@@ -228,6 +234,31 @@ function Workspace({
   );
   const selectedNote = selectedId ? (snapshot.notes.get(selectedId) ?? null) : null;
   const narrow = useSyncExternalStore(subscribeToNarrowScreen, isNarrow);
+  const wide = useSyncExternalStore(subscribeToWideScreen, isWide);
+  const [peek, setPeek] = useState(false);
+  const [splitId, setSplitId] = useState<string | null>(null);
+  const [draggingTab, setDraggingTab] = useState<string | null>(null);
+  const compact = preferences.sidebarHidden && !narrow;
+  useEffect(() => {
+    if (!compact || !peek) return;
+    const leave = (event: PointerEvent) => {
+      const edge = Math.max(
+        ...[...document.querySelectorAll('.sidebar, .note-list-panel')].map(
+          (element) => element.getBoundingClientRect().right,
+        ),
+      );
+      if (event.clientX > edge + 24) setPeek(false);
+    };
+    const escape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setPeek(false);
+    };
+    document.addEventListener('pointermove', leave);
+    document.addEventListener('keydown', escape);
+    return () => {
+      document.removeEventListener('pointermove', leave);
+      document.removeEventListener('keydown', escape);
+    };
+  }, [compact, peek]);
   useEffect(() => {
     if (!mobileNav) return;
     const behind = document.querySelectorAll<HTMLElement>(
@@ -624,6 +655,7 @@ function Workspace({
   };
   function focusSearch() {
     setMobileEditor(false);
+    setPeek(true);
     setTimeout(() => document.getElementById('note-search')?.focus(), 0);
   }
   const commandList: Omit<SwitcherItem, 'kind'>[] = [
@@ -841,7 +873,25 @@ function Workspace({
       onPreferences({ treeNotes: true, sidebarHidden: false });
       void openNote(id);
     },
+    onDragTab: setDraggingTab,
+    onSplit: wide ? (id) => openSplit(id) : undefined,
   };
+  const splitNote = wide && splitId ? (snapshot.notes.get(splitId) ?? null) : null;
+  function openSplit(id: string) {
+    void store
+      .open(id)
+      .then(() => {
+        setSplitId(id);
+        if (id === selectedRef.current) {
+          const other = tabs.open.find((tab) => tab !== id);
+          if (other) void openNote(other);
+        }
+      })
+      .catch((error: unknown) => notify(t(errorKey(error)), undefined, 'error'));
+  }
+  useEffect(() => {
+    if (splitNote?.deletedAt) setSplitId(null);
+  }, [splitNote?.deletedAt]);
   const folderTrail: Folder[] = [];
   for (
     let folder = data.folders.find((item) => item.id === location.folder);
@@ -856,7 +906,7 @@ function Workspace({
       : t(location.view);
   return (
     <div
-      className={`workspace ${mobileNav ? 'nav-open' : ''} ${mobileEditor ? 'editing-mobile' : ''} ${preferences.sidebarHidden ? 'sidebar-hidden' : ''} ${location.view === 'scratchpad' ? 'scratchpad-view' : ''}`}
+      className={`workspace ${mobileNav ? 'nav-open' : ''} ${mobileEditor ? 'editing-mobile' : ''} ${preferences.sidebarHidden ? 'sidebar-hidden' : ''} ${compact && peek ? 'peek' : ''} ${location.view === 'scratchpad' ? 'scratchpad-view' : ''}`}
     >
       <div className="skip-links">
         <a
@@ -987,11 +1037,15 @@ function Workspace({
           }
         }}
       />
+      {compact && <div className="edge-reveal" aria-hidden onPointerEnter={() => setPeek(true)} />}
       {preferences.sidebarHidden && (
         <button
           className="show-sidebar icon-button"
           aria-label={t('showNavigation')}
-          onClick={() => onPreferences({ sidebarHidden: false })}
+          onClick={() => {
+            setPeek(false);
+            onPreferences({ sidebarHidden: false });
+          }}
         >
           <SidebarSimpleIcon />
         </button>
@@ -1075,24 +1129,64 @@ function Workspace({
         noteCounts={data.noteCounts}
         onNavigate={navigate}
       />
-      <NotePanel
-        note={selectedNote}
-        store={store}
-        status={snapshot.status}
-        folders={data.folders}
-        tags={data.tags}
-        preferences={preferences}
-        dark={dark}
-        onPreferences={onPreferences}
-        tabStrip={<TabStrip {...tabProps} />}
-        tabsButton={<OpenTabsButton {...tabProps} />}
-        onBack={() => setMobileEditor(false)}
-        onAction={(action) => {
-          void perform(action);
-        }}
-        onNew={create}
-        notify={notify}
-      />
+      <div className={`editor-split ${splitNote ? 'split' : ''}`}>
+        <NotePanel
+          note={selectedNote}
+          store={store}
+          status={snapshot.status}
+          folders={data.folders}
+          tags={data.tags}
+          preferences={preferences}
+          dark={dark}
+          onPreferences={onPreferences}
+          tabStrip={<TabStrip {...tabProps} />}
+          tabsButton={<OpenTabsButton {...tabProps} />}
+          overlay={
+            wide && draggingTab ? (
+              <div
+                className="split-drop"
+                onDragOver={(event) => event.preventDefault()}
+                onDragEnter={(event) => event.currentTarget.classList.add('over')}
+                onDragLeave={(event) => event.currentTarget.classList.remove('over')}
+                onDrop={(event) => {
+                  event.preventDefault();
+                  const id = draggingTab;
+                  setDraggingTab(null);
+                  openSplit(id);
+                }}
+              >
+                {t('dropToSide')}
+              </div>
+            ) : undefined
+          }
+          onBack={() => setMobileEditor(false)}
+          onAction={(action) => {
+            void perform(action);
+          }}
+          onNew={create}
+          notify={notify}
+        />
+        {splitNote && (
+          <NotePanel
+            key={splitNote.id}
+            note={splitNote}
+            store={store}
+            status={snapshot.status}
+            folders={data.folders}
+            tags={data.tags}
+            preferences={preferences}
+            dark={dark}
+            onPreferences={onPreferences}
+            onBack={() => setSplitId(null)}
+            onAction={(action) => {
+              void perform(action, splitNote.id);
+            }}
+            onNew={create}
+            notify={notify}
+            onClose={() => setSplitId(null)}
+          />
+        )}
+      </div>
       <nav className="mobile-bottom">
         <button
           className={location.view === 'inbox' ? 'active' : ''}
