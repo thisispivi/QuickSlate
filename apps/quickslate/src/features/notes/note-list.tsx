@@ -11,10 +11,13 @@ import {
   NotePencilIcon,
   XIcon,
 } from '@phosphor-icons/react';
+import { useRef, useState } from 'react';
+import type { KeyboardEvent } from 'react';
 import type { NoteSummary } from '../../shared/contracts';
 import type { Folder } from '../../shared/contracts';
 import { noteExcerpt, noteTitle } from '../../shared/contracts';
 import { useI18n } from '../../i18n/context';
+import { moveFocus } from '../../components/roving';
 import type { View } from './sidebar';
 import { TrashedFolders } from './trashed-folders';
 
@@ -27,6 +30,7 @@ export function NoteList({
   onQuery,
   scope,
   onOpen,
+  onTrash,
   onNew,
   onMenu,
   loading,
@@ -48,6 +52,7 @@ export function NoteList({
   onQuery: (value: string) => void;
   scope?: { name: string; active: boolean; onChange: (active: boolean) => void };
   onOpen: (id: string) => void;
+  onTrash: (id: string) => void;
   onNew: () => void;
   onMenu: () => void;
   loading: boolean;
@@ -62,6 +67,55 @@ export function NoteList({
   onClearTrash: () => void;
 }) {
   const { t, locale } = useI18n();
+  const list = useRef<HTMLDivElement>(null);
+  const typed = useRef({ text: '', at: 0 });
+  const selecting = selected.size > 0;
+  const [focused, setFocused] = useState<string | null>(null);
+  const tabbable =
+    [focused, selectedId].find((id) => notes.some((note) => note.id === id)) ?? notes[0]?.id;
+  const options = () => [...(list.current?.querySelectorAll<HTMLElement>('[role="option"]') ?? [])];
+  const keyDown = (event: KeyboardEvent<HTMLButtonElement>, id: string) => {
+    const items = options();
+    if (moveFocus(event, items, 'vertical')) return;
+    const index = items.indexOf(event.currentTarget);
+    if (event.key === 'Delete' && view !== 'trash' && !event.repeat) {
+      event.preventDefault();
+      const next = (items[index + 1] ?? items[index - 1])?.dataset.note;
+      onTrash(id);
+      if (next)
+        requestAnimationFrame(() => {
+          const target = list.current?.querySelector<HTMLElement>(`[data-note="${next}"]`);
+          target?.focus();
+        });
+      return;
+    }
+    if (event.key === ' ' && selecting) {
+      event.preventDefault();
+      onSelect(id);
+      return;
+    }
+    if (
+      event.key.length !== 1 ||
+      event.key === ' ' ||
+      event.ctrlKey ||
+      event.metaKey ||
+      event.altKey
+    )
+      return;
+    const now = Date.now();
+    const text = (now - typed.current.at < 700 ? typed.current.text : '') + event.key;
+    typed.current = { text, at: now };
+    const from = text.length === 1 ? index + 1 : index;
+    const match = [...items.slice(from), ...items.slice(0, from)].find((item) =>
+      (item.querySelector('.note-row-title span')?.textContent ?? '')
+        .toLocaleLowerCase(locale)
+        .startsWith(text.toLocaleLowerCase(locale)),
+    );
+    if (match) {
+      event.preventDefault();
+      match.focus();
+    }
+  };
   return (
     <section className="note-list-panel" aria-label={title}>
       <header className="list-heading">
@@ -160,54 +214,71 @@ export function NoteList({
       {offline && <p className="list-offline">{t('localSearch')}</p>}
       <div className="note-list" aria-busy={loading}>
         {view === 'trash' && <TrashedFolders folders={folders} onRestore={onRestoreFolder} />}
-        {notes.map((note) => (
-          <div
-            key={note.id}
-            draggable
-            onDragStart={(event) =>
-              event.dataTransfer.setData('application/quickslate', `note:${note.id}`)
-            }
-            className={`note-row ${selectedId === note.id ? 'selected' : ''}`}
-          >
-            {selected.size > 0 && (
-              <input
-                className="note-checkbox"
-                type="checkbox"
-                aria-label={`${t('selectNote')}: ${noteTitle({ ...note, content: note.excerpt }, t('untitled'))}`}
-                checked={selected.has(note.id)}
-                onChange={() => onSelect(note.id)}
-              />
-            )}
-            <button
-              className="note-row-content"
-              aria-current={selectedId === note.id ? 'true' : undefined}
-              onClick={() => onOpen(note.id)}
+        <div
+          role="listbox"
+          aria-label={title}
+          aria-multiselectable={selecting || undefined}
+          ref={list}
+          hidden={!notes.length}
+        >
+          {notes.map((note) => (
+            <div
+              key={note.id}
+              draggable
+              onDragStart={(event) =>
+                event.dataTransfer.setData('application/quickslate', `note:${note.id}`)
+              }
+              className={`note-row ${selectedId === note.id ? 'selected' : ''}`}
             >
-              <div className="note-row-title">
-                <span>{noteTitle({ ...note, content: note.excerpt }, t('untitled'))}</span>
-                {note.pinnedAt && <PushPinIcon weight="fill" />}
-              </div>
-              {note.excerpt.trim() ? (
-                <p>{noteExcerpt({ ...note, content: note.excerpt }, t('untitled'))}</p>
-              ) : (
-                <p>{t('editorPlaceholder')}</p>
+              {selecting && (
+                <input
+                  className="note-checkbox"
+                  type="checkbox"
+                  aria-hidden="true"
+                  tabIndex={-1}
+                  checked={selected.has(note.id)}
+                  onChange={() => onSelect(note.id)}
+                />
               )}
-              <div className="note-row-meta">
-                <time dateTime={note.updatedAt}>
-                  {new Intl.DateTimeFormat(locale, { month: 'short', day: 'numeric' }).format(
-                    new Date(note.updatedAt),
-                  )}
-                </time>
-                {note.tags[0] && (
-                  <span>
-                    <HashIcon />
-                    {note.tags[0]}
+              <div className="note-row-body">
+                <button
+                  className="note-row-content"
+                  role="option"
+                  data-note={note.id}
+                  tabIndex={note.id === tabbable ? 0 : -1}
+                  aria-selected={selecting ? selected.has(note.id) : selectedId === note.id}
+                  aria-describedby={`note-${note.id}-excerpt note-${note.id}-meta`}
+                  onClick={() => onOpen(note.id)}
+                  onFocus={() => setFocused(note.id)}
+                  onKeyDown={(event) => keyDown(event, note.id)}
+                >
+                  <span className="note-row-title">
+                    <span>{noteTitle({ ...note, content: note.excerpt }, t('untitled'))}</span>
+                    {note.pinnedAt && <PushPinIcon weight="fill" />}
                   </span>
-                )}
+                </button>
+                <p id={`note-${note.id}-excerpt`}>
+                  {note.excerpt.trim()
+                    ? noteExcerpt({ ...note, content: note.excerpt }, t('untitled'))
+                    : t('editorPlaceholder')}
+                </p>
+                <div className="note-row-meta" id={`note-${note.id}-meta`}>
+                  <time dateTime={note.updatedAt}>
+                    {new Intl.DateTimeFormat(locale, { month: 'short', day: 'numeric' }).format(
+                      new Date(note.updatedAt),
+                    )}
+                  </time>
+                  {note.tags[0] && (
+                    <span>
+                      <HashIcon />
+                      {note.tags[0]}
+                    </span>
+                  )}
+                </div>
               </div>
-            </button>
-          </div>
-        ))}
+            </div>
+          ))}
+        </div>
         {!loading &&
           !notes.length &&
           !(view === 'trash' && folders.some((folder) => folder.deletedAt)) && (

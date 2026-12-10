@@ -1,4 +1,5 @@
 import { Shortcut } from './shortcut';
+import { shortcutKeys } from './shortcuts';
 import {
   NotePencilIcon,
   PlusIcon,
@@ -18,6 +19,8 @@ import {
 } from '@phosphor-icons/react';
 import type { Folder } from '../../shared/contracts';
 import { useI18n } from '../../i18n/context';
+import type { KeyboardEvent } from 'react';
+import { moveFocus } from '../../components/roving';
 
 export type View = 'scratchpad' | 'inbox' | 'pinned' | 'recent' | 'all' | 'archive' | 'trash';
 export interface Location {
@@ -75,6 +78,47 @@ export function Sidebar({
     const [kind, id] = payload.split(':');
     if (kind && id) onDrop(kind, id, folderId);
   };
+  const visibleFolders = (parentId: string | null): Folder[] =>
+    folders
+      .filter((folder) => folder.parentId === parentId && !folder.deletedAt)
+      .flatMap((folder) => [
+        folder,
+        ...(collapsed.includes(folder.id) ? [] : visibleFolders(folder.id)),
+      ]);
+  const shown = visibleFolders(null);
+  const tabbableFolder = shown.some((folder) => folder.id === location.folder)
+    ? location.folder
+    : shown[0]?.id;
+  const tabbableTag = location.tag && tags.includes(location.tag) ? location.tag : tags[0];
+  const labels = (event: KeyboardEvent<HTMLElement>, selector: string) => [
+    ...(event.currentTarget.closest('.sidebar')?.querySelectorAll<HTMLElement>(selector) ?? []),
+  ];
+  const opensActions = (event: KeyboardEvent) =>
+    event.key === 'ContextMenu' || (event.shiftKey && event.key === 'F10');
+  const folderKeyDown = (event: KeyboardEvent<HTMLButtonElement>, folder: Folder) => {
+    const items = labels(event, '.folder-tree .folder-label');
+    if (moveFocus(event, items, 'vertical')) return;
+    const hasChildren = folders.some((child) => child.parentId === folder.id && !child.deletedAt);
+    const expanded = hasChildren && !collapsed.includes(folder.id);
+    const index = items.indexOf(event.currentTarget);
+    const parent = items.find((item) => item.dataset.folder === folder.parentId);
+    const next = items[index + 1];
+    let target: HTMLElement | undefined;
+    if (opensActions(event)) onFolder(folder);
+    else if (event.key === 'ArrowRight' && hasChildren && !expanded) onCollapse(folder.id);
+    else if (event.key === 'ArrowRight' && expanded) target = next;
+    else if (event.key === 'ArrowLeft' && expanded) onCollapse(folder.id);
+    else if (event.key === 'ArrowLeft' && parent) target = parent;
+    else return;
+    event.preventDefault();
+    target?.focus();
+  };
+  const tagKeyDown = (event: KeyboardEvent<HTMLButtonElement>, tag: string) => {
+    if (moveFocus(event, labels(event, '.tag-navigation .nav-item'), 'vertical')) return;
+    if (!opensActions(event)) return;
+    event.preventDefault();
+    onTag(tag);
+  };
   const tree = (parentId: string | null, depth = 0): React.ReactNode =>
     folders
       .filter((folder) => folder.parentId === parentId && !folder.deletedAt)
@@ -107,6 +151,7 @@ export function Sidebar({
                     name: folder.name,
                   })}
                   aria-expanded={!isCollapsed}
+                  tabIndex={-1}
                   onClick={() => onCollapse(folder.id)}
                 >
                   <CaretRightIcon className={!isCollapsed ? 'expanded' : ''} />
@@ -116,17 +161,26 @@ export function Sidebar({
               )}
               <button
                 className="folder-label"
+                data-folder={folder.id}
+                tabIndex={folder.id === tabbableFolder ? 0 : -1}
                 aria-current={location.folder === folder.id ? 'page' : undefined}
+                aria-expanded={hasChildren ? !isCollapsed : undefined}
+                aria-description={t('folderKeys')}
+                aria-keyshortcuts="Shift+F10"
                 onClick={() => onNavigate({ view: 'all', folder: folder.id })}
+                onKeyDown={(event) => folderKeyDown(event, folder)}
               >
                 {folder.name}
               </button>
               {count > 0 && (
-                <span className="folder-count">{new Intl.NumberFormat(locale).format(count)}</span>
+                <span className="folder-count" aria-label={t('notes_other', { count })} role="img">
+                  {new Intl.NumberFormat(locale).format(count)}
+                </span>
               )}
               <button
                 className="row-action icon-button"
                 aria-label={`${t('folderActions')}: ${folder.name}`}
+                tabIndex={-1}
                 onClick={() => onFolder(folder)}
               >
                 <DotsThreeIcon />
@@ -193,7 +247,11 @@ export function Sidebar({
               <button
                 className={`nav-item ${location.tag === tag ? 'active' : ''}`}
                 aria-current={location.tag === tag ? 'page' : undefined}
+                tabIndex={tag === tabbableTag ? 0 : -1}
+                aria-description={t('tagKeys')}
+                aria-keyshortcuts="Shift+F10"
                 onClick={() => onNavigate({ view: 'all', tag })}
+                onKeyDown={(event) => tagKeyDown(event, tag)}
               >
                 <HashIcon />
                 <span>{tag}</span>
@@ -201,6 +259,7 @@ export function Sidebar({
               <button
                 className="icon-button row-action"
                 aria-label={`${t('rename')}: ${tag}`}
+                tabIndex={-1}
                 onClick={() => onTag(tag)}
               >
                 <DotsThreeIcon />
@@ -233,7 +292,7 @@ export function Sidebar({
           </button>
           <button
             className="commands-button"
-            aria-label={t('commandPalette')}
+            aria-label={`${t('commandPalette')} ${shortcutKeys('commands')}`}
             data-tooltip={t('commandPalette')}
             onClick={onCommands}
           >
