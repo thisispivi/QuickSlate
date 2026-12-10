@@ -20,6 +20,7 @@ import { useI18n } from '../../i18n/context';
 import type { KeyboardEvent } from 'react';
 import { moveFocus } from '../../components/roving';
 import { FolderTree } from './folder-tree';
+import type { TreeNotes } from './folder-tree';
 
 export type View = 'scratchpad' | 'inbox' | 'pinned' | 'recent' | 'all' | 'archive' | 'trash';
 export interface Location {
@@ -55,6 +56,7 @@ export function Sidebar({
   onMoveFolder,
   onNewNoteIn,
   onReorderFolder,
+  noteTree,
   onDrop,
   onSettings,
   onCommands,
@@ -75,6 +77,7 @@ export function Sidebar({
   onMoveFolder: (folder: Folder) => void;
   onNewNoteIn: (folderId: string) => void;
   onReorderFolder: (id: string, parentId: string | null, index: number) => Promise<void>;
+  noteTree: TreeNotes;
   onDrop: (kind: string, id: string, folderId: string | null) => void;
   onSettings: () => void;
   onCommands: () => void;
@@ -149,6 +152,7 @@ export function Sidebar({
           onNewNote={onNewNoteIn}
           onDrop={onDrop}
           onReorder={onReorderFolder}
+          {...noteTree}
         />
         <div className="section-label">
           <button onClick={() => onTag(null)}>{t('tags')}</button>

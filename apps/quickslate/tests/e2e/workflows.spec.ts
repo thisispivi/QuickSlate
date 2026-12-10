@@ -1243,3 +1243,72 @@ test('folder contents show a breadcrumb, subfolders, layouts and sorting', async
   await page.getByRole('button', { name: 'Sort: Name' }).click();
   await page.getByRole('menuitemradio', { name: 'Last modified' }).click();
 });
+
+test('notes show inside the folder tree and open without changing the list', async ({ page }) => {
+  await login(page);
+  const word = `leaf${Date.now()}`;
+  const tree = page.getByRole('tree', { name: 'Folders' });
+  const item = (name: string) => tree.getByRole('treeitem', { name, exact: true });
+  const title = page.getByLabel('Give it a title, if you like');
+  await newFolder(page, `Shelf ${word}`);
+  await newFolder(page, `Other ${word}`);
+  for (const name of [`Second ${word}`, `First ${word}`]) {
+    await item(`Shelf ${word}`).click({ button: 'right' });
+    await page.getByRole('menuitem', { name: 'New note here' }).click();
+    await title.fill(name);
+    await expect(page.locator('.sync-state')).toHaveText('Saved');
+  }
+  await page.locator('.main-navigation').getByRole('button', { name: 'Inbox' }).click();
+  await expect(item(`First ${word}`)).toHaveAttribute('aria-level', '2');
+  const names = async () =>
+    (
+      await tree
+        .getByRole('treeitem')
+        .evaluateAll((rows) => rows.map((row) => (row as HTMLElement).dataset.name ?? ''))
+    ).filter((text) => text.includes(word));
+  await expect
+    .poll(names)
+    .toEqual([`Shelf ${word}`, `First ${word}`, `Second ${word}`, `Other ${word}`]);
+
+  await item(`Second ${word}`).click();
+  await expect(title).toHaveValue(`Second ${word}`);
+  await expect(page.locator('.list-heading h1')).toHaveText('Inbox');
+  await expect(item(`Second ${word}`)).toHaveAttribute('aria-selected', 'true');
+
+  await item(`Second ${word}`).focus();
+  await page.keyboard.press('F2');
+  await page.getByLabel('Note title').fill(`Renamed ${word}`);
+  await page.getByLabel('Note title').press('Enter');
+  await expect(title).toHaveValue(`Renamed ${word}`);
+  await expect(item(`Renamed ${word}`)).toBeFocused();
+  await page.keyboard.press('ArrowLeft');
+  await expect(item(`Shelf ${word}`)).toBeFocused();
+
+  await item(`First ${word}`).click({ button: 'right' });
+  await page.getByRole('menuitem', { name: 'Pin' }).click();
+  await expect(item(`First ${word}`).locator('.note-node-pin')).toBeVisible();
+
+  await item(`First ${word}`).dragTo(item(`Other ${word}`));
+  await expect
+    .poll(names)
+    .toEqual([`Shelf ${word}`, `Renamed ${word}`, `Other ${word}`, `First ${word}`]);
+
+  await item(`Shelf ${word}`).focus();
+  await page.keyboard.press('ArrowLeft');
+  await expect(item(`Renamed ${word}`)).toHaveCount(0);
+  await page.keyboard.press('Control+k');
+  await page.getByRole('combobox', { name: /^Find notes/ }).fill(`Renamed ${word}`);
+  await page.keyboard.press('Enter');
+  await expect(item(`Renamed ${word}`)).toHaveAttribute('aria-selected', 'true');
+  await expect(item(`Shelf ${word}`)).toHaveAttribute('aria-expanded', 'true');
+
+  const toggle = page.getByRole('button', { name: 'Show notes in folders' });
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+  await expect(item(`Renamed ${word}`)).toHaveCount(0);
+  await page.reload();
+  await expect(item(`Shelf ${word}`)).toBeVisible();
+  await expect(item(`Renamed ${word}`)).toHaveCount(0);
+  await page.getByRole('button', { name: 'Show notes in folders' }).click();
+  await expect(item(`Renamed ${word}`)).toBeVisible();
+});

@@ -72,6 +72,7 @@ export const preferencesSchema = z.object({
   sidebarHidden: z.boolean().default(false),
   listLayout: z.enum(['list', 'details', 'grid']).catch('list').default('list'),
   sort: noteSortSchema.catch('modified').default('modified'),
+  treeNotes: z.boolean().catch(true).default(true),
 });
 export const listSchema = z.object({
   notes: z.array(noteSummarySchema),
