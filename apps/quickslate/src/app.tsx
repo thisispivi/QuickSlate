@@ -171,6 +171,7 @@ function Workspace({
   const [rows, setRows] = useState<NoteSummary[]>([]);
   const [next, setNext] = useState<number | null>(null);
   const [query, setQuery] = useState('');
+  const [scopedTo, setScopedTo] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [refreshCount, setRefreshCount] = useState(0);
   const [settings, setSettings] = useState(false);
@@ -306,11 +307,22 @@ function Workspace({
       refresh();
     }
   }, [snapshot.conflicts, notify, refresh, t]);
+  const locationKey = `${location.view}:${location.folder ?? ''}:${location.tag ?? ''}`;
+  const scopeName = location.folder
+    ? data.folders.find((folder) => folder.id === location.folder)?.name
+    : location.tag
+      ? `#${location.tag}`
+      : undefined;
+  const scoped = Boolean(scopeName) && scopedTo === locationKey;
   const listedParams = useRef('');
   useEffect(() => {
     if (!ready || location.view === 'scratchpad') return;
     let cancelled = false;
-    const params = new URLSearchParams({ view: location.view, q: query });
+    const params = new URLSearchParams({
+      view: location.view,
+      q: query,
+      scope: scoped ? 'view' : 'all',
+    });
     if (location.folder) params.set('folder', location.folder);
     if (location.tag) params.set('tag', location.tag);
     const changed = listedParams.current !== String(params);
@@ -342,7 +354,7 @@ function Workspace({
       cancelled = true;
       clearTimeout(timeout);
     };
-  }, [ready, location, query, refreshCount, store]);
+  }, [ready, location, query, scoped, refreshCount, store]);
   useEffect(() => {
     if (snapshot.status === 'saved') void loadOrganisation().catch(() => undefined);
   }, [snapshot.status, loadOrganisation]);
@@ -357,8 +369,8 @@ function Workspace({
     return () => clearInterval(timer);
   }, [refresh, loadOrganisation, selectedId, store]);
   const visible = useMemo(
-    () => visibleNotes(rows, snapshot.notes.values(), location, query, data.folders),
-    [rows, snapshot.notes, location, query, data.folders],
+    () => visibleNotes(rows, snapshot.notes.values(), location, query, data.folders, scoped),
+    [rows, snapshot.notes, location, query, data.folders, scoped],
   );
 
   async function perform(action: string) {
@@ -618,6 +630,15 @@ function Workspace({
         selectedId={selectedId}
         query={query}
         onQuery={setQuery}
+        scope={
+          scopeName && query.trim()
+            ? {
+                name: scopeName,
+                active: scoped,
+                onChange: (active) => setScopedTo(active ? locationKey : null),
+              }
+            : undefined
+        }
         onOpen={(id) => {
           void openNote(id);
         }}
@@ -629,6 +650,7 @@ function Workspace({
           const params = new URLSearchParams({
             view: location.view,
             q: query,
+            scope: scoped ? 'view' : 'all',
             offset: String(next ?? 0),
           });
           if (location.folder) params.set('folder', location.folder);

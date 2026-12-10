@@ -67,9 +67,12 @@ export function noteRoutes(app: FastifyInstance, db: Database, config: Config) {
         q: z.string().max(500).default(''),
         folder: uuid.optional(),
         tag: z.string().max(60).optional(),
+        scope: z.enum(['all', 'view']).default('all'),
         offset: z.coerce.number().int().min(0).max(1_000_000).default(0),
       })
       .parse(request.query);
+    const searching = Boolean(input.q.trim());
+    const scoped = !searching || input.scope === 'view';
     const params: unknown[] = [request.userId];
     const clauses = ['n.user_id=$1', "n.kind='note'"];
     const add = (sql: string, value: unknown) => {
@@ -80,12 +83,18 @@ export function noteRoutes(app: FastifyInstance, db: Database, config: Config) {
     clauses.push(isTrash ? 'n.deleted_at IS NOT NULL' : 'n.deleted_at IS NULL');
     if (input.view === 'archive' || input.q.includes('is:archived'))
       clauses.push('n.archived_at IS NOT NULL');
-    else if (!input.q.trim() && input.view !== 'trash') clauses.push('n.archived_at IS NULL');
-    if (input.view === 'inbox') clauses.push('n.folder_id IS NULL');
-    if (input.view === 'pinned' || input.q.includes('is:pinned'))
+    else if (input.view !== 'trash') clauses.push('n.archived_at IS NULL');
+    if (scoped && input.view === 'inbox') clauses.push('n.folder_id IS NULL');
+    if ((scoped && input.view === 'pinned') || input.q.includes('is:pinned'))
       clauses.push('n.pinned_at IS NOT NULL');
-    if (input.folder) add('n.folder_id=?', input.folder);
-    if (input.tag) add('?=ANY(n.tags)', input.tag);
+    if (scoped && input.folder)
+      add(
+        searching
+          ? 'n.folder_id IN (WITH RECURSIVE tree AS (SELECT id FROM folders WHERE id=? AND user_id=$1 UNION ALL SELECT f.id FROM folders f JOIN tree t ON f.parent_id=t.id WHERE f.user_id=$1) SELECT id FROM tree)'
+          : 'n.folder_id=?',
+        input.folder,
+      );
+    if (scoped && input.tag) add('?=ANY(n.tags)', input.tag);
     const terms = input.q
       .replace(
         /(?:^|\s)(folder|tag|before|after):("[^"]+"|\S+)/g,
