@@ -18,7 +18,7 @@ export function translator(locale: Locale) {
           `{${name}}`,
           typeof value === 'number' ? new Intl.NumberFormat(locale).format(value) : value,
         ),
-      template as string,
+      template,
     );
   };
 }

@@ -307,7 +307,7 @@ export function createDraftStore(userId: string) {
       return edit(note, fields);
     },
     getSnapshot: () => snapshot,
-    subscribe(listener: () => void) {
+    subscribe: (listener: () => void) => {
       listeners.add(listener);
       return () => {
         listeners.delete(listener);

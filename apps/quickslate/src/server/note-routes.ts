@@ -9,7 +9,7 @@ import type { Database } from './db.js';
 import { transaction, withBackupLock } from './db.js';
 import { noteColumns, summaryColumns, HttpError } from './rows.js';
 import { saveNoteSchema, uuid } from '../shared/contracts.js';
-import type { Note } from '../shared/contracts.js';
+import type { Note, Revision } from '../shared/contracts.js';
 import { getNote, saveNote, recordRevision, insertNote } from './note-service.js';
 
 const idParam = z.object({ id: uuid });
@@ -184,7 +184,7 @@ export function noteRoutes(app: FastifyInstance, db: Database, config: Config) {
     const query = z
       .object({ offset: z.coerce.number().int().min(0).default(0) })
       .parse(request.query);
-    const result = await db.query(
+    const result = await db.query<Revision>(
       'SELECT r.id,r.note_id AS "noteId",r.title,r.content,r.version,r.created_at AS "createdAt" FROM revisions r JOIN notes n ON n.id=r.note_id WHERE r.note_id=$1 AND n.user_id=$2 ORDER BY r.created_at DESC LIMIT 30 OFFSET $3',
       [id, request.userId, query.offset],
     );

@@ -136,7 +136,7 @@ export function transferRoutes(app: FastifyInstance, db: Database, config: Confi
     const file = await request.file();
     if (!file) throw new HttpError(400, 'fileMissing');
     const data = await file.toBuffer();
-    const files = file.filename.toLowerCase().endsWith('.zip')
+    const files: Record<string, Uint8Array> = file.filename.toLowerCase().endsWith('.zip')
       ? unpackArchive(data)
       : { [safeName(file.filename)]: data };
     const manifestFile = files['quickslate.json'];

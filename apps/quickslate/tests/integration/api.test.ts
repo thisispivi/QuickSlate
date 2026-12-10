@@ -9,6 +9,7 @@ import { createPool, migrate } from '../../src/server/db';
 import { buildApp } from '../../src/server/app';
 import { readConfig } from '../../src/server/config';
 import { attachmentIds, attachmentPath, blankNote } from '../../src/shared/contracts';
+import type { Folder, Note, NoteSummary, Revision, SaveResult } from '../../src/shared/contracts';
 import { unzipSync, zipSync, strToU8 } from 'fflate';
 
 const origin = 'http://localhost:15555';
@@ -141,7 +142,7 @@ describe.skipIf(!databaseUrl)('real PostgreSQL API', () => {
       },
     });
     expect(first.statusCode).toBe(200);
-    expect(first.json().note.version).toBe(1);
+    expect(first.json<SaveResult>().note.version).toBe(1);
     const replay = await app.inject({
       method: 'PUT',
       url: `/api/notes/${note.id}`,
@@ -165,23 +166,23 @@ describe.skipIf(!databaseUrl)('real PostgreSQL API', () => {
         mutationId: randomUUID(),
       },
     });
-    expect(second.json().note.version).toBe(2);
+    expect(second.json<SaveResult>().note.version).toBe(2);
     const conflict = await app.inject({
       method: 'PUT',
       url: `/api/notes/${note.id}`,
       headers: headers(),
       payload: { ...note, content: 'Offline side', baseVersion: 1, mutationId: randomUUID() },
     });
-    expect(conflict.json().note.content).toBe('Remote edit Jellyfin');
-    expect(conflict.json().conflict.content).toBe('Offline side');
+    expect(conflict.json<SaveResult>().note.content).toBe('Remote edit Jellyfin');
+    expect(conflict.json<SaveResult>().conflict?.content).toBe('Offline side');
     const revisions = await app.inject({
       url: `/api/notes/${note.id}/revisions`,
       headers: headers(),
     });
-    expect(revisions.json()[0].content).toContain('# Jellyfin');
+    expect(revisions.json<Revision[]>()[0]?.content).toContain('# Jellyfin');
     const search = await app.inject({ url: '/api/notes?q=Jellyfin', headers: headers() });
-    expect(search.json().notes).toHaveLength(1);
-    expect(search.json().notes[0]).not.toHaveProperty('content');
+    expect(search.json<{ notes: NoteSummary[] }>().notes).toHaveLength(1);
+    expect(search.json<{ notes: NoteSummary[] }>().notes[0]).not.toHaveProperty('content');
   });
 
   it('keeps Trash until explicit permanent deletion and rejects stale deletion', async () => {
@@ -206,7 +207,9 @@ describe.skipIf(!databaseUrl)('real PostgreSQL API', () => {
     ).toBe(400);
     await save({ content: 'Keep me', deletedAt: '2000-01-01T00:00:00.000Z' }, 1);
     const trash = await app.inject({ url: '/api/notes?view=trash', headers: headers() });
-    expect(trash.json().notes.some((row: { id: string }) => row.id === note.id)).toBe(true);
+    expect(trash.json<{ notes: NoteSummary[] }>().notes.some((row) => row.id === note.id)).toBe(
+      true,
+    );
     expect(
       (
         await app.inject({
@@ -287,7 +290,7 @@ describe.skipIf(!databaseUrl)('real PostgreSQL API', () => {
         [randomUUID(), folder],
       );
     const bootstrap = await app.inject({ url: '/api/bootstrap', headers: headers() });
-    expect(bootstrap.json().noteCounts[folder]).toBe(2);
+    expect(bootstrap.json<{ noteCounts: Record<string, number> }>().noteCounts[folder]).toBe(2);
   });
 
   it('clears only this account’s trashed notes and nested folders after confirmation', async () => {
@@ -369,15 +372,15 @@ describe.skipIf(!databaseUrl)('real PostgreSQL API', () => {
       payload: { confirmation: 'DELETE' },
     });
     expect(cleared.statusCode).toBe(200);
-    expect(cleared.json().ids).toContain(note.id);
+    expect(cleared.json<{ ids: string[] }>().ids).toContain(note.id);
     expect(
       (await app.inject({ url: `/api/notes/${note.id}`, headers: headers() })).statusCode,
     ).toBe(404);
     const bootstrap = await app.inject({ url: '/api/bootstrap', headers: headers() });
     expect(
       bootstrap
-        .json()
-        .folders.some((folder: { id: string }) => folder.id === parent || folder.id === child),
+        .json<{ folders: Folder[] }>()
+        .folders.some((folder) => folder.id === parent || folder.id === child),
     ).toBe(false);
     expect((await db.query('SELECT id FROM notes WHERE id=$1', [foreignNote])).rowCount).toBe(1);
     expect((await db.query('SELECT id FROM attachments WHERE id=$1', [unattached])).rowCount).toBe(
@@ -387,7 +390,7 @@ describe.skipIf(!databaseUrl)('real PostgreSQL API', () => {
 
   it('converts Scratchpad atomically and replays the conversion', async () => {
     const bootstrap = await app.inject({ url: '/api/bootstrap', headers: headers() });
-    const id: string = bootstrap.json().user.scratchpadId;
+    const id = bootstrap.json<{ user: { scratchpadId: string } }>().user.scratchpadId;
     await app.inject({
       method: 'PUT',
       url: `/api/notes/${id}`,
@@ -409,8 +412,10 @@ describe.skipIf(!databaseUrl)('real PostgreSQL API', () => {
       });
     const converted = await convert();
     expect(converted.statusCode).toBe(200);
-    expect(converted.json().note.content).toBe('A scratch thought');
-    expect(converted.json().scratchpad.content).toBe('');
+    expect(converted.json<{ note: Note; scratchpad: Note }>().note.content).toBe(
+      'A scratch thought',
+    );
+    expect(converted.json<{ note: Note; scratchpad: Note }>().scratchpad.content).toBe('');
     expect((await convert()).json()).toEqual(converted.json());
   });
 
@@ -544,7 +549,7 @@ describe.skipIf(!databaseUrl)('real PostgreSQL API', () => {
       payload: `--${boundary}\r\nContent-Disposition: form-data; name="file"; filename="receipt.txt"\r\nContent-Type: text/plain\r\n\r\nPaid\r\n--${boundary}--\r\n`,
     });
     expect(upload.statusCode).toBe(200);
-    const id = (upload.json() as { id: string }).id;
+    const id = upload.json<{ id: string }>().id;
     expect((await save(`Receipt [receipt.txt](/api/attachments/${id})`, 1)).statusCode).toBe(200);
     const remove = () =>
       app.inject({
@@ -584,7 +589,7 @@ describe.skipIf(!databaseUrl)('real PostgreSQL API', () => {
         payload: `--${boundary}\r\nContent-Disposition: form-data; name="file"; filename="secret.txt"\r\nContent-Type: text/plain\r\n\r\n${content}\r\n--${boundary}--\r\n`,
       });
       expect(upload.statusCode).toBe(200);
-      const file = (upload.json() as { id: string }).id;
+      const file = upload.json<{ id: string }>().id;
       const trashed = await save(
         {
           content: `${content} [secret](/api/attachments/${file})`,
@@ -684,7 +689,7 @@ describe.skipIf(!databaseUrl)('real PostgreSQL API', () => {
       ]),
     });
     expect(upload.statusCode).toBe(200);
-    const imageId = (upload.json() as { id: string }).id;
+    const imageId = upload.json<{ id: string }>().id;
     for (const response of [
       await app.inject({
         method: 'PUT',

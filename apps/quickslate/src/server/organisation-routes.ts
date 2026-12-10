@@ -4,18 +4,20 @@ import type { FastifyInstance } from 'fastify';
 import type { Database } from './db.js';
 import { transaction } from './db.js';
 import { folderSchema, uuid } from '../shared/contracts.js';
+import type { Folder } from '../shared/contracts.js';
 import { folderColumns, HttpError } from './rows.js';
 
 export function organisationRoutes(app: FastifyInstance, db: Database) {
   app.get('/api/bootstrap', async (request) => {
     const [users, folders, tags, counts] = await Promise.all([
-      db.query(
+      db.query<{ id: string; username: string; scratchpadId: string }>(
         'SELECT u.id,u.username,n.id AS "scratchpadId" FROM users u JOIN notes n ON n.user_id=u.id AND n.kind=\'scratchpad\' WHERE u.id=$1',
         [request.userId],
       ),
-      db.query(`SELECT ${folderColumns} FROM folders WHERE user_id=$1 ORDER BY position,name`, [
-        request.userId,
-      ]),
+      db.query<Folder>(
+        `SELECT ${folderColumns} FROM folders WHERE user_id=$1 ORDER BY position,name`,
+        [request.userId],
+      ),
       db.query<{ name: string }>('SELECT name FROM tags WHERE user_id=$1 ORDER BY name', [
         request.userId,
       ]),
@@ -49,7 +51,7 @@ export function organisationRoutes(app: FastifyInstance, db: Database) {
         );
         if (id === input.parentId || cycle.rowCount) throw new HttpError(400, 'folderCycle');
       }
-      const result = await client.query(
+      const result = await client.query<Folder>(
         `INSERT INTO folders(id,user_id,name,parent_id,position,deleted_at) VALUES($1,$2,$3,$4,$5,$6) ON CONFLICT(id) DO UPDATE SET name=EXCLUDED.name,parent_id=EXCLUDED.parent_id,position=EXCLUDED.position,deleted_at=EXCLUDED.deleted_at WHERE folders.user_id=$2 RETURNING ${folderColumns}`,
         [id, request.userId, input.name, input.parentId, input.position, input.deletedAt],
       );
@@ -130,7 +132,7 @@ export function organisationRoutes(app: FastifyInstance, db: Database) {
 
   app.post('/api/folders', async (request) => {
     const { name } = z.object({ name: z.string().trim().min(1).max(100) }).parse(request.body);
-    const result = await db.query(
+    const result = await db.query<Folder>(
       `INSERT INTO folders(id,user_id,name) VALUES($1,$2,$3) RETURNING ${folderColumns}`,
       [randomUUID(), request.userId, name],
     );

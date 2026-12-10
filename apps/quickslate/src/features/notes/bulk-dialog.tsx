@@ -26,8 +26,12 @@ export function BulkDialog({
       <form
         onSubmit={(event) => {
           event.preventDefault();
-          const value = String(new FormData(event.currentTarget).get('value'));
-          onSubmit(kind === 'move' ? { folderId: folderId || null } : { tags: [value] });
+          const value = new FormData(event.currentTarget).get('value');
+          onSubmit(
+            kind === 'move'
+              ? { folderId: folderId || null }
+              : { tags: [typeof value === 'string' ? value : ''] },
+          );
         }}
       >
         <label>
