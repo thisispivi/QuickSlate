@@ -1,5 +1,6 @@
 import { Shortcut } from '../notes/shortcut';
 import { lazy, Suspense, useCallback, useEffect, useId, useRef, useState } from 'react';
+import type { ReactNode } from 'react';
 import { z } from 'zod';
 import {
   ArrowLeftIcon,
@@ -74,6 +75,8 @@ export function NotePanel({
   onAction,
   onNew,
   notify,
+  tabStrip,
+  tabsButton,
 }: {
   note: Note | null;
   store: DraftStore;
@@ -87,6 +90,8 @@ export function NotePanel({
   onAction: (action: string) => void;
   onNew: () => void;
   notify: (message: string, undo?: () => void, tone?: 'success' | 'error') => void;
+  tabStrip?: ReactNode;
+  tabsButton?: ReactNode;
 }) {
   const { t, locale } = useI18n();
   const [menu, setMenu] = useState(false);
@@ -229,6 +234,7 @@ export function NotePanel({
   if (!note)
     return (
       <main className="editor-panel empty-editor">
+        {tabStrip}
         <div>
           <NotePencilIcon className="empty-editor-icon" />
           <h2>{t('chooseNote')}</h2>
@@ -271,10 +277,12 @@ export function NotePanel({
         if (event.dataTransfer.files.length) void attach(event.dataTransfer.files);
       }}
     >
+      {tabStrip}
       <header className="editor-heading">
         <button className="icon-button mobile-back" aria-label={t('back')} onClick={onBack}>
           <ArrowLeftIcon />
         </button>
+        {tabsButton}
         <div className="breadcrumbs">
           <span>{isScratch ? t('scratchpad') : (folder?.name ?? t('inbox'))}</span>
           {!isScratch && (

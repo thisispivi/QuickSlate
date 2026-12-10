@@ -1312,3 +1312,79 @@ test('notes show inside the folder tree and open without changing the list', asy
   await page.getByRole('button', { name: 'Show notes in folders' }).click();
   await expect(item(`Renamed ${word}`)).toBeVisible();
 });
+
+test('notes open in tabs with preview, pin, close and reload', async ({ page, context }) => {
+  await login(page);
+  const word = `tab${Date.now()}`;
+  const title = page.getByLabel('Give it a title, if you like');
+  const strip = page.getByRole('tablist', { name: 'Open notes' });
+  const tab = (name: string) => strip.getByRole('tab', { name: `${name} ${word}`, exact: true });
+  for (const name of ['Alpha', 'Beta', 'Gamma', 'Delta']) {
+    await page.locator('.new-note').click();
+    await title.fill(`${name} ${word}`);
+    await expect(page.locator('.sync-state')).toHaveText('Saved');
+  }
+  await expect(tab('Delta')).toHaveAttribute('aria-selected', 'true');
+  await page.keyboard.press('Alt+w');
+  await expect(tab('Delta')).toHaveCount(0);
+  await expect(title).toHaveValue(`Gamma ${word}`);
+  await page.keyboard.press('Alt+w');
+  await expect(title).toHaveValue(`Beta ${word}`);
+
+  const row = (name: string) =>
+    page.locator('.note-list-panel').getByRole('option', { name: new RegExp(`^${name} ${word}`) });
+  await row('Gamma').click();
+  await expect(tab('Gamma')).toHaveClass(/\bpreview\b/);
+  await row('Delta').click();
+  await expect(tab('Gamma')).toHaveCount(0);
+  await expect(tab('Delta')).toHaveClass(/\bpreview\b/);
+  await row('Delta').dblclick();
+  await expect(tab('Delta')).not.toHaveClass(/\bpreview\b/);
+  await row('Gamma').click();
+  await title.fill(`Gamma ${word}`);
+  await title.press('End');
+  await page.keyboard.type(' ');
+  await page.keyboard.press('Backspace');
+  await expect(tab('Gamma')).not.toHaveClass(/\bpreview\b/);
+
+  await tab('Alpha').click({ button: 'right' });
+  await page.getByRole('menuitem', { name: 'Pin tab' }).click();
+  const pinned = strip.getByRole('tab').first();
+  await expect(pinned).toHaveAccessibleName(`Alpha ${word}`);
+  await expect(pinned).toHaveClass(/\bpinned\b/);
+
+  await tab('Beta').click({ button: 'right' });
+  await page.getByRole('menuitem', { name: 'Close others' }).click();
+  await expect(tab('Delta')).toHaveCount(0);
+  await expect(tab('Gamma')).toHaveCount(0);
+  await expect(tab('Alpha')).toBeVisible();
+
+  await tab('Beta').focus();
+  await page.keyboard.press('ArrowLeft');
+  await expect(tab('Alpha')).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(title).toHaveValue(`Alpha ${word}`);
+
+  await page.reload();
+  await expect(tab('Alpha')).toHaveAttribute('aria-selected', 'true');
+  await expect(tab('Beta')).toBeVisible();
+  await expect(page.getByLabel('Give it a title, if you like')).toHaveValue(`Alpha ${word}`);
+
+  await page.evaluate(async () => {
+    await navigator.serviceWorker.ready;
+  });
+  await context.setOffline(true);
+  await title.fill(`Alpha offline ${word}`);
+  const offlineTab = strip.getByRole('tab', { name: `Alpha offline ${word}`, exact: true });
+  await expect(offlineTab).toHaveClass(/\bunsaved\b/);
+  await context.setOffline(false);
+  await expect(offlineTab).not.toHaveClass(/\bunsaved\b/);
+  await expect(page.locator('.sync-state > span').first()).toHaveText('Saved');
+
+  await tab('Beta').click({ button: 'middle' });
+  await expect(tab('Beta')).toHaveCount(0);
+  await offlineTab.click({ button: 'right' });
+  await page.getByRole('menuitem', { name: 'Unpin tab' }).click();
+  await page.keyboard.press('Alt+w');
+  await expect(offlineTab).toHaveCount(0);
+});

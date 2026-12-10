@@ -24,6 +24,7 @@ interface DraftSnapshot {
   status: SyncStatus;
   conflicts: number;
   pending: number;
+  queued: ReadonlySet<string>;
 }
 
 /** Reconciles a save without discarding typing performed while the request was in flight. */
@@ -68,6 +69,7 @@ export function createDraftStore(userId: string) {
     status: navigator.onLine ? 'saved' : 'offline',
     conflicts: 0,
     pending: 0,
+    queued: new Set(),
   };
   let timer: ReturnType<typeof setTimeout> | undefined;
   let running = false;
@@ -75,7 +77,13 @@ export function createDraftStore(userId: string) {
   let persistence: Promise<unknown> = Promise.resolve();
 
   function publish(notes = snapshot.notes, status = snapshot.status) {
-    snapshot = { ...snapshot, notes: new Map(notes), status, pending: drafts.size };
+    snapshot = {
+      ...snapshot,
+      notes: new Map(notes),
+      status,
+      pending: drafts.size,
+      queued: new Set([...drafts.values()].map((draft) => draft.note.id)),
+    };
     listeners.forEach((listener) => listener());
   }
 

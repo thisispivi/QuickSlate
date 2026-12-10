@@ -69,7 +69,7 @@ export function NoteList({
   query: string;
   onQuery: (value: string) => void;
   scope?: { name: string; active: boolean; onChange: (active: boolean) => void };
-  onOpen: (id: string) => void;
+  onOpen: (id: string, permanent?: boolean) => void;
   onTrash: (id: string) => void;
   onNew: () => void;
   onMenu: () => void;
@@ -445,6 +445,7 @@ export function NoteList({
                   aria-selected={selecting ? selected.has(note.id) : selectedId === note.id}
                   aria-describedby={`note-${note.id}-excerpt note-${note.id}-meta`}
                   onClick={() => onOpen(note.id)}
+                  onDoubleClick={() => onOpen(note.id, true)}
                   onFocus={() => setFocused(note.id)}
                   onKeyDown={(event) => keyDown(event, note.id)}
                 >

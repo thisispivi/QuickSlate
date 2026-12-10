@@ -44,7 +44,7 @@ export interface TreeNotes {
     folderId: string,
     offset: number,
   ) => Promise<{ notes: NoteSummary[]; next: number | null }>;
-  onOpenNote: (id: string) => void;
+  onOpenNote: (id: string, permanent?: boolean) => void;
   onNoteAction: (action: TreeNoteAction, id: string) => void;
   onRenameNote: (id: string, title: string) => void;
 }
@@ -414,7 +414,12 @@ export function FolderTree({
     );
   };
   const noteItems = (note: NoteSummary): MenuItem[] => [
-    { id: 'open', label: t('open'), icon: ArrowSquareOutIcon, run: () => onOpenNote(note.id) },
+    {
+      id: 'open',
+      label: t('open'),
+      icon: ArrowSquareOutIcon,
+      run: () => onOpenNote(note.id, true),
+    },
     {
       id: 'rename',
       label: t('rename'),
@@ -469,7 +474,7 @@ export function FolderTree({
       openNoteMenu(note, rect.left + 24, rect.top + 30, event.currentTarget);
     } else if (event.key === 'ArrowLeft')
       target = items.find((item) => item.dataset.folder === note.folderId);
-    else if (event.key === 'Enter') onOpenNote(note.id);
+    else if (event.key === 'Enter') onOpenNote(note.id, true);
     else if (event.key === 'F2') {
       setError('');
       settled.current = false;
@@ -723,6 +728,9 @@ export function FolderTree({
               onKeyDown={(event) => noteKeyDown(event, note)}
               onClick={() => {
                 if (!renaming) onOpenNote(note.id);
+              }}
+              onDoubleClick={() => {
+                if (!renaming) onOpenNote(note.id, true);
               }}
               onContextMenu={(event) => {
                 event.preventDefault();
