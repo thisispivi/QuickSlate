@@ -84,3 +84,29 @@ jobs:
         if: failure()
       - run: docker compose down
         if: always()
+  security:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Secrets in the full history
+        run: >-
+          docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/repo"
+          zricethezav/gitleaks:v8.30.1@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f
+          git /repo --redact
+      - name: Static analysis
+        run: >-
+          docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD:/src" -w /src
+          semgrep/semgrep:1.187.0@sha256:0c8dfa7aa1ca8c50233ec9110e8cd88d139dedd603d56507493f74c6f4b3e062
+          semgrep scan --metrics=off --error
+          --config p/typescript --config p/nodejsscan --config p/owasp-top-ten
+          --config p/react --config p/github-actions --config p/dockerfile
+          --exclude-rule ajinabraham.njsscan.xss.xss_node.express_xss
+          --exclude-rule javascript.express.security.audit.xss.direct-response-write.direct-response-write
+          --exclude-rule dockerfile.security.missing-user.missing-user
+          --exclude-rule dockerfile.security.missing-user-entrypoint.missing-user-entrypoint
+          --exclude-rule yaml.github-actions.security.workflow-run-target-code-checkout.workflow-run-target-code-checkout
+          apps/quickslate/src apps/quickslate/scripts .github
+          apps/quickslate/Dockerfile apps/quickslate/compose.yml
