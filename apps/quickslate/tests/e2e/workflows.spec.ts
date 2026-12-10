@@ -673,3 +673,28 @@ test('search finds filed notes from any view and can be limited to a folder', as
   await page.locator('#note-search').fill(word);
   await expect(list.getByText(`Loose ${word}`)).toBeVisible();
 });
+
+test('visual typing never writes whitespace entities into the Markdown', async ({ page }) => {
+  await login(page);
+  await page.locator('.new-note').click();
+  const toggle = page.getByRole('button', { name: 'Visual', exact: true });
+  if ((await toggle.getAttribute('aria-pressed')) !== 'true') await toggle.click();
+  await page.locator('.mdxeditor [contenteditable="true"]').click();
+  await page.keyboard.type('check ');
+  await page.keyboard.press('Shift+Enter');
+  await page.keyboard.type('two ');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('- item ');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type(' second');
+  await expect(page.locator('.sync-state')).toHaveText('Saved');
+  await page.getByRole('button', { name: 'Markdown', exact: true }).click();
+  const source = page.getByRole('textbox', { name: 'Markdown', exact: true });
+  const markdown = await source.inputValue();
+  expect(markdown).not.toContain('&#x');
+  expect(markdown).toContain('check');
+  expect(markdown).toContain('second');
+  await page.getByRole('button', { name: 'Visual', exact: true }).click();
+  await page.getByRole('button', { name: 'Markdown', exact: true }).click();
+  await expect(source).toHaveValue(markdown);
+});
