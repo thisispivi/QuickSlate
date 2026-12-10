@@ -8,7 +8,7 @@ import type { FastifyInstance } from 'fastify';
 import type { Database } from './db.js';
 import type { Config } from './config.js';
 import type { Attachment } from '../shared/contracts.js';
-import { uuid } from '../shared/contracts.js';
+import { attachmentPath, uuid } from '../shared/contracts.js';
 import { transaction, withBackupLock } from './db.js';
 import { HttpError, attachmentColumns } from './rows.js';
 
@@ -75,7 +75,7 @@ export function attachmentRoutes(app: FastifyInstance, db: Database, config: Con
         if (!attachment.rowCount) throw new HttpError(404, 'notFound');
         const used = await client.query(
           'SELECT 1 FROM notes WHERE user_id=$1 AND position($2 in content) > 0 LIMIT 1',
-          [request.userId, `/api/attachments/${id}`],
+          [request.userId, attachmentPath(id)],
         );
         if (used.rowCount) throw new HttpError(409, 'attachmentInUse');
         await client.query('DELETE FROM attachments WHERE id=$1', [id]);

@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { PoolClient } from 'pg';
 import type { Note, SaveNote, SaveResult } from '../shared/contracts.js';
+import { attachmentIds } from '../shared/contracts.js';
 import { noteColumns, HttpError } from './rows.js';
 
 export async function getNote(client: PoolClient, userId: string, id: string, lock = false) {
@@ -104,12 +105,9 @@ export async function saveNote(
       userId,
       tag,
     ]);
-  const attachmentIds = [...input.content.matchAll(/\/api\/attachments\/([0-9a-f-]{36})/gi)].map(
-    (match) => match[1],
-  );
   await client.query(
     'INSERT INTO attachment_links(note_id,attachment_id) SELECT $1,id FROM attachments WHERE user_id=$2 AND id::text=ANY($3::text[]) ON CONFLICT DO NOTHING',
-    [(result.conflict ?? result.note).id, userId, attachmentIds],
+    [(result.conflict ?? result.note).id, userId, attachmentIds(input.content)],
   );
   await client.query('INSERT INTO mutations(id,user_id,result) VALUES($1,$2,$3)', [
     input.mutationId,

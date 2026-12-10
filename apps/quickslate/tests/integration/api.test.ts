@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { randomUUID } from 'node:crypto';
 import { access, mkdtemp, rm } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { FastifyInstance } from 'fastify';
@@ -468,6 +469,63 @@ describe.skipIf(!databaseUrl)('real PostgreSQL API', () => {
     expect(download.statusCode).toBe(200);
     expect(download.headers['content-type']).toBe('image/png');
   });
+  it('links imported attachments only to notes that reference them', async () => {
+    const attachmentId = randomUUID();
+    const bytes = Buffer.from('imported attachment');
+    const now = new Date().toISOString();
+    const note = (title: string, content: string) => ({
+      ...blankNote(),
+      title,
+      content,
+      version: 1,
+      createdAt: now,
+      updatedAt: now,
+    });
+    const manifest = {
+      format: 'quickslate',
+      version: 1,
+      exportedAt: now,
+      folders: [],
+      notes: [
+        note('Linked import', `[file](/api/attachments/${attachmentId})`),
+        note('Mention import', `The ID ${attachmentId} appears here as plain text`),
+      ],
+      attachments: [
+        {
+          id: attachmentId,
+          noteId: null,
+          name: 'file.txt',
+          mime: 'text/plain',
+          size: bytes.length,
+          checksum: createHash('sha256').update(bytes).digest('hex'),
+          createdAt: now,
+        },
+      ],
+    };
+    const archive = zipSync({
+      'quickslate.json': strToU8(JSON.stringify(manifest)),
+      [`attachments/${attachmentId}`]: new Uint8Array(bytes),
+    });
+    const boundary = 'manifestboundary';
+    const response = await app.inject({
+      method: 'POST',
+      url: '/api/import',
+      headers: { ...headers(), 'content-type': `multipart/form-data; boundary=${boundary}` },
+      payload: Buffer.concat([
+        Buffer.from(
+          `--${boundary}\r\nContent-Disposition: form-data; name="file"; filename="export.zip"\r\nContent-Type: application/zip\r\n\r\n`,
+        ),
+        Buffer.from(archive),
+        Buffer.from(`\r\n--${boundary}--\r\n`),
+      ]),
+    });
+    expect(response.statusCode).toBe(200);
+    const linked = await db.query<{ title: string }>(
+      "SELECT n.title FROM attachment_links l JOIN notes n ON n.id=l.note_id WHERE n.title IN ('Linked import','Mention import') ORDER BY n.title",
+    );
+    expect(linked.rows.map((row) => row.title)).toEqual(['Linked import']);
+  });
+
   it('deletes an attachment only after no note uses it', async () => {
     const note = blankNote();
     const save = (content: string, baseVersion: number) =>

@@ -135,6 +135,27 @@ export function blankNote(id = crypto.randomUUID()): Note {
   };
 }
 
+const attachmentReference = /\/api\/attachments\/([0-9a-f-]{36})/gi;
+
+export const attachmentPath = (id: string) => `/api/attachments/${id}`;
+
+/** Lower-cased IDs of the attachments a note's Markdown links to, each listed once. */
+export function attachmentIds(content: string): string[] {
+  return [
+    ...new Set(
+      [...content.matchAll(attachmentReference)].map((match) => (match[1] ?? '').toLowerCase()),
+    ),
+  ];
+}
+
+/** Replaces every attachment link in a note's Markdown with what `replace` returns for its lower-cased ID. */
+export function replaceAttachmentReferences(
+  content: string,
+  replace: (id: string) => string,
+): string {
+  return content.replace(attachmentReference, (_match, id: string) => replace(id.toLowerCase()));
+}
+
 export function summarise(note: Note): NoteSummary {
   const { content, ...rest } = note;
   return { ...rest, excerpt: content.slice(0, 220) };

@@ -1,5 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import {
+  attachmentIds,
+  attachmentPath,
+  replaceAttachmentReferences,
   blankNote,
   noteTitle,
   noteExcerpt,
@@ -14,6 +17,26 @@ import { translator } from '../../src/i18n/context';
 import { readConfig } from '../../src/server/config';
 
 describe('data safety contracts', () => {
+  it('finds attachment links but not bare IDs', () => {
+    const first = '0f8fad5b-d9cb-469f-a165-70867728950e';
+    const second = '7c9e6679-7425-40de-944b-e07fc1f90ae7';
+    const content = [
+      `![photo](${attachmentPath(first)})`,
+      `[file](/api/attachments/${second.toUpperCase()})`,
+      `again ${attachmentPath(first)}`,
+      `just an ID: ${second}`,
+    ].join('\n');
+    expect(attachmentIds(content)).toEqual([first, second]);
+    expect(attachmentIds(`mentions ${first} without a link`)).toEqual([]);
+    expect(replaceAttachmentReferences(content, (id) => `attachments/${id}`)).toBe(
+      [
+        `![photo](attachments/${first})`,
+        `[file](attachments/${second})`,
+        `again attachments/${first}`,
+        `just an ID: ${second}`,
+      ].join('\n'),
+    );
+  });
   it('infers headings before first lines and respects explicit titles', () => {
     expect(noteTitle({ title: '', content: 'intro\n\n# Heading\nbody' }, 'Untitled')).toBe(
       'Heading',
