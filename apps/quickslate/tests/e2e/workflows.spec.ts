@@ -852,3 +852,66 @@ test('keyboard users reach every area quickly and assistive technology hears nam
     expect(results.violations.map((violation) => violation.id)).toEqual([]);
   }
 });
+
+test('back and forward move between notes and views, and changes can be undone', async ({
+  page,
+}) => {
+  await login(page);
+  const word = `hist${Date.now()}`;
+  const title = page.getByLabel('Give it a title, if you like');
+  const heading = page.locator('.list-heading h1');
+  const source = page.getByRole('textbox', { name: 'Markdown', exact: true });
+  await newMarkdownNote(page, `First ${word}`, 'one');
+  await source.fill('one, edited');
+  await expect(page.locator('.sync-state')).toHaveText('Saved');
+  await newMarkdownNote(page, `Second ${word}`, 'two');
+  await page.goBack();
+  await expect(title).toHaveValue(`First ${word}`);
+  await page.goForward();
+  await expect(title).toHaveValue(`Second ${word}`);
+  await page
+    .locator('.sidebar-bottom')
+    .getByRole('button', { name: 'Archive', exact: true })
+    .click();
+  await expect(heading).toHaveText('Archive');
+  await page.reload();
+  await expect(heading).toHaveText('Archive');
+  await expect(title).toHaveValue(`Second ${word}`);
+  await page.goBack();
+  await expect(heading).toHaveText('Inbox');
+  await expect(title).toHaveValue(`Second ${word}`);
+  const toast = page.locator('.toast');
+  await page.getByRole('button', { name: 'More actions' }).click();
+  await page.getByRole('menuitem', { name: 'Archive note', exact: true }).click();
+  await expect(toast).toContainText('Note archived');
+  await toast.hover();
+  await page.waitForTimeout(10_500);
+  await expect(toast).toBeVisible();
+  await toast.getByRole('button', { name: 'Undo', exact: true }).click();
+  await expect(toast).toBeHidden();
+  await page.locator('#note-search').fill(word);
+  const list = page.getByRole('listbox', { name: 'Inbox' });
+  await expect(list.getByRole('option')).toHaveCount(2);
+  await page.getByRole('button', { name: 'Select notes', exact: true }).click();
+  await page.getByRole('button', { name: 'Move selected notes to Trash', exact: true }).click();
+  await expect(toast).toContainText('1 note moved to Trash');
+  await expect(list.getByRole('option')).toHaveCount(1);
+  await toast.getByRole('button', { name: 'Undo', exact: true }).click();
+  await expect(list.getByRole('option')).toHaveCount(2);
+  await page.getByRole('button', { name: 'Select notes', exact: true }).click();
+  await page.getByRole('button', { name: 'Archive selected notes', exact: true }).click();
+  await expect(toast).toContainText('1 note archived');
+  await toast.getByRole('button', { name: 'Undo', exact: true }).click();
+  await expect(list.getByRole('option')).toHaveCount(2);
+  await list.getByRole('option', { name: `First ${word}` }).click();
+  await page.getByRole('button', { name: 'Markdown', exact: true }).click();
+  await expect(source).toHaveValue('one, edited');
+  await page.getByRole('button', { name: 'Version history', exact: true }).click();
+  await page.locator('.history-list button').first().click();
+  await expect(page.locator('.revision-preview pre')).toContainText('one');
+  await page.getByRole('button', { name: 'Restore this version' }).click();
+  await expect(source).toHaveValue('one');
+  await toast.getByRole('button', { name: 'Undo', exact: true }).click();
+  await expect(source).toHaveValue('one, edited');
+  await expect(page.locator('.sync-state')).toHaveText('Saved');
+});

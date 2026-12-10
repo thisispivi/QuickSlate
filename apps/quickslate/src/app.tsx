@@ -34,6 +34,7 @@ import { Dialog } from './components/dialog';
 import { ShortcutsDialog } from './features/notes/shortcuts-dialog';
 import { shortcutFor } from './features/notes/shortcuts';
 import { visibleNotes } from './features/notes/visible-notes';
+import { readUrl, urlFor } from './features/notes/url-state';
 import { Tooltip } from './components/tooltip';
 
 type Bootstrap = z.infer<typeof bootstrapSchema>;
@@ -187,11 +188,13 @@ function Workspace({
   const [selected, setSelected] = useState(new Set<string>());
   const [bulkDialog, setBulkDialog] = useState<'move' | 'tag' | null>(null);
   const [toast, setToast] = useState<{ message: string; undo?: () => void } | null>(null);
+  const [toastHeld, setToastHeld] = useState(false);
+  const historyMode = useRef<'push' | 'replace'>('replace');
   const refresh = useCallback(() => setRefreshCount((value) => value + 1), []);
-  const notify = useCallback(
-    (message: string, undo?: () => void) => setToast({ message, undo }),
-    [],
-  );
+  const notify = useCallback((message: string, undo?: () => void) => {
+    setToastHeld(false);
+    setToast({ message, undo });
+  }, []);
   const selectedNote = selectedId ? (snapshot.notes.get(selectedId) ?? null) : null;
   const narrow = useSyncExternalStore(subscribeToNarrowScreen, isNarrow);
   useEffect(() => {
@@ -228,13 +231,13 @@ function Workspace({
       .catch(() => undefined);
   }, [loadOrganisation, refresh]);
   const openNote = useCallback(
-    async (id: string) => {
+    async (id: string, record = true) => {
       try {
         await store.open(id);
+        if (record) historyMode.current = 'push';
         setSelectedId(id);
         setMobileEditor(true);
         onPreferences({ lastNote: id });
-        history.replaceState(null, '', `/?note=${id}`);
         void store.refresh(id);
       } catch (error) {
         notify(t(errorKey(error)));
@@ -250,10 +253,11 @@ function Workspace({
     setMobileEditor(true);
     setMobileNav(false);
     onPreferences({ lastNote: note.id });
-    history.replaceState(null, '', `/?note=${note.id}`);
+    historyMode.current = 'push';
   }, [store, location, onPreferences]);
   const navigate = useCallback(
     (value: Location) => {
+      historyMode.current = 'push';
       setLocation(value);
       setQuery('');
       setSelected(new Set());
@@ -285,8 +289,10 @@ function Workspace({
           if (content) setShared(content);
           return;
         }
-        const id = url.searchParams.get('note') ?? lastNote;
-        if (id && z.uuid().safeParse(id).success) await openNote(id);
+        const fromUrl = readUrl(url.search);
+        setLocation(fromUrl.location);
+        const id = fromUrl.note ?? lastNote;
+        if (id && z.uuid().safeParse(id).success) await openNote(id, false);
       })
       .catch(() => notify(t('storageError')));
     return () => {
@@ -295,10 +301,36 @@ function Workspace({
     };
   }, [store]);
   useEffect(() => {
-    if (!toast) return;
-    const timer = setTimeout(() => setToast(null), 8000);
+    if (!toast || toastHeld) return;
+    const timer = setTimeout(() => setToast(null), toast.undo ? 10_000 : 5_000);
     return () => clearTimeout(timer);
-  }, [toast]);
+  }, [toast, toastHeld]);
+  useEffect(() => {
+    if (!ready) return;
+    const url = urlFor(location, selectedId);
+    const mode = historyMode.current;
+    historyMode.current = 'replace';
+    if (url === `${window.location.pathname}${window.location.search}`) return;
+    if (mode === 'push') history.pushState(null, '', url);
+    else history.replaceState(null, '', url);
+  }, [ready, location, selectedId]);
+  useEffect(() => {
+    const restore = () => {
+      const { location: next, note } = readUrl(window.location.search);
+      historyMode.current = 'replace';
+      setLocation(next);
+      setQuery('');
+      setSelected(new Set());
+      setMobileNav(false);
+      if (note) void openNote(note, false);
+      else {
+        setSelectedId(null);
+        setMobileEditor(false);
+      }
+    };
+    window.addEventListener('popstate', restore);
+    return () => window.removeEventListener('popstate', restore);
+  }, [openNote]);
   const lastConflict = useRef(0);
   useEffect(() => {
     if (snapshot.conflicts > lastConflict.current) {
@@ -391,8 +423,14 @@ function Workspace({
         store.edit(note, { deletedAt: null });
         notify(t('restored'));
       }
-      if (action === 'archiveNote' || action === 'unarchive')
-        store.edit(note, { archivedAt: action === 'archiveNote' ? now : null });
+      if (action === 'archiveNote') {
+        store.edit(note, { archivedAt: now });
+        notify(t('noteArchived'), () => {
+          const current = store.getSnapshot().notes.get(note.id);
+          if (current) store.edit(current, { archivedAt: null });
+        });
+      }
+      if (action === 'unarchive') store.edit(note, { archivedAt: null });
       if (action === 'pin') store.edit(note, { pinnedAt: note.pinnedAt ? null : now });
       if (action === 'duplicate') {
         const copy = store.create();
@@ -441,15 +479,31 @@ function Workspace({
   }
 
   async function bulk(fields: Partial<NoteFields>) {
+    const previous: { id: string; fields: Partial<NoteFields> }[] = [];
     for (const id of selected) {
       const note = await store.open(id);
-      store.edit(
-        note,
-        fields.tags ? { tags: [...new Set([...note.tags, ...fields.tags])] } : fields,
-      );
+      const changes = fields.tags ? { tags: [...new Set([...note.tags, ...fields.tags])] } : fields;
+      const before: Partial<NoteFields> = {};
+      for (const key of Object.keys(changes) as (keyof NoteFields)[])
+        Object.assign(before, { [key]: note[key] });
+      previous.push({ id, fields: before });
+      store.edit(note, changes);
     }
     setSelected(new Set());
     setBulkDialog(null);
+    const message = fields.deletedAt
+      ? 'bulkTrashed_other'
+      : fields.archivedAt
+        ? 'bulkArchived_other'
+        : fields.tags
+          ? 'bulkTagged_other'
+          : 'bulkMoved_other';
+    notify(t(message, { count: previous.length }), () => {
+      for (const { id, fields: before } of previous) {
+        const current = store.getSnapshot().notes.get(id);
+        if (current) store.edit(current, before);
+      }
+    });
   }
   const onBulk = (action: 'move' | 'tag' | 'archive' | 'trash') => {
     if (action === 'move' || action === 'tag') setBulkDialog(action);
@@ -765,7 +819,18 @@ function Workspace({
       </nav>
       <div className="toast-region" role="status">
         {toast && (
-          <div className="toast">
+          <div
+            className="toast"
+            onPointerEnter={() => setToastHeld(true)}
+            onPointerLeave={() => setToastHeld(false)}
+            onFocus={() => setToastHeld(true)}
+            onBlur={(event) => {
+              if (!event.currentTarget.contains(event.relatedTarget)) setToastHeld(false);
+            }}
+            onKeyDown={(event) => {
+              if (event.key === 'Escape') setToast(null);
+            }}
+          >
             <span>{toast.message}</span>
             {toast.undo && (
               <button
@@ -854,9 +919,9 @@ function Workspace({
               onClick={() => {
                 const note = store.create({ content: shared });
                 setShared(null);
+                historyMode.current = 'push';
                 setSelectedId(note.id);
                 setMobileEditor(true);
-                history.replaceState(null, '', `/?note=${note.id}`);
               }}
             >
               {t('sharedCreate')}
