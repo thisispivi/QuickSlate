@@ -4,7 +4,8 @@ const leading = /^([ \t]*(?:(?:[>*+-]|\d{1,9}[.)]|#{1,6})[ \t]+)*)(?:&#x(?:20|9)
 
 /**
  * Removes the `&#x20;` and `&#x9;` entities the visual editor writes to keep spaces at the
- * start or end of a line, which Markdown would drop anyway. Fenced code is left untouched.
+ * start or end of a line, which Markdown would drop anyway, and the needless `\#` escape before
+ * a `#tag`. Fenced code is left untouched.
  */
 export function normaliseEditorMarkdown(markdown: string): string {
   let open: string | null = null;
@@ -20,7 +21,10 @@ export function normaliseEditorMarkdown(markdown: string): string {
         open = marker;
         return line;
       }
-      return line.replace(trailing, '').replace(leading, '$1');
+      return line
+        .replace(trailing, '')
+        .replace(leading, '$1')
+        .replace(/(^|\s)\\#(?=[\p{L}\p{N}_])/gu, '$1#');
     })
     .join('\n');
 }

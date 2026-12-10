@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import type { RefObject } from 'react';
 import {
   MDXEditor,
@@ -35,6 +35,7 @@ import { useI18n } from '../../i18n/context';
 import { editorItalian } from '../../i18n/editor-it';
 import { MermaidBlock } from './mermaid-block';
 import { normaliseEditorMarkdown } from './editor-markdown';
+import { rankTags, tagQuery, TagMenu } from './tag-menu';
 import './visual-editor.css';
 
 function copyButton(label: string, done: string) {
@@ -74,6 +75,7 @@ export default function VisualEditor({
   readOnly,
   autoFocus,
   dark,
+  tagCounts,
 }: {
   handle: RefObject<VisualEditorHandle | null>;
   content: string;
@@ -82,6 +84,7 @@ export default function VisualEditor({
   readOnly: boolean;
   autoFocus: boolean;
   dark: boolean;
+  tagCounts: Record<string, number>;
 }) {
   const ref = useRef<MDXEditorMethods>(null);
   const original = useRef(content);
@@ -128,6 +131,127 @@ export default function VisualEditor({
     };
   }, [handle]);
   const { t, locale } = useI18n();
+  const tagMenuId = useId();
+  const [tagMenu, setTagMenu] = useState<{
+    query: string;
+    active: number;
+    x: number;
+    y: number;
+  } | null>(null);
+  const tagOptions = tagMenu ? rankTags(tagMenu.query, tagCounts) : [];
+  const caretTag = useCallback(() => {
+    const selection = document.getSelection();
+    const node = selection?.anchorNode;
+    const root = wrapper.current?.querySelector('.prose-editor');
+    if (!selection?.isCollapsed || !(node instanceof Text) || !root?.contains(node)) return null;
+    if (node.parentElement?.closest('code, pre, a, h1, h2, h3, h4, h5, h6, .cm-editor'))
+      return null;
+    const offset = selection.anchorOffset;
+    const query = tagQuery(node.data.slice(0, offset));
+    return query === null ? null : { node, offset, query };
+  }, []);
+  const pickTag = useCallback(
+    (name: string) => {
+      const found = caretTag();
+      setTagMenu(null);
+      if (!found) return;
+      const range = document.createRange();
+      range.setStart(found.node, found.offset - found.query.length - 1);
+      range.setEnd(found.node, found.offset);
+      const selection = document.getSelection();
+      selection?.removeAllRanges();
+      selection?.addRange(range);
+      document.execCommand('insertText', false, `#${name} `);
+    },
+    [caretTag],
+  );
+  const dismissed = useRef<{ node: Text; start: number; query: string } | null>(null);
+  const menuState = useRef({ tagMenu, tagOptions, pickTag });
+  menuState.current = { tagMenu, tagOptions, pickTag };
+  useEffect(() => {
+    const element = wrapper.current;
+    if (!element) return;
+    const update = () =>
+      requestAnimationFrame(() => {
+        const found = caretTag();
+        const start = found ? found.offset - found.query.length - 1 : 0;
+        const skip = dismissed.current;
+        if (
+          found &&
+          skip?.node === found.node &&
+          skip.start === start &&
+          skip.query === found.query
+        )
+          return;
+        dismissed.current = null;
+        if (!found) {
+          setTagMenu(null);
+          return;
+        }
+        const range = document.createRange();
+        range.setStart(found.node, found.offset - found.query.length - 1);
+        range.setEnd(found.node, found.offset - found.query.length);
+        const rect = range.getBoundingClientRect();
+        setTagMenu((current) => ({
+          query: found.query,
+          active: current?.query === found.query ? current.active : 0,
+          x: rect.left,
+          y: rect.bottom + 4,
+        }));
+      });
+    const keyUp = (event: KeyboardEvent) => {
+      if (!['ArrowUp', 'ArrowDown', 'Enter', 'Tab', 'Escape'].includes(event.key)) update();
+    };
+    const keyDown = (event: KeyboardEvent) => {
+      const { tagMenu: menu, tagOptions: options, pickTag: pick } = menuState.current;
+      if (!menu || !options.length) return;
+      if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+        const step = event.key === 'ArrowDown' ? 1 : -1;
+        setTagMenu({ ...menu, active: (menu.active + step + options.length) % options.length });
+      } else if (event.key === 'Enter' || event.key === 'Tab') {
+        const option = options[menu.active];
+        if (!option) return;
+        pick(option.name);
+      } else if (event.key === 'Escape') {
+        const found = caretTag();
+        if (found)
+          dismissed.current = {
+            node: found.node,
+            start: found.offset - found.query.length - 1,
+            query: found.query,
+          };
+        setTagMenu(null);
+      } else return;
+      event.preventDefault();
+      event.stopPropagation();
+    };
+    const close = () => setTagMenu(null);
+    element.addEventListener('input', update);
+    element.addEventListener('keyup', keyUp);
+    element.addEventListener('click', update);
+    element.addEventListener('focusout', close);
+    element.addEventListener('keydown', keyDown, { capture: true });
+    return () => {
+      element.removeEventListener('input', update);
+      element.removeEventListener('keyup', keyUp);
+      element.removeEventListener('click', update);
+      element.removeEventListener('focusout', close);
+      element.removeEventListener('keydown', keyDown, { capture: true });
+    };
+  }, [caretTag]);
+  const open = tagMenu !== null && tagOptions.length > 0;
+  const active = tagMenu?.active ?? 0;
+  useEffect(() => {
+    const root = wrapper.current?.querySelector('.prose-editor');
+    if (!root) return;
+    if (open) {
+      root.setAttribute('aria-controls', tagMenuId);
+      root.setAttribute('aria-activedescendant', `${tagMenuId}-${active}`);
+    } else {
+      root.removeAttribute('aria-controls');
+      root.removeAttribute('aria-activedescendant');
+    }
+  }, [open, active, tagMenuId]);
   const [codeExtensions] = useState(() => [
     syntaxHighlighting(classHighlighter),
     copyButton(t('copyCode'), t('codeCopied')),
@@ -229,6 +353,17 @@ export default function VisualEditor({
           }),
         ]}
       />
+      {open && tagMenu && (
+        <TagMenu
+          id={tagMenuId}
+          options={tagOptions}
+          active={tagMenu.active}
+          x={tagMenu.x}
+          y={tagMenu.y}
+          onActive={(index) => setTagMenu({ ...tagMenu, active: index })}
+          onPick={(option) => pickTag(option.name)}
+        />
+      )}
     </div>
   );
 }

@@ -28,6 +28,12 @@ describe('normaliseEditorMarkdown', () => {
     for (const markdown of unchanged) expect(normaliseEditorMarkdown(markdown)).toBe(markdown);
   });
 
+  it('drops the escape the visual editor puts before a #tag', () => {
+    expect(
+      normaliseEditorMarkdown('\\#idea and \\#two\n- \\#item\n\\# heading\n```\n\\#kept\n```'),
+    ).toBe('#idea and #two\n- #item\n\\# heading\n```\n\\#kept\n```');
+  });
+
   it('never touches fenced code', () => {
     const code = '```\nkeep&#x20;\n&#x20;this\n```\nafter&#x20;';
     expect(normaliseEditorMarkdown(code)).toBe('```\nkeep&#x20;\n&#x20;this\n```\nafter');

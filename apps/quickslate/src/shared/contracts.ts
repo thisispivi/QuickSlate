@@ -58,6 +58,7 @@ export const bootstrapSchema = z.object({
   folders: z.array(folderSchema),
   tags: z.array(z.string()),
   noteCounts: z.record(uuid, z.number().int().nonnegative()).default({}),
+  tagCounts: z.record(z.string(), z.number().int().nonnegative()).default({}),
 });
 export const noteSortSchema = z.enum(['modified', 'created', 'name']);
 export type NoteSort = z.infer<typeof noteSortSchema>;

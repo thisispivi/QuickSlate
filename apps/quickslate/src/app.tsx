@@ -874,6 +874,10 @@ function Workspace({
   useEffect(() => {
     if (splitNote?.deletedAt) setSplitId(null);
   }, [splitNote?.deletedAt]);
+  const tagCounts = {
+    ...Object.fromEntries(data.tags.map((tag) => [tag, 0])),
+    ...data.tagCounts,
+  };
   const folderTrail: Folder[] = [];
   for (
     let folder = data.folders.find((item) => item.id === location.folder);
@@ -1117,7 +1121,7 @@ function Workspace({
           store={store}
           status={snapshot.status}
           folders={data.folders}
-          tags={data.tags}
+          tagCounts={tagCounts}
           preferences={preferences}
           dark={dark}
           onPreferences={onPreferences}
@@ -1155,7 +1159,7 @@ function Workspace({
             store={store}
             status={snapshot.status}
             folders={data.folders}
-            tags={data.tags}
+            tagCounts={tagCounts}
             preferences={preferences}
             dark={dark}
             onPreferences={onPreferences}
