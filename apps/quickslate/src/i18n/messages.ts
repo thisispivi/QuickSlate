@@ -92,7 +92,7 @@ export const en = {
   bulkTrashed_other: '{count} notes moved to Trash',
   noteArchived: 'Note archived',
   folderKeys:
-    'Arrow keys move between folders and open or close them. F2 renames, Delete moves to Trash, Shift F10 opens folder actions.',
+    'Arrow keys move between folders and open or close them. F2 renames, Delete moves to Trash, Alt with the up or down arrow reorders, Shift F10 opens folder actions.',
   newNoteHere: 'New note here',
   newSubfolder: 'New subfolder',
   moveFolder: 'Move to…',
@@ -394,7 +394,7 @@ export const it: Record<MessageKey, string> = {
   bulkTrashed_other: '{count} note spostate nel Cestino',
   noteArchived: 'Nota archiviata',
   folderKeys:
-    'Le frecce spostano tra le cartelle e le aprono o chiudono. F2 rinomina, Canc sposta nel Cestino, Maiusc F10 apre le azioni della cartella.',
+    'Le frecce spostano tra le cartelle e le aprono o chiudono. F2 rinomina, Canc sposta nel Cestino, Alt con freccia su o giù riordina, Maiusc F10 apre le azioni della cartella.',
   tagKeys: 'Le frecce spostano tra i tag. Maiusc F10 rinomina il tag.',
   notes_other: '{count} note',
   words_one: '{count} parola',

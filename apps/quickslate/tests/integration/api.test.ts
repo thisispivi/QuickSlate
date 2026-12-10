@@ -292,6 +292,56 @@ describe.skipIf(!databaseUrl)('real PostgreSQL API', () => {
     expect((await folder(first, second)).statusCode).toBe(400);
   });
 
+  it('moves and reorders folders in one step and rejects cycles', async () => {
+    const [a, b, c, child] = [randomUUID(), randomUUID(), randomUUID(), randomUUID()];
+    const put = (id: string, name: string, parentId: string | null, position: number) =>
+      app.inject({
+        method: 'PUT',
+        url: `/api/folders/${id}`,
+        headers: headers(),
+        payload: { name, parentId, position, deletedAt: null },
+      });
+    const move = (id: string, parentId: string | null, index: number) =>
+      app.inject({
+        method: 'POST',
+        url: `/api/folders/${id}/move`,
+        headers: headers(),
+        payload: { parentId, index },
+      });
+    const parentRow = randomUUID();
+    await put(parentRow, 'Order parent', null, 0);
+    await put(a, 'Order A', parentRow, 0);
+    await put(b, 'Order B', parentRow, 1);
+    await put(c, 'Order C', parentRow, 2);
+    await put(child, 'Order child', a, 0);
+    const order = async (parentId: string) =>
+      (
+        await db.query<{ name: string }>(
+          'SELECT name FROM folders WHERE parent_id=$1 AND deleted_at IS NULL ORDER BY position,name',
+          [parentId],
+        )
+      ).rows.map((row) => row.name);
+    expect((await move(c, parentRow, 0)).statusCode).toBe(200);
+    expect(await order(parentRow)).toEqual(['Order C', 'Order A', 'Order B']);
+    expect((await move(child, parentRow, 1)).statusCode).toBe(200);
+    expect(await order(parentRow)).toEqual(['Order C', 'Order child', 'Order A', 'Order B']);
+    expect(await order(a)).toEqual([]);
+    expect((await move(b, parentRow, 99)).statusCode).toBe(200);
+    expect(await order(parentRow)).toEqual(['Order C', 'Order child', 'Order A', 'Order B']);
+    expect((await move(parentRow, a, 0)).statusCode).toBe(400);
+    expect((await move(randomUUID(), null, 0)).statusCode).toBe(404);
+    expect(
+      (
+        await app.inject({
+          method: 'POST',
+          url: `/api/folders/${a}/move`,
+          headers: headers(),
+          payload: { parentId: null, index: 0, name: 'sneaky' },
+        })
+      ).statusCode,
+    ).toBe(400);
+  });
+
   it('counts each folder’s active notes in the bootstrap', async () => {
     const folder = randomUUID();
     expect(

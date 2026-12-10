@@ -39,18 +39,7 @@ export function organisationRoutes(app: FastifyInstance, db: Database) {
     const input = folderSchema.omit({ id: true }).parse(request.body);
     return transaction(db, async (client) => {
       await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1,2))', [request.userId]);
-      if (input.parentId) {
-        const parent = await client.query(
-          'SELECT id FROM folders WHERE id=$1 AND user_id=$2 AND deleted_at IS NULL',
-          [input.parentId, request.userId],
-        );
-        if (!parent.rowCount) throw new HttpError(400, 'folderMissing');
-        const cycle = await client.query(
-          'WITH RECURSIVE parents AS (SELECT id,parent_id FROM folders WHERE id=$1 AND user_id=$3 UNION ALL SELECT f.id,f.parent_id FROM folders f JOIN parents p ON p.parent_id=f.id WHERE f.user_id=$3) SELECT id FROM parents WHERE id=$2',
-          [input.parentId, id, request.userId],
-        );
-        if (id === input.parentId || cycle.rowCount) throw new HttpError(400, 'folderCycle');
-      }
+      await checkParent(client, request.userId, id, input.parentId);
       const result = await client.query<Folder>(
         `INSERT INTO folders(id,user_id,name,parent_id,position,deleted_at) VALUES($1,$2,$3,$4,$5,$6) ON CONFLICT(id) DO UPDATE SET name=EXCLUDED.name,parent_id=EXCLUDED.parent_id,position=EXCLUDED.position,deleted_at=EXCLUDED.deleted_at WHERE folders.user_id=$2 RETURNING ${folderColumns}`,
         [id, request.userId, input.name, input.parentId, input.position, input.deletedAt],
@@ -67,6 +56,34 @@ export function organisationRoutes(app: FastifyInstance, db: Database) {
         );
       }
       return result.rows[0];
+    });
+  });
+
+  app.post('/api/folders/:id/move', async (request) => {
+    const { id } = z.object({ id: uuid }).parse(request.params);
+    const input = z
+      .object({ parentId: uuid.nullable(), index: z.number().int().min(0) })
+      .strict()
+      .parse(request.body);
+    return transaction(db, async (client) => {
+      await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1,2))', [request.userId]);
+      const folder = await client.query(
+        'SELECT id FROM folders WHERE id=$1 AND user_id=$2 AND deleted_at IS NULL FOR UPDATE',
+        [id, request.userId],
+      );
+      if (!folder.rowCount) throw new HttpError(404, 'notFound');
+      await checkParent(client, request.userId, id, input.parentId);
+      const siblings = await client.query<{ id: string }>(
+        'SELECT id FROM folders WHERE user_id=$1 AND parent_id IS NOT DISTINCT FROM $2 AND deleted_at IS NULL AND id<>$3 ORDER BY position,name',
+        [request.userId, input.parentId, id],
+      );
+      const order = siblings.rows.map((row) => row.id);
+      order.splice(Math.min(input.index, order.length), 0, id);
+      await client.query(
+        'UPDATE folders f SET parent_id=$3,position=o.position FROM unnest($2::uuid[]) WITH ORDINALITY AS o(id,position) WHERE f.id=o.id AND f.user_id=$1',
+        [request.userId, order, input.parentId],
+      );
+      return { ok: true };
     });
   });
 
@@ -138,4 +155,23 @@ export function organisationRoutes(app: FastifyInstance, db: Database) {
     );
     return result.rows[0];
   });
+}
+
+async function checkParent(
+  client: Pick<Database, 'query'>,
+  userId: string,
+  id: string,
+  parentId: string | null,
+) {
+  if (!parentId) return;
+  const parent = await client.query(
+    'SELECT id FROM folders WHERE id=$1 AND user_id=$2 AND deleted_at IS NULL',
+    [parentId, userId],
+  );
+  if (!parent.rowCount) throw new HttpError(400, 'folderMissing');
+  const cycle = await client.query(
+    'WITH RECURSIVE parents AS (SELECT id,parent_id FROM folders WHERE id=$1 AND user_id=$3 UNION ALL SELECT f.id,f.parent_id FROM folders f JOIN parents p ON p.parent_id=f.id WHERE f.user_id=$3) SELECT id FROM parents WHERE id=$2',
+    [parentId, id, userId],
+  );
+  if (id === parentId || cycle.rowCount) throw new HttpError(400, 'folderCycle');
 }
