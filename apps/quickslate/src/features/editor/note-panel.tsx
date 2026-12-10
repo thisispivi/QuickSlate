@@ -66,7 +66,7 @@ export function NotePanel({
   onBack: () => void;
   onAction: (action: string) => void;
   onNew: () => void;
-  notify: (message: string) => void;
+  notify: (message: string, undo?: () => void) => void;
 }) {
   const { t, locale } = useI18n();
   const [menu, setMenu] = useState(false);
@@ -639,9 +639,10 @@ export function NotePanel({
           noteId={note.id}
           onClose={() => setHistory(false)}
           onRestore={(revision) => {
+            const previous = { title: note.title, content: note.content };
             change({ title: revision.title, content: revision.content });
             setHistory(false);
-            notify(t('revisionRestored'));
+            notify(t('revisionRestored'), () => change(previous));
           }}
         />
       )}

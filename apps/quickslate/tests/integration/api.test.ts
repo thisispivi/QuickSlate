@@ -127,6 +127,31 @@ describe.skipIf(!databaseUrl)('real PostgreSQL API', () => {
     ).toBe(200);
   });
 
+  it('keeps the replaced content as a revision when an older version is restored', async () => {
+    const note = blankNote();
+    const save = async (content: string, baseVersion: number) => {
+      const response = await app.inject({
+        method: 'PUT',
+        url: `/api/notes/${note.id}`,
+        headers: headers(),
+        payload: { ...note, content, baseVersion, mutationId: randomUUID() },
+      });
+      expect(response.statusCode).toBe(200);
+      return response.json<SaveResult>().note.version;
+    };
+    const first = await save('original text', 0);
+    const second = await save('edited text', first);
+    await save('original text', second);
+    const revisions = await app.inject({
+      url: `/api/notes/${note.id}/revisions`,
+      headers: headers(),
+    });
+    expect(revisions.json<Revision[]>().map((revision) => revision.content)).toEqual([
+      'edited text',
+      'original text',
+    ]);
+  });
+
   it('saves, searches, preserves conflicts, revisions and idempotent replays', async () => {
     const note = blankNote();
     const firstId = randomUUID();
