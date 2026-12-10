@@ -1457,3 +1457,66 @@ test('compact mode reveals navigation from the edge and split view shows two not
   await page.setViewportSize({ width: 1400, height: 900 });
   await side.getByRole('button', { name: 'Close side note' }).click();
 });
+
+test('tags are picked from a combobox and typed inline with # autocomplete', async ({ page }) => {
+  await login(page);
+  const word = `tg${Date.now()}`;
+  const title = page.getByLabel('Give it a title, if you like');
+  const picker = page.getByRole('combobox', { name: 'Add a tag' });
+  const chips = page.locator('.note-metadata .tag-chip');
+  await page.locator('.new-note').click();
+  await title.fill(`Tagged ${word}`);
+  await picker.fill(`${word}trip`);
+  await expect(page.getByRole('option', { name: `Create “${word}trip”` })).toBeVisible();
+  await picker.press(',');
+  await expect(chips).toHaveText([`${word}trip`]);
+  await picker.evaluate((element, text) => {
+    const data = new DataTransfer();
+    data.setData('text', text);
+    element.dispatchEvent(
+      new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }),
+    );
+  }, `${word}alpha, #${word}beta`);
+  await expect(chips).toHaveText([`${word}trip`, `${word}alpha`, `${word}beta`]);
+  await picker.press('Backspace');
+  await expect(chips).toHaveText([`${word}trip`, `${word}alpha`]);
+  await expect(page.locator('datalist')).toHaveCount(0);
+  await expect(page.locator('.sync-state').first()).toContainText('Saved');
+
+  await page.reload();
+  await page.locator('.new-note').click();
+  await page.getByRole('button', { name: 'Markdown', exact: true }).click();
+  const source = page.getByRole('textbox', { name: 'Markdown', exact: true });
+  await source.pressSequentially(`Plan #${word}t`);
+  const menu = page.getByRole('listbox', { name: 'Tag suggestions' });
+  await expect(menu.getByRole('option').first()).toHaveAccessibleName(
+    new RegExp(`^${word}trip, 1 note`),
+  );
+  await expect(source).toHaveAttribute('aria-activedescendant', /.+/);
+  await source.press('Enter');
+  await expect(source).toHaveValue(`Plan #${word}trip `);
+  await expect(chips).toHaveText([`${word}trip`]);
+  await source.pressSequentially(`and #${word}inline.`);
+  await expect(chips).toHaveText([`${word}trip`, `${word}inline`]);
+  await source.fill('Plan without tags');
+  await expect(chips).toHaveCount(0);
+
+  await page.getByRole('button', { name: 'Visual', exact: true }).click();
+  const prose = page.locator('.prose-editor[contenteditable]');
+  await prose.click();
+  await page.keyboard.press('End');
+  await page.keyboard.type(` #${word}al`);
+  await expect(menu.getByRole('option').first()).toHaveAccessibleName(new RegExp(`^${word}alpha`));
+  await page.keyboard.press('Tab');
+  await expect(prose).toContainText(`#${word}alpha`);
+  await expect(chips).toHaveText([`${word}alpha`]);
+  await expect(menu).toHaveCount(0);
+  await page.keyboard.type(`#${word}`);
+  await expect(menu).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(menu).toHaveCount(0);
+  await page.waitForTimeout(300);
+  await expect(menu).toHaveCount(0);
+  await page.getByRole('button', { name: 'Markdown', exact: true }).click();
+  await expect(source).toHaveValue(new RegExp(`^Plan without tags #${word}alpha #${word}$`));
+});

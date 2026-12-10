@@ -9,7 +9,7 @@ import { folderColumns, HttpError } from './rows.js';
 
 export function organisationRoutes(app: FastifyInstance, db: Database) {
   app.get('/api/bootstrap', async (request) => {
-    const [users, folders, tags, counts] = await Promise.all([
+    const [users, folders, tags, counts, tagCounts] = await Promise.all([
       db.query<{ id: string; username: string }>('SELECT id,username FROM users WHERE id=$1', [
         request.userId,
       ]),
@@ -24,12 +24,17 @@ export function organisationRoutes(app: FastifyInstance, db: Database) {
         'SELECT folder_id AS id,count(*)::int AS count FROM notes WHERE user_id=$1 AND folder_id IS NOT NULL AND deleted_at IS NULL AND archived_at IS NULL GROUP BY folder_id',
         [request.userId],
       ),
+      db.query<{ name: string; count: number }>(
+        'SELECT tag AS name,count(*)::int AS count FROM notes, unnest(tags) AS tag WHERE user_id=$1 AND deleted_at IS NULL GROUP BY tag',
+        [request.userId],
+      ),
     ]);
     return {
       user: users.rows[0],
       folders: folders.rows,
       tags: tags.rows.map((tag) => tag.name),
       noteCounts: Object.fromEntries(counts.rows.map((row) => [row.id, row.count])),
+      tagCounts: Object.fromEntries(tagCounts.rows.map((row) => [row.name, row.count])),
     };
   });
 

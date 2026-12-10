@@ -91,6 +91,8 @@ export const en = {
   folderKeys:
     'Arrow keys move between folders and open or close them. F2 renames, Delete moves to Trash, Alt with the up or down arrow reorders, Shift F10 opens folder actions.',
   newNoteHere: 'New note here',
+  tagSuggestions: 'Tag suggestions',
+  createTag: 'Create “{name}”',
   openTabs: 'Open notes',
   newTab: 'New note in a new tab',
   closeTab: 'Close',
@@ -598,6 +600,8 @@ export const it: Record<MessageKey, string> = {
   folderExport: 'Esporta cartella',
   folderRestored: 'Cartella ripristinata',
   newNoteHere: 'Nuova nota qui',
+  tagSuggestions: 'Suggerimenti di tag',
+  createTag: 'Crea “{name}”',
   openTabs: 'Note aperte',
   newTab: 'Nuova nota in una nuova scheda',
   closeTab: 'Chiudi',

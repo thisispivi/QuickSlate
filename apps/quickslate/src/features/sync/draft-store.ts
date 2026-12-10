@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { noteSchema, saveResultSchema, blankNote } from '../../shared/contracts.js';
 import type { Note, NoteFields, SaveResult } from '../../shared/contracts.js';
 import { api, ApiError } from './api.js';
+import { syncInlineTags } from '../../shared/inline-tags.js';
 
 const draftSchema = z.object({
   key: z.string(),
@@ -136,7 +137,16 @@ export function createDraftStore(userId: string) {
   function edit(note: Note, fields: Partial<NoteFields>) {
     const ownKey = `${tabId}:${note.id}`;
     const own = drafts.get(ownKey);
-    const next = { ...note, ...fields, updatedAt: new Date().toISOString() };
+    const tags =
+      fields.content === undefined
+        ? fields.tags
+        : syncInlineTags(note.content, fields.content, fields.tags ?? note.tags);
+    const next = {
+      ...note,
+      ...fields,
+      ...(tags ? { tags } : {}),
+      updatedAt: new Date().toISOString(),
+    };
     const draft: Draft = {
       key: ownKey,
       note: next,

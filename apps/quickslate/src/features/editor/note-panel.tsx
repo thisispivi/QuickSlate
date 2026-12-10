@@ -9,7 +9,6 @@ import {
   DotsThreeIcon,
   PaperclipIcon,
   ClockCounterClockwiseIcon,
-  HashIcon,
   XIcon,
   LinkIcon,
   CheckIcon,
@@ -40,6 +39,8 @@ import { Select } from '../../components/select';
 import { folderOptions } from '../notes/folder-options';
 import { HistoryDialog } from './history-dialog';
 import { EditorSkeleton } from './editor-skeleton';
+import { TagPicker } from './tag-picker';
+import { caretPoint, rankTags, tagQuery, TagMenu } from './tag-menu';
 import { ExportDialog } from './export-dialog';
 import { DeleteForeverDialog } from '../notes/delete-forever-dialog';
 
@@ -66,7 +67,6 @@ export function NotePanel({
   store,
   status,
   folders,
-  tags,
   preferences,
   dark,
   onPreferences,
@@ -78,12 +78,12 @@ export function NotePanel({
   tabsButton,
   overlay,
   onClose,
+  tagCounts,
 }: {
   note: Note | null;
   store: DraftStore;
   status: SyncStatus;
   folders: Folder[];
-  tags: string[];
   preferences: Preferences;
   dark: boolean;
   onPreferences: (changes: Partial<Preferences>) => void;
@@ -95,9 +95,9 @@ export function NotePanel({
   tabsButton?: ReactNode;
   overlay?: ReactNode;
   onClose?: () => void;
+  tagCounts: Record<string, number>;
 }) {
   const Root = onClose ? 'section' : 'main';
-  const suggestions = useId();
   const { t, locale } = useI18n();
   const [menu, setMenu] = useState(false);
   const [history, setHistory] = useState(false);
@@ -108,7 +108,15 @@ export function NotePanel({
   const [removing, setRemoving] = useState<Attachment | null>(null);
   const [linkQuery, setLinkQuery] = useState<string | null>(null);
   const [links, setLinks] = useState<z.infer<typeof listSchema>['notes']>([]);
-  const [tagValue, setTagValue] = useState('');
+  const [tagMenu, setTagMenu] = useState<{
+    query: string;
+    caret: number;
+    active: number;
+    x: number;
+    y: number;
+  } | null>(null);
+  const tagMenuId = useId();
+  const dismissedTag = useRef<{ start: number; query: string } | null>(null);
   const input = useRef<HTMLInputElement>(null);
   const menuButton = useRef<HTMLButtonElement>(null);
   const menuId = useId();
@@ -130,6 +138,35 @@ export function NotePanel({
   useEffect(() => {
     sourceFocused.current = false;
   }, [noteId]);
+  const tagOptions = tagMenu ? rankTags(tagMenu.query, tagCounts) : [];
+  const updateTagMenu = (area: HTMLTextAreaElement) => {
+    const caret = area.selectionStart;
+    const query = area.selectionEnd === caret ? tagQuery(area.value.slice(0, caret)) : null;
+    const skip = dismissedTag.current;
+    if (query !== null && skip?.start === caret - query.length - 1 && skip.query === query) return;
+    dismissedTag.current = null;
+    if (query === null) {
+      setTagMenu(null);
+      return;
+    }
+    const point = caretPoint(area, caret - query.length - 1);
+    setTagMenu((current) => ({
+      query,
+      caret,
+      active: current?.query === query ? current.active : 0,
+      ...point,
+    }));
+  };
+  const insertTag = (area: HTMLTextAreaElement, name: string) => {
+    if (!tagMenu) return;
+    const start = tagMenu.caret - tagMenu.query.length - 1;
+    const text = `#${name} `;
+    change({
+      content: area.value.slice(0, start) + text + area.value.slice(tagMenu.caret),
+    });
+    setTagMenu(null);
+    requestAnimationFrame(() => area.setSelectionRange(start + text.length, start + text.length));
+  };
   const change = (fields: Partial<NoteFields>) => {
     const current = currentNote.current;
     if (current && !current.deletedAt) store.edit(current, fields);
@@ -483,43 +520,12 @@ export function NotePanel({
               ]}
             />
             <span className="metadata-divider" />
-            <div className="note-tags">
-              {note.tags.map((tag) => (
-                <span className="tag-chip" key={tag}>
-                  <HashIcon />
-                  {tag}
-                  <button
-                    aria-label={t('removeTag', { name: tag })}
-                    onClick={() => change({ tags: note.tags.filter((item) => item !== tag) })}
-                  >
-                    <XIcon />
-                  </button>
-                </span>
-              ))}
-              <input
-                className="tag-input"
-                list={suggestions}
-                aria-label={t('addTag')}
-                placeholder={`+ ${t('addTag')}`}
-                value={tagValue}
-                maxLength={60}
-                onChange={(event) => setTagValue(event.target.value)}
-                onKeyDown={(event) => {
-                  if (event.key === 'Enter' && tagValue.trim()) {
-                    event.preventDefault();
-                    change({ tags: [...new Set([...note.tags, tagValue.trim()])].slice(0, 50) });
-                    setTagValue('');
-                  }
-                }}
-              />
-              <datalist id={suggestions}>
-                {tags
-                  .filter((tag) => !note.tags.includes(tag))
-                  .map((tag) => (
-                    <option key={tag} value={tag} />
-                  ))}
-              </datalist>
-            </div>
+            <TagPicker
+              tags={note.tags}
+              counts={tagCounts}
+              disabled={Boolean(note.deletedAt)}
+              onChange={(next) => change({ tags: next })}
+            />
           </div>
         </div>
         {preferences.mode === 'markdown' ? (
@@ -533,18 +539,65 @@ export function NotePanel({
             readOnly={Boolean(note.deletedAt)}
             autoFocus={note.version === 0}
             spellCheck={false}
+            aria-controls={tagMenu ? tagMenuId : undefined}
+            aria-activedescendant={tagMenu ? `${tagMenuId}-${tagMenu.active}` : undefined}
             onFocus={() => {
               sourceFocused.current = true;
             }}
+            onBlur={() => setTagMenu(null)}
+            onKeyUp={(event) => {
+              if (!['ArrowUp', 'ArrowDown', 'Enter', 'Tab', 'Escape'].includes(event.key))
+                updateTagMenu(event.currentTarget);
+            }}
+            onClick={(event) => updateTagMenu(event.currentTarget)}
+            onKeyDown={(event) => {
+              if (!tagMenu || !tagOptions.length) return;
+              if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+                event.preventDefault();
+                const step = event.key === 'ArrowDown' ? 1 : -1;
+                setTagMenu({
+                  ...tagMenu,
+                  active: (tagMenu.active + step + tagOptions.length) % tagOptions.length,
+                });
+              } else if (event.key === 'Enter' || event.key === 'Tab') {
+                const option = tagOptions[tagMenu.active];
+                if (!option) return;
+                event.preventDefault();
+                insertTag(event.currentTarget, option.name);
+              } else if (event.key === 'Escape') {
+                event.preventDefault();
+                event.stopPropagation();
+                dismissedTag.current = {
+                  start: tagMenu.caret - tagMenu.query.length - 1,
+                  query: tagMenu.query,
+                };
+                setTagMenu(null);
+              }
+            }}
             onChange={(event) => {
               change({ content: event.target.value });
+              updateTagMenu(event.target);
               if (event.target.value.slice(0, event.target.selectionStart).endsWith('[[')) {
                 fromMarker.current = true;
                 setLinkQuery('');
               }
             }}
           />
-        ) : (
+        ) : null}
+        {preferences.mode === 'markdown' && tagMenu && tagOptions.length > 0 && (
+          <TagMenu
+            id={tagMenuId}
+            options={tagOptions}
+            active={tagMenu.active}
+            x={tagMenu.x}
+            y={tagMenu.y}
+            onActive={(active) => setTagMenu({ ...tagMenu, active })}
+            onPick={(option) => {
+              if (source.current) insertTag(source.current, option.name);
+            }}
+          />
+        )}
+        {preferences.mode === 'markdown' ? null : (
           <Suspense fallback={<EditorSkeleton />}>
             <VisualEditor
               key={note.id}
@@ -568,6 +621,7 @@ export function NotePanel({
                 }
               }}
               readOnly={Boolean(note.deletedAt)}
+              tagCounts={tagCounts}
               autoFocus={note.version === 0}
               dark={dark}
             />
