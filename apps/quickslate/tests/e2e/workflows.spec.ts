@@ -915,3 +915,75 @@ test('back and forward move between notes and views, and changes can be undone',
   await expect(source).toHaveValue('one, edited');
   await expect(page.locator('.sync-state')).toHaveText('Saved');
 });
+
+test('motion stays quiet: no list replay, delayed tooltips, an editor skeleton without layout shift', async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    const target = window as unknown as { layoutShift: number };
+    target.layoutShift = 0;
+    new PerformanceObserver((list) => {
+      for (const entry of list.getEntries()) {
+        const shift = entry as unknown as { value: number; sources: { node?: Node }[] };
+        const inEditor = shift.sources.some(
+          (source) =>
+            source.node instanceof Element &&
+            source.node.closest('.editor-panel') &&
+            !source.node.closest('.sync-state'),
+        );
+        if (inEditor) target.layoutShift += shift.value;
+      }
+    }).observe({ type: 'layout-shift', buffered: true });
+  });
+  await page.route('**/assets/visual-editor-*.js', async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 800));
+    await route.continue();
+  });
+  await login(page);
+  await page.evaluate(() => {
+    (window as unknown as { layoutShift: number }).layoutShift = 0;
+  });
+  await page.locator('.new-note').click();
+  const toggle = page.getByRole('button', { name: 'Visual', exact: true });
+  if ((await toggle.getAttribute('aria-pressed')) !== 'true') await toggle.click();
+  await expect(page.locator('.skeleton-toolbar')).toBeVisible();
+  await expect(page.locator('.mdxeditor')).toBeVisible();
+  expect(
+    await page.evaluate(() => (window as unknown as { layoutShift: number }).layoutShift),
+  ).toBeLessThan(0.01);
+  await expect(page.locator('.note-row.is-new')).toHaveCount(1);
+  const rowAnimations = () =>
+    page.evaluate(
+      () =>
+        document
+          .getAnimations()
+          .filter(
+            (animation) =>
+              animation.effect instanceof KeyframeEffect &&
+              animation.effect.target instanceof Element &&
+              animation.effect.target.closest('.note-row'),
+          ).length,
+    );
+  await page.locator('.main-navigation').getByRole('button', { name: 'All notes' }).click();
+  await expect(page.locator('.list-heading h1')).toHaveText('All notes');
+  await expect(page.locator('.note-row').first()).toBeVisible();
+  expect(await rowAnimations()).toBe(0);
+  const history = page.getByRole('button', { name: 'Version history', exact: true });
+  await page.mouse.move(0, 0);
+  await page.waitForTimeout(500);
+  await history.hover();
+  await page.waitForTimeout(200);
+  await expect(page.getByRole('tooltip')).toHaveCount(0);
+  await expect(page.getByRole('tooltip')).toHaveText('Version history');
+  await page.mouse.move(0, 0);
+  await page.waitForTimeout(500);
+  await page.getByRole('button', { name: 'More actions', exact: true }).focus();
+  await expect(page.getByRole('tooltip')).toHaveText('More actions', { timeout: 300 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.locator('.main-navigation').getByRole('button', { name: 'Inbox' }).click();
+  await expect(page.locator('.list-heading h1')).toHaveText('Inbox');
+  await expect(page.locator('.loading-state')).toHaveCount(0);
+  await page.locator('.new-note').click();
+  await expect(page.locator('.note-row.is-new').first()).toBeVisible();
+  expect(await page.evaluate(() => document.getAnimations().length)).toBe(0);
+});
