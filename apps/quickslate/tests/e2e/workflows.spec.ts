@@ -8,6 +8,13 @@ const password = process.env.E2E_PASSWORD ?? 'verification-password-only';
 
 let cookies: Cookie[] = [];
 
+async function newFolder(page: Page, name: string) {
+  await page.getByRole('button', { name: 'New folder', exact: true }).click();
+  await page.getByLabel('Folder name').fill(name);
+  await page.getByLabel('Folder name').press('Enter');
+  await expect(page.getByRole('treeitem', { name, exact: true })).toBeFocused();
+}
+
 async function login(page: Page) {
   await page.context().addCookies(cookies);
   await page.goto('/');
@@ -55,14 +62,12 @@ test('capture, reload, search, organise, revision, archive and Trash', async ({ 
     .fill('# A useful thought\n\nSecond saved version.');
   await expect(page.locator('.sync-state')).toHaveText('Saved');
   const folderName = `Projects ${title}`;
-  await page.getByRole('button', { name: 'New folder', exact: true }).click();
-  await page.getByLabel('Folder name').fill(folderName);
-  await page.getByRole('button', { name: 'Create', exact: true }).click();
+  await newFolder(page, folderName);
   await page.getByRole('combobox', { name: 'Move to folder', exact: true }).click();
   await page.getByRole('option', { name: folderName }).click();
   await page
     .locator('.sidebar-scroll')
-    .getByRole('button', { name: folderName, exact: true })
+    .getByRole('treeitem', { name: folderName, exact: true })
     .click();
   await page
     .locator('.note-list-panel .list-heading')
@@ -425,11 +430,11 @@ test('dialogs focus their first field and return focus to the opener', async ({ 
   await expect(page.getByRole('combobox', { name: /^Find notes/ })).toHaveValue('theme');
   await page.keyboard.press('Escape');
   await expect(page.getByRole('dialog')).toHaveCount(0);
-  const newFolder = page.getByRole('button', { name: 'New folder', exact: true });
-  await newFolder.click();
+  const newFolderButton = page.getByRole('button', { name: 'New folder', exact: true });
+  await newFolderButton.click();
   await expect(page.getByLabel('Folder name')).toBeFocused();
   await page.keyboard.press('Escape');
-  await expect(newFolder).toBeFocused();
+  await expect(newFolderButton).toBeFocused();
   await expect(page.locator('dialog')).toHaveCount(0);
   const settings = page.getByRole('button', { name: 'Settings', exact: true });
   await settings.click();
@@ -646,9 +651,7 @@ test('search finds filed notes from any view and can be limited to a folder', as
   const filed = `Filed ${word}`;
   await newMarkdownNote(page, filed, `${word} lives in a folder`);
   const folderName = `Scope ${word}`;
-  await page.getByRole('button', { name: 'New folder', exact: true }).click();
-  await page.getByLabel('Folder name').fill(folderName);
-  await page.getByRole('button', { name: 'Create', exact: true }).click();
+  await newFolder(page, folderName);
   await page.getByRole('combobox', { name: 'Move to folder', exact: true }).click();
   await page.getByRole('option', { name: folderName }).click();
   await expect(page.locator('.sync-state')).toHaveText('Saved');
@@ -662,7 +665,7 @@ test('search finds filed notes from any view and can be limited to a folder', as
   await page.locator('#note-search').fill('');
   await page
     .locator('.sidebar-scroll')
-    .getByRole('button', { name: folderName, exact: true })
+    .getByRole('treeitem', { name: folderName, exact: true })
     .click();
   await page.locator('#note-search').fill(word);
   await expect(list.getByText(`Loose ${word}`)).toBeVisible();
@@ -759,29 +762,29 @@ test('keyboard users reach every area quickly and assistive technology hears nam
   for (const name of ['Alpha', 'Beta', 'Gamma'])
     await newMarkdownNote(page, `${name} ${word}`, `${name} body`);
   for (const name of [`Folder one ${word}`, `Folder two ${word}`]) {
-    await page.getByRole('button', { name: 'New folder', exact: true }).click();
-    await page.getByLabel('Folder name').fill(name);
-    await page.getByRole('button', { name: 'Create', exact: true }).click();
+    await newFolder(page, name);
   }
   await page.getByRole('combobox', { name: 'Move to folder', exact: true }).click();
   await page.getByRole('option', { name: `Folder two ${word}` }).click();
   await expect(page.locator('.sync-state')).toHaveText('Saved');
   const tree = page.locator('.folder-tree');
   await expect(tree.locator('[tabindex="0"]')).toHaveCount(1);
-  await expect(
-    tree.locator('.folder-row', { hasText: `Folder two ${word}` }).locator('.folder-count'),
-  ).toHaveAttribute('aria-label', '1 note');
-  const first = tree.getByRole('button', { name: `Folder one ${word}`, exact: true });
+  await expect(tree.getByRole('treeitem', { name: `Folder two ${word}` })).toHaveAttribute(
+    'aria-description',
+    /^1 note\. /,
+  );
+  const first = tree.getByRole('treeitem', { name: `Folder one ${word}`, exact: true });
   await first.focus();
   await page.keyboard.press('ArrowDown');
   await expect(first).not.toBeFocused();
-  await expect(tree.locator('.folder-label:focus')).toHaveCount(1);
+  await expect(tree.locator('[role="treeitem"]:focus')).toHaveCount(1);
   await page.keyboard.press('ArrowUp');
   await expect(first).toBeFocused();
   await page.keyboard.press('Shift+F10');
-  await expect(page.getByRole('dialog')).toBeVisible();
+  await expect(page.getByRole('menuitem', { name: 'New note here' })).toBeFocused();
   await page.keyboard.press('Escape');
-  await expect(page.getByRole('dialog')).toBeHidden();
+  await expect(page.getByRole('menu')).toBeHidden();
+  await expect(first).toBeFocused();
   await page.locator('.main-navigation').getByRole('button', { name: 'Inbox' }).click();
   await page.locator('#note-search').fill(word);
   const list = page.getByRole('listbox', { name: 'Inbox' });
@@ -1003,9 +1006,7 @@ test('the quick switcher opens notes, folders, tags and views by name', async ({
   await page.getByRole('combobox', { name: 'Add a tag', exact: true }).fill(word);
   await page.getByRole('combobox', { name: 'Add a tag', exact: true }).press('Enter');
   await expect(page.locator('.sync-state')).toHaveText('Saved');
-  await page.getByRole('button', { name: 'New folder', exact: true }).click();
-  await page.getByLabel('Folder name').fill(`Plans ${word}`);
-  await page.getByRole('button', { name: 'Create', exact: true }).click();
+  await newFolder(page, `Plans ${word}`);
   await page.keyboard.press('Control+k');
   await expect(page.getByRole('group', { name: 'Recent notes' })).toContainText(
     `Quarterly plan ${word}`,
@@ -1081,4 +1082,63 @@ test('menus, commands and settings carry decorative icons next to their labels',
   await expect(move).toBeVisible();
   await expect(move.locator('.bulk-label')).toHaveText('Move');
   expect(await unlabelled()).toEqual([]);
+});
+
+test('folders behave like an Explorer tree with inline rename and a context menu', async ({
+  page,
+}) => {
+  await login(page);
+  const word = `tree${Date.now()}`;
+  const tree = page.getByRole('tree', { name: 'Folders' });
+  const item = (name: string) => tree.getByRole('treeitem', { name, exact: true });
+  await newFolder(page, `Work ${word}`);
+  await newFolder(page, `Home ${word}`);
+  await page.getByRole('button', { name: 'New folder', exact: true }).click();
+  await page.getByLabel('Folder name').fill(`work ${word}`);
+  await page.getByLabel('Folder name').press('Enter');
+  await expect(page.getByRole('alert')).toHaveText('A folder with this name is already here.');
+  await page.getByLabel('Folder name').press('Escape');
+  await expect(page.getByLabel('Folder name')).toHaveCount(0);
+
+  await item(`Work ${word}`).click({ button: 'right' });
+  await page.getByRole('menuitem', { name: 'New subfolder' }).click();
+  await page.getByLabel('Folder name').fill(`Projects ${word}`);
+  await page.getByLabel('Folder name').press('Enter');
+  await expect(item(`Projects ${word}`)).toBeFocused();
+  await expect(item(`Projects ${word}`)).toHaveAttribute('aria-level', '2');
+  await expect(item(`Work ${word}`)).toHaveAttribute('aria-expanded', 'true');
+
+  await page.keyboard.press('F2');
+  await page.getByLabel('Folder name').fill(`Plans ${word}`);
+  await page.getByLabel('Folder name').press('Enter');
+  await expect(item(`Plans ${word}`)).toBeFocused();
+  await page.keyboard.press('ArrowLeft');
+  await expect(item(`Work ${word}`)).toBeFocused();
+  await page.keyboard.press('ArrowLeft');
+  await expect(item(`Work ${word}`)).toHaveAttribute('aria-expanded', 'false');
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('ArrowRight');
+  await expect(item(`Plans ${word}`)).toBeFocused();
+
+  await page.keyboard.press('Shift+F10');
+  await page.getByRole('menuitem', { name: 'Move to…' }).click();
+  await page.getByRole('combobox', { name: 'Parent folder' }).click();
+  await page.getByRole('option', { name: `Home ${word}` }).click();
+  await page.getByRole('button', { name: 'Apply changes', exact: true }).click();
+  await expect(item(`Plans ${word}`)).toHaveAttribute('aria-level', '2');
+  await expect(item(`Home ${word}`)).toHaveAttribute('aria-expanded', 'true');
+
+  await item(`Plans ${word}`).click({ button: 'right' });
+  await page.getByRole('menuitem', { name: 'New note here' }).click();
+  await expect(page.getByRole('combobox', { name: 'Move to folder', exact: true })).toContainText(
+    `Plans ${word}`,
+  );
+
+  await item(`Home ${word}`).focus();
+  await page.keyboard.press('Delete');
+  await expect(item(`Home ${word}`)).toHaveCount(0);
+  await expect(page.locator('.toast')).toContainText('Folder moved to Trash');
+  await page.locator('.toast').getByRole('button', { name: 'Undo' }).click();
+  await expect(item(`Home ${word}`)).toBeVisible();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
 });

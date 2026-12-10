@@ -1,68 +1,43 @@
 import { useState } from 'react';
-import { ExportIcon, FolderIcon, FoldersIcon, TrashIcon, WarningIcon } from '@phosphor-icons/react';
+import { FolderIcon, FoldersIcon, TrashIcon, WarningIcon } from '@phosphor-icons/react';
 import { Dialog } from '../../components/dialog';
 import { Select } from '../../components/select';
 import { folderOptions } from './folder-options';
-import { folderSchema } from '../../shared/contracts';
 import type { Folder } from '../../shared/contracts';
 import { useI18n, errorKey } from '../../i18n/context';
 import { api, okSchema } from '../sync/api';
 
-export function FolderDialog({
+export function MoveFolderDialog({
   folder,
   folders,
   onClose,
-  onChanged,
+  onMove,
 }: {
-  folder: Folder | null;
+  folder: Folder;
   folders: Folder[];
   onClose: () => void;
-  onChanged: () => void;
+  onMove: (folder: Folder) => Promise<void>;
 }) {
   const { t } = useI18n();
   const [error, setError] = useState('');
-  const [confirm, setConfirm] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [parentId, setParentId] = useState(folder?.parentId ?? '');
-  const excluded = new Set(folder ? [folder.id] : []);
+  const [parentId, setParentId] = useState(folder.parentId ?? '');
+  const excluded = new Set([folder.id]);
   for (let i = 0; i < folders.length; i++)
     for (const child of folders)
       if (child.parentId && excluded.has(child.parentId)) excluded.add(child.id);
-  const save = (input: Folder) => {
-    setBusy(true);
-    void api(`/folders/${input.id}`, folderSchema, { method: 'PUT', body: JSON.stringify(input) })
-      .then(() => {
-        onChanged();
-        onClose();
-      })
-      .catch((error: unknown) => setError(t(errorKey(error))))
-      .finally(() => setBusy(false));
-  };
   return (
-    <Dialog title={t(folder ? 'folderActions' : 'newFolder')} onClose={onClose}>
+    <Dialog title={`${t('moveFolder')} ${folder.name}`} onClose={onClose}>
       <form
         onSubmit={(event) => {
           event.preventDefault();
-          const name = new FormData(event.currentTarget).get('name');
-          save({
-            id: folder?.id ?? crypto.randomUUID(),
-            name: typeof name === 'string' ? name : '',
-            parentId: parentId || null,
-            position: folder?.position ?? folders.length,
-            deletedAt: folder?.deletedAt ?? null,
-          });
+          setBusy(true);
+          onMove({ ...folder, parentId: parentId || null })
+            .then(onClose)
+            .catch((caught: unknown) => setError(t(errorKey(caught))))
+            .finally(() => setBusy(false));
         }}
       >
-        <label>
-          {t('folderName')}
-          <input
-            name="name"
-            defaultValue={folder?.name ?? ''}
-            required
-            maxLength={100}
-            data-autofocus
-          />
-        </label>
         <label>
           {t('parentFolder')}
           <Select
@@ -72,9 +47,9 @@ export function FolderDialog({
             options={[
               { value: '', label: t('topLevel'), icon: <FoldersIcon /> },
               ...folderOptions(folders, (item) => !item.deletedAt && !excluded.has(item.id)).map(
-                ({ folder, depth }) => ({
-                  value: folder.id,
-                  label: folder.name,
+                ({ folder: option, depth }) => ({
+                  value: option.id,
+                  label: option.name,
                   depth,
                   icon: <FolderIcon />,
                 }),
@@ -91,37 +66,11 @@ export function FolderDialog({
           <button type="button" data-dialog-close>
             {t('cancel')}
           </button>
-          <button className="primary" disabled={busy}>
-            {t(folder ? 'saveChanges' : 'create')}
+          <button className="primary" disabled={busy} data-autofocus>
+            {t('saveChanges')}
           </button>
         </div>
       </form>
-      {folder && (
-        <div className="dialog-danger">
-          {confirm ? (
-            <>
-              <p>{t('folderTrashHint')}</p>
-              <button
-                className="danger-button"
-                onClick={() => save({ ...folder, deletedAt: new Date().toISOString() })}
-                disabled={busy}
-              >
-                <TrashIcon aria-hidden />
-                {t('confirm')}
-              </button>
-            </>
-          ) : (
-            <button className="text-button danger" onClick={() => setConfirm(true)}>
-              <TrashIcon aria-hidden />
-              {t('deleteFolder')}
-            </button>
-          )}
-          <a className="text-button" href={`/api/export?folder=${folder.id}`} download>
-            <ExportIcon aria-hidden />
-            {t('folderExport')}
-          </a>
-        </div>
-      )}
     </Dialog>
   );
 }
