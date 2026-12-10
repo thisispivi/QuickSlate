@@ -35,7 +35,7 @@ Record each exit code and the unit test count. Compare against the previous run 
 
 `docs/DEVELOPMENT.md` starts PostgreSQL with `docker compose -f compose.yml -f compose.test.yml up -d postgres`, which publishes it on `127.0.0.1:15432`. That command uses the default Compose project (`name: quickslate`) and `POSTGRES_PATH` (default `./data/postgres`), the same ones a real deployment in this directory uses. Before running it, ask whether this checkout holds real data. If it does, stop and agree a separate project name (`-p`) and `POSTGRES_PATH` with the user rather than starting the default stack.
 
-Then create a `quickslate_test` database in that server and set `TEST_DATABASE_URL=postgres://quickslate:<password>@127.0.0.1:15432/quickslate_test`. Do not print the password; read it into the variable without echoing it. CI uses its own `postgres:18-alpine` service instead.
+Then create a `quickslate_test` database in that server and set `TEST_DATABASE_URL=postgres://quickslate:<password>@127.0.0.1:15432/quickslate_test`. Do not print the password; read it into the variable without echoing it. CI uses its own `postgres:19-alpine` service instead.
 
 ## End-to-end and container
 

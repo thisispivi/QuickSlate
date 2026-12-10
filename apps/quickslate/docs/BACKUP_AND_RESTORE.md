@@ -28,4 +28,18 @@ Replace the archive name with an actual file in your backup directory. The sidec
 
 For a new host: copy the repository or build image, create a new `.env` with the correct origin and new database password, copy the archive and checksum into `BACKUP_PATH`, start only PostgreSQL (`docker compose up -d postgres`), run the restore command above, and start the remaining services. Account credentials come from the restored database, not the new setup token.
 
+## Upgrading from 1.x to 2.0 (PostgreSQL 18 to 19)
+
+Version 2.0 runs PostgreSQL 19, which cannot open a PostgreSQL 18 data directory. The PostgreSQL 19 container refuses to start while the old cluster is still inside `POSTGRES_PATH` (default `./data/postgres`), so move it aside and carry your data over with a backup and a restore:
+
+1. On 1.x, create a backup with the command above and check that the archive and its `.sha256` file are in `BACKUP_PATH`.
+2. Stop everything with `docker compose down`, update the repository to 2.0, and rebuild with `docker compose build`.
+3. Rename the folder `POSTGRES_PATH` points to, for example `./data/postgres` to `./data/postgres-18`, and leave `POSTGRES_PATH` unchanged so the new server starts in an empty folder.
+4. Start only the new database: `docker compose up -d postgres`.
+5. Restore the archive from step 1 with the restore command above.
+6. Start the remaining services with `docker compose up -d`, sign in, and check your notes and attachments.
+7. Once you are satisfied, delete the renamed folder from step 3.
+
+To start over without your data, skip the backup and restore: run `docker compose down`, update, delete or rename the `POSTGRES_PATH` folder, run `docker compose up -d --build`, and create the account again with `SETUP_TOKEN`.
+
 After recovery, sign in, open notes and attachments, inspect revision history, and create a fresh backup. Test recovery periodically using a separate Compose project and empty data paths. Do not test destructive restoration against your only copy.
