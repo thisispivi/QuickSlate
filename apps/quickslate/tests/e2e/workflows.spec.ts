@@ -415,7 +415,7 @@ test('desktop and mobile visual review, dark theme, Italian and commands', async
   await page.getByRole('option', { name: 'English (UK)' }).click();
   await page.getByRole('button', { name: 'Light', exact: true }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Close', exact: true }).click();
-  await page.getByRole('button', { name: 'Hide navigation', exact: true }).click();
+  await page.getByRole('button', { name: 'Compact mode', exact: true }).click();
   await page.screenshot({ path: 'test-results/mobile-list.png', fullPage: true });
   await expect(page.locator('body')).toHaveJSProperty('scrollWidth', 390);
   await page.locator('.mobile-capture').click();
@@ -1387,4 +1387,66 @@ test('notes open in tabs with preview, pin, close and reload', async ({ page, co
   await page.getByRole('menuitem', { name: 'Unpin tab' }).click();
   await page.keyboard.press('Alt+w');
   await expect(offlineTab).toHaveCount(0);
+});
+
+test('compact mode reveals navigation from the edge and split view shows two notes', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1400, height: 900 });
+  await login(page);
+  const word = `split${Date.now()}`;
+  const title = page.getByLabel('Give it a title, if you like');
+  const strip = page.getByRole('tablist', { name: 'Open notes' });
+  for (const name of ['Left', 'Right', 'Third']) {
+    await page.locator('.new-note').click();
+    await title.fill(`${name} ${word}`);
+    await expect(page.locator('.sync-state').first()).toContainText('Saved');
+  }
+
+  await page.getByRole('button', { name: 'Compact mode', exact: true }).click();
+  const sidebar = page.locator('.sidebar');
+  await expect(sidebar).toBeHidden();
+  await expect(page.locator('.note-list-panel')).toBeHidden();
+  expect((await page.locator('main.editor-panel').boundingBox())?.width).toBeGreaterThan(1300);
+  await page.mouse.move(700, 400);
+  await page.mouse.move(3, 400);
+  await expect(sidebar).toBeVisible();
+  await expect(page.locator('.note-list-panel')).toBeVisible();
+  await page.mouse.move(1100, 400);
+  await expect(sidebar).toBeHidden();
+  await page.locator('main.editor-panel').click({ position: { x: 600, y: 400 } });
+  await page.keyboard.press('Escape');
+  await page.locator('body').press('/');
+  await expect(page.locator('#note-search')).toBeFocused();
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Exit compact mode', exact: true }).click();
+  await expect(sidebar).toBeVisible();
+
+  const tab = (name: string) => strip.getByRole('tab', { name: `${name} ${word}`, exact: true });
+  await tab('Right').click({ button: 'right' });
+  await page.getByRole('menuitem', { name: 'Open to the side' }).click();
+  const side = page.getByRole('region', { name: 'Side note' });
+  await expect(side.getByLabel('Give it a title, if you like')).toHaveValue(`Right ${word}`);
+  await expect(page.locator('main').getByLabel('Give it a title, if you like')).toHaveValue(
+    `Third ${word}`,
+  );
+  await side.getByLabel('Give it a title, if you like').fill(`Right edited ${word}`);
+  await expect(strip.getByRole('tab', { name: `Right edited ${word}`, exact: true })).toBeVisible();
+  await side.getByRole('button', { name: 'Close side note' }).click();
+  await expect(side).toHaveCount(0);
+
+  await tab('Left').hover();
+  await page.mouse.down();
+  await page.mouse.move(900, 300, { steps: 5 });
+  const drop = page.locator('.split-drop');
+  await expect(drop).toBeVisible();
+  await drop.hover();
+  await page.mouse.move(1100, 400, { steps: 5 });
+  await page.mouse.up();
+  await expect(side.getByLabel('Give it a title, if you like')).toHaveValue(`Left ${word}`);
+
+  await page.setViewportSize({ width: 1100, height: 900 });
+  await expect(side).toHaveCount(0);
+  await page.setViewportSize({ width: 1400, height: 900 });
+  await side.getByRole('button', { name: 'Close side note' }).click();
 });

@@ -9,6 +9,7 @@ import {
   PushPinSlashIcon,
   TreeStructureIcon,
   XIcon,
+  SquareSplitHorizontalIcon,
 } from '@phosphor-icons/react';
 import { noteTitle } from '../../shared/contracts';
 import type { Note } from '../../shared/contracts';
@@ -32,6 +33,8 @@ export interface TabStripProps {
   onNew: () => void;
   onCopyLink: (id: string) => void;
   onReveal: (id: string) => void;
+  onDragTab: (id: string | null) => void;
+  onSplit?: (id: string) => void;
 }
 
 interface Menu {
@@ -114,6 +117,16 @@ export function TabStrip(props: TabStripProps) {
           run: () => onPin(id),
         },
         { id: 'link', label: t('copyLink'), icon: CopyIcon, run: () => props.onCopyLink(id) },
+        ...(props.onSplit
+          ? [
+              {
+                id: 'side',
+                label: t('openToSide'),
+                icon: SquareSplitHorizontalIcon,
+                run: () => props.onSplit?.(id),
+              },
+            ]
+          : []),
         {
           id: 'reveal',
           label: t('revealInTree'),
@@ -199,12 +212,14 @@ export function TabStrip(props: TabStripProps) {
               onKeyDown={(event) => keyDown(event, id)}
               onDragStart={(event) => {
                 dragged.current = id;
+                props.onDragTab(id);
                 event.dataTransfer.setData('application/quickslate-tab', id);
                 event.dataTransfer.effectAllowed = 'move';
               }}
               onDragEnd={() => {
                 dragged.current = null;
                 setDropAt(null);
+                props.onDragTab(null);
               }}
               onDragOver={(event) => {
                 if (!dragged.current) return;
