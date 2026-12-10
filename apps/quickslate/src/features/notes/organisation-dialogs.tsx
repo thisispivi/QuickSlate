@@ -43,10 +43,10 @@ export function FolderDialog({
       <form
         onSubmit={(event) => {
           event.preventDefault();
-          const data = new FormData(event.currentTarget);
+          const name = new FormData(event.currentTarget).get('name');
           save({
             id: folder?.id ?? crypto.randomUUID(),
-            name: String(data.get('name')),
+            name: typeof name === 'string' ? name : '',
             parentId: parentId || null,
             position: folder?.position ?? folders.length,
             deletedAt: folder?.deletedAt ?? null,
@@ -151,7 +151,8 @@ export function TagDialog({
       <form
         onSubmit={(event) => {
           event.preventDefault();
-          submit(String(new FormData(event.currentTarget).get('name')));
+          const name = new FormData(event.currentTarget).get('name');
+          submit(typeof name === 'string' ? name : '');
         }}
       >
         <label>

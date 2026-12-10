@@ -15,7 +15,7 @@ import { HttpError, attachmentColumns } from './rows.js';
 export function attachmentRoutes(app: FastifyInstance, db: Database, config: Config) {
   app.get('/api/notes/:id/attachments', async (request) => {
     const { id } = z.object({ id: uuid }).parse(request.params);
-    const result = await db.query(
+    const result = await db.query<Attachment>(
       `SELECT ${attachmentColumns} FROM attachments WHERE user_id=$2 AND id IN(SELECT attachment_id FROM attachment_links WHERE note_id=$1) ORDER BY created_at`,
       [id, request.userId],
     );
@@ -48,7 +48,7 @@ export function attachmentRoutes(app: FastifyInstance, db: Database, config: Con
         );
         if (!note.rowCount) throw new HttpError(404, 'notFound');
         await writeFile(join(config.UPLOAD_DIR, id), data, { flag: 'wx' });
-        const result = await client.query(
+        const result = await client.query<Attachment>(
           `INSERT INTO attachments(id,note_id,user_id,name,mime,size,checksum) VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING ${attachmentColumns}`,
           [id, noteId, request.userId, name, mime, data.length, checksum],
         );

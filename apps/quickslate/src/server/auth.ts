@@ -119,7 +119,12 @@ export async function authRoutes(app: FastifyInstance, db: Database, config: Con
   });
 
   app.get('/api/auth/sessions', async (request) => {
-    const result = await db.query(
+    const result = await db.query<{
+      current: boolean;
+      createdAt: string;
+      expiresAt: string;
+      agent: string;
+    }>(
       'SELECT id=$2 AS current, created_at AS "createdAt", expires_at AS "expiresAt", agent FROM sessions WHERE user_id=$1 AND expires_at > now() ORDER BY created_at DESC',
       [request.userId, request.sessionHash],
     );

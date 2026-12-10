@@ -88,6 +88,7 @@ export type SaveNote = z.infer<typeof saveNoteSchema>;
 export type SaveResult = z.infer<typeof saveResultSchema>;
 export type Folder = z.infer<typeof folderSchema>;
 export type Attachment = z.infer<typeof attachmentSchema>;
+export type Revision = z.infer<typeof revisionSchema>;
 export type Preferences = z.infer<typeof preferencesSchema>;
 
 export function noteTitle(note: Pick<Note, 'title' | 'content'>, untitled: string): string {

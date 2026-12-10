@@ -1,5 +1,5 @@
 import { Marked } from 'marked';
-import type { Token } from 'marked';
+import type { Token, Tokens } from 'marked';
 import { noteTitle } from '../../shared/contracts';
 import type { Note } from '../../shared/contracts';
 import { renderMermaid } from './mermaid-block';
@@ -55,7 +55,8 @@ function download(blob: Blob, name: string) {
 function dataUrl(blob: Blob) {
   return new Promise<string>((resolve, reject) => {
     const reader = new FileReader();
-    reader.onload = () => resolve(String(reader.result));
+    reader.onload = () =>
+      typeof reader.result === 'string' ? resolve(reader.result) : reject(new Error('read'));
     reader.onerror = () => reject(reader.error ?? new Error('read'));
     reader.readAsDataURL(blob);
   });
@@ -102,48 +103,51 @@ async function render(note: Note, format: ExportFormat, labels: Labels, source: 
   const diagrams = new Map<Token, string>();
   const images: Record<string, HtmlImage> = {};
   const tokens = parser.lexer(note.content);
-  await Promise.all(
-    parser.walkTokens(tokens, async (token) => {
-      if (token.type === 'code' && token.lang === 'mermaid') {
-        try {
-          if (format !== 'docx') {
-            const svg = await renderMermaid(token.text, { source });
-            diagrams.set(token, `<figure class="diagram">${svg}</figure>`);
-            return;
-          }
-          const diagram = sizedSvg(await renderMermaid(token.text, { source, htmlLabels: false }));
-          const name = `diagram-${diagrams.size + 1}.svg`;
-          const svg = new Blob([diagram.svg], { type: 'image/svg+xml' });
-          images[name] = {
-            data: new Uint8Array(await svg.arrayBuffer()),
-            fallback: new Uint8Array(await (await toPng(svg, 2)).arrayBuffer()),
-          };
-          diagrams.set(
-            token,
-            `<figure class="diagram"><img src="${name}" alt="${escape(labels.diagram)}" width="${diagram.width}" height="${diagram.height}"></figure>`,
-          );
-        } catch {
+  const visit = async (token: Token) => {
+    if (token.type === 'code' && (token as Tokens.Code).lang === 'mermaid') {
+      const { text } = token as Tokens.Code;
+      try {
+        if (format !== 'docx') {
+          const svg = await renderMermaid(text, { source });
+          diagrams.set(token, `<figure class="diagram">${svg}</figure>`);
           return;
         }
+        const diagram = sizedSvg(await renderMermaid(text, { source, htmlLabels: false }));
+        const name = `diagram-${diagrams.size + 1}.svg`;
+        const svg = new Blob([diagram.svg], { type: 'image/svg+xml' });
+        images[name] = {
+          data: new Uint8Array(await svg.arrayBuffer()),
+          fallback: new Uint8Array(await (await toPng(svg, 2)).arrayBuffer()),
+        };
+        diagrams.set(
+          token,
+          `<figure class="diagram"><img src="${name}" alt="${escape(labels.diagram)}" width="${diagram.width}" height="${diagram.height}"></figure>`,
+        );
+      } catch {
+        return;
       }
-      if (token.type === 'image') {
-        const address = new URL(token.href, window.location.origin);
-        const local = address.origin === window.location.origin;
-        if (!local && format !== 'docx') return;
-        try {
-          const response = await fetch(address, { credentials: local ? 'same-origin' : 'omit' });
-          if (!response.ok) return;
-          let blob = await response.blob();
-          if (format === 'docx' && !wordImages.has(blob.type)) blob = await toPng(blob);
-          token.href = await dataUrl(blob);
-        } catch {
-          return;
-        }
+    }
+    if (token.type === 'image') {
+      const image = token as Tokens.Image;
+      const address = new URL(image.href, window.location.origin);
+      const local = address.origin === window.location.origin;
+      if (!local && format !== 'docx') return;
+      try {
+        const response = await fetch(address, { credentials: local ? 'same-origin' : 'omit' });
+        if (!response.ok) return;
+        let blob = await response.blob();
+        if (format === 'docx' && !wordImages.has(blob.type)) blob = await toPng(blob);
+        image.href = await dataUrl(blob);
+      } catch {
+        return;
       }
-      if (token.type === 'link' && token.href.startsWith('/'))
-        token.href = new URL(token.href, window.location.origin).href;
-    }),
-  );
+    }
+    if (token.type === 'link') {
+      const link = token as Tokens.Link;
+      if (link.href.startsWith('/')) link.href = new URL(link.href, window.location.origin).href;
+    }
+  };
+  await Promise.all(parser.walkTokens(tokens, visit) as Promise<void>[]);
   parser.use({
     renderer: {
       html: ({ text }) => escape(text),
@@ -152,10 +156,8 @@ async function render(note: Note, format: ExportFormat, labels: Labels, source: 
   });
   const title = noteTitle(note, labels.untitled);
   const first = tokens.find((token) => token.type !== 'space');
-  const heading =
-    note.title.trim() && !(first?.type === 'heading' && first.text.trim() === title)
-      ? `<h1>${escape(title)}</h1>`
-      : '';
+  const firstHeading = first?.type === 'heading' ? (first as Tokens.Heading).text.trim() : null;
+  const heading = note.title.trim() && firstHeading !== title ? `<h1>${escape(title)}</h1>` : '';
   return { title, body: heading + parser.parser(tokens), images };
 }
 

@@ -59,10 +59,12 @@ export async function buildApp(config: Config, db: Database, serveStatic = true)
   });
   if (!config.TRUST_PROXY) {
     let warned = false;
-    app.addHook('onRequest', async (request) => {
-      if (warned || !request.headers['x-forwarded-for']) return;
-      warned = true;
-      app.log.warn({ event: 'untrusted_proxy', peer: request.socket.remoteAddress });
+    app.addHook('onRequest', (request, _reply, done) => {
+      if (!warned && request.headers['x-forwarded-for']) {
+        warned = true;
+        app.log.warn({ event: 'untrusted_proxy', peer: request.socket.remoteAddress });
+      }
+      done();
     });
   }
   await app.register(multipart, {

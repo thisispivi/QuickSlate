@@ -83,7 +83,7 @@ Run them from the repository root.
 | Command                 | What it does                                |
 | ----------------------- | ------------------------------------------- |
 | `pnpm dev`              | Starts the client and the API in watch mode |
-| `pnpm lint`             | ESLint                                      |
+| `pnpm lint`             | ESLint, Prettier check and Knip             |
 | `pnpm typecheck`        | TypeScript                                  |
 | `pnpm test`             | Unit tests                                  |
 | `pnpm test:integration` | Integration tests against PostgreSQL        |

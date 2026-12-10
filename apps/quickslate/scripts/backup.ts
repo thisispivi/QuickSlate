@@ -21,7 +21,7 @@ export async function command(program: string, args: string[], environment = pro
 
 export async function checksum(path: string) {
   const hash = createHash('sha256');
-  for await (const chunk of createReadStream(path)) hash.update(chunk);
+  for await (const chunk of createReadStream(path)) hash.update(chunk as Buffer);
   return hash.digest('hex');
 }
 
