@@ -225,7 +225,7 @@ export function NotePanel({
           )}
         </div>
         <div
-          className={`sync-state ${['syncError', 'storageError', 'sessionExpired'].includes(status) ? 'error' : ''}`}
+          className={`sync-state ${['syncError', 'storageError', 'sessionExpired'].includes(status) ? 'error' : status === 'offline' ? 'offline' : ''}`}
           role="status"
         >
           {status === 'saved' ? (

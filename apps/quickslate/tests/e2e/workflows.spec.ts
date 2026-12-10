@@ -153,6 +153,8 @@ test('offline edits survive reload and sync after reconnect', async ({ page, con
     .getByRole('textbox', { name: 'Markdown', exact: true })
     .fill('Written without a connection');
   await expect(page.locator('.sync-state')).toContainText('Offline');
+  await expect(page.locator('.sync-state')).toHaveClass(/\boffline\b/);
+  await expect(page.locator('.sync-state')).toHaveCSS('font-size', '12px');
   await page.reload();
   await expect(page.getByRole('textbox', { name: 'Markdown', exact: true })).toHaveValue(
     'Written without a connection',
