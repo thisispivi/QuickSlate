@@ -416,6 +416,7 @@ function Workspace({
       view: location.view,
       q: query,
       scope: scoped ? 'view' : 'all',
+      sort: preferences.sort,
     });
     if (location.folder) params.set('folder', location.folder);
     if (location.tag) params.set('tag', location.tag);
@@ -448,7 +449,7 @@ function Workspace({
       cancelled = true;
       clearTimeout(timeout);
     };
-  }, [ready, location, query, scoped, refreshCount, store]);
+  }, [ready, location, query, scoped, refreshCount, store, preferences.sort]);
   useEffect(() => {
     if (snapshot.status === 'saved') void loadOrganisation().catch(() => undefined);
   }, [snapshot.status, loadOrganisation]);
@@ -463,8 +464,17 @@ function Workspace({
     return () => clearInterval(timer);
   }, [refresh, loadOrganisation, selectedId, store]);
   const visible = useMemo(
-    () => visibleNotes(rows, snapshot.notes.values(), location, query, data.folders, scoped),
-    [rows, snapshot.notes, location, query, data.folders, scoped],
+    () =>
+      visibleNotes(
+        rows,
+        snapshot.notes.values(),
+        location,
+        query,
+        data.folders,
+        scoped,
+        preferences.sort,
+      ),
+    [rows, snapshot.notes, location, query, data.folders, scoped, preferences.sort],
   );
 
   async function trash(id: string) {
@@ -720,6 +730,13 @@ function Workspace({
     window.addEventListener('keydown', listener, { capture: true });
     return () => window.removeEventListener('keydown', listener, { capture: true });
   }, []);
+  const folderTrail: Folder[] = [];
+  for (
+    let folder = data.folders.find((item) => item.id === location.folder);
+    folder && !folderTrail.includes(folder);
+    folder = data.folders.find((item) => item.id === folder?.parentId)
+  )
+    folderTrail.unshift(folder);
   const viewTitle = location.folder
     ? (data.folders.find((folder) => folder.id === location.folder)?.name ?? t('folders'))
     : location.tag
@@ -876,6 +893,7 @@ function Workspace({
             view: location.view,
             q: query,
             scope: scoped ? 'view' : 'all',
+            sort: preferences.sort,
             offset: String(next ?? 0),
           });
           if (location.folder) params.set('folder', location.folder);
@@ -908,6 +926,20 @@ function Workspace({
             .catch((error: unknown) => notify(t(errorKey(error)), undefined, 'error'));
         }}
         onClearTrash={() => setClearingTrash(true)}
+        layout={preferences.listLayout}
+        sort={preferences.sort}
+        onLayout={(listLayout) => onPreferences({ listLayout })}
+        onSort={(sort) => onPreferences({ sort })}
+        trail={folderTrail}
+        subfolders={
+          location.folder
+            ? data.folders.filter(
+                (folder) => folder.parentId === location.folder && !folder.deletedAt,
+              )
+            : []
+        }
+        noteCounts={data.noteCounts}
+        onNavigate={navigate}
       />
       <NotePanel
         note={selectedNote}

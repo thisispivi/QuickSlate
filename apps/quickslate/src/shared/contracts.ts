@@ -60,6 +60,8 @@ export const bootstrapSchema = z.object({
   tags: z.array(z.string()),
   noteCounts: z.record(uuid, z.number().int().nonnegative()).default({}),
 });
+export const noteSortSchema = z.enum(['modified', 'created', 'name']);
+export type NoteSort = z.infer<typeof noteSortSchema>;
 export const preferencesSchema = z.object({
   theme: z.enum(['light', 'dark', 'system']).default('system'),
   locale: z.enum(['en-GB', 'it-IT']).default('en-GB'),
@@ -68,6 +70,8 @@ export const preferencesSchema = z.object({
   recentNotes: z.array(uuid).max(8).catch([]).default([]),
   collapsedFolders: z.array(uuid).default([]),
   sidebarHidden: z.boolean().default(false),
+  listLayout: z.enum(['list', 'details', 'grid']).catch('list').default('list'),
+  sort: noteSortSchema.catch('modified').default('modified'),
 });
 export const listSchema = z.object({
   notes: z.array(noteSummarySchema),

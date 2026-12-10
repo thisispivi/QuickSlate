@@ -606,6 +606,32 @@ describe.skipIf(!databaseUrl)('real PostgreSQL API', () => {
     expect(linked.rows.map((row) => row.title)).toEqual(['Linked import']);
   });
 
+  it('sorts the note list by modified, created or name', async () => {
+    const userId = "(SELECT id FROM users WHERE username='tester')";
+    const folder = randomUUID();
+    await db.query(`INSERT INTO folders(id,user_id,name) VALUES($1,${userId},'Sorted')`, [folder]);
+    const rows: [string, string, string, string][] = [
+      ['', '# Banana bread', '2026-01-01', '2026-01-05'],
+      ['Apple', 'body', '2026-01-02', '2026-01-04'],
+      ['cherry', 'body', '2026-01-03', '2026-01-06'],
+    ];
+    for (const [title, content, created, updated] of rows)
+      await db.query(
+        `INSERT INTO notes(id,user_id,title,content,folder_id,created_at,updated_at) VALUES($1,${userId},$2,$3,$4,$5,$6)`,
+        [randomUUID(), title, content, folder, created, updated],
+      );
+    const list = async (sort: string) =>
+      (await app.inject({ url: `/api/notes?folder=${folder}&sort=${sort}`, headers: headers() }))
+        .json<{ notes: { title: string; excerpt: string }[] }>()
+        .notes.map((note) => note.title || note.excerpt);
+    expect(await list('modified')).toEqual(['cherry', '# Banana bread', 'Apple']);
+    expect(await list('created')).toEqual(['cherry', 'Apple', '# Banana bread']);
+    expect(await list('name')).toEqual(['Apple', '# Banana bread', 'cherry']);
+    expect(
+      (await app.inject({ url: `/api/notes?sort=random`, headers: headers() })).statusCode,
+    ).toBe(400);
+  });
+
   it('searches every note unless the search is limited to a folder or tag', async () => {
     const userId = "(SELECT id FROM users WHERE username='tester')";
     const work = randomUUID();

@@ -1177,3 +1177,69 @@ test('folders reorder and nest by drag and drop or with Alt and the arrow keys',
   await expect.poll(order).toEqual([a, b, c]);
   await expect(item(b)).toHaveAttribute('aria-level', '2');
 });
+
+test('folder contents show a breadcrumb, subfolders, layouts and sorting', async ({ page }) => {
+  await login(page);
+  const word = `browse${Date.now()}`;
+  const tree = page.getByRole('tree', { name: 'Folders' });
+  const parent = `Parent ${word}`;
+  const child = `Child ${word}`;
+  await newFolder(page, parent);
+  await tree.getByRole('treeitem', { name: parent }).click({ button: 'right' });
+  await page.getByRole('menuitem', { name: 'New subfolder' }).click();
+  await page.getByLabel('Folder name').fill(child);
+  await page.getByLabel('Folder name').press('Enter');
+  await tree.getByRole('treeitem', { name: parent }).click();
+  for (const title of [`Beta ${word}`, `Alpha ${word}`]) {
+    await page.getByRole('button', { name: 'New note', exact: true }).first().click();
+    await page.getByLabel('Give it a title, if you like').fill(title);
+    await expect(page.locator('.sync-state')).toHaveText('Saved');
+  }
+  const crumbs = page.getByRole('navigation', { name: 'Folder path' });
+  await expect(crumbs.getByRole('heading', { name: parent })).toHaveAttribute(
+    'aria-current',
+    'page',
+  );
+  const subfolders = page.getByRole('list', { name: 'Subfolders' });
+  await subfolders.getByRole('button', { name: new RegExp(child) }).click();
+  await expect(crumbs.getByRole('heading', { name: child })).toBeVisible();
+  await crumbs.getByRole('button', { name: `Folders in ${parent}` }).click();
+  await expect(page.getByRole('menuitemradio', { name: child })).toHaveAttribute(
+    'aria-checked',
+    'true',
+  );
+  await page.keyboard.press('Escape');
+  await crumbs.getByRole('button', { name: parent, exact: true }).click();
+  await expect(crumbs.getByRole('heading', { name: parent })).toBeVisible();
+
+  const list = page.getByRole('listbox', { name: parent });
+  const titles = () => list.locator('.note-row-title span:first-child').allTextContents();
+  await expect.poll(titles).toEqual([`Alpha ${word}`, `Beta ${word}`]);
+  await page.getByRole('button', { name: 'Sort: Last modified' }).click();
+  await page.getByRole('menuitemradio', { name: 'Name' }).click();
+  await expect.poll(titles).toEqual([`Alpha ${word}`, `Beta ${word}`]);
+  await page.getByRole('button', { name: 'Sort: Name' }).click();
+  await page.getByRole('menuitemradio', { name: 'Date created' }).click();
+  await expect.poll(titles).toEqual([`Alpha ${word}`, `Beta ${word}`]);
+  await page.getByRole('button', { name: 'Sort: Date created' }).click();
+  await page.getByRole('menuitemradio', { name: 'Name' }).click();
+
+  await page.getByRole('button', { name: 'Details', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Details', exact: true })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  await expect(page.locator('.details-header')).toBeVisible();
+  await page.reload();
+  await expect(page.locator('.details-header')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Sort: Name' })).toBeVisible();
+  await page.getByRole('button', { name: 'Grid', exact: true }).click();
+  await expect(page.locator('.note-list.layout-grid')).toBeVisible();
+  const first = page.getByRole('option', { name: `Alpha ${word}` });
+  await first.focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(page.getByRole('option', { name: `Beta ${word}` })).toBeFocused();
+  await page.getByRole('button', { name: 'List', exact: true }).click();
+  await page.getByRole('button', { name: 'Sort: Name' }).click();
+  await page.getByRole('menuitemradio', { name: 'Last modified' }).click();
+});

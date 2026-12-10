@@ -10,15 +10,25 @@ import {
   ListIcon,
   NotePencilIcon,
   XIcon,
+  CaretRightIcon,
+  ListBulletsIcon,
+  RowsIcon,
+  SquaresFourIcon,
+  SortAscendingIcon,
+  ClockIcon,
+  CalendarBlankIcon,
+  TextAaIcon,
 } from '@phosphor-icons/react';
 import { useRef, useState } from 'react';
 import type { KeyboardEvent } from 'react';
-import type { NoteSummary } from '../../shared/contracts';
+import type { NoteSort, NoteSummary, Preferences } from '../../shared/contracts';
 import type { Folder } from '../../shared/contracts';
 import { noteExcerpt, noteTitle } from '../../shared/contracts';
 import { useI18n } from '../../i18n/context';
 import { moveFocus } from '../../components/roving';
-import type { View } from './sidebar';
+import type { Location, View } from './sidebar';
+import { ContextMenu } from '../../components/context-menu';
+import type { MenuItem } from '../../components/context-menu';
 import { TrashedFolders } from './trashed-folders';
 
 export function NoteList({
@@ -43,6 +53,14 @@ export function NoteList({
   folders,
   onRestoreFolder,
   onClearTrash,
+  layout,
+  sort,
+  onLayout,
+  onSort,
+  trail,
+  subfolders,
+  noteCounts,
+  onNavigate,
 }: {
   title: string;
   view: View;
@@ -65,6 +83,14 @@ export function NoteList({
   folders: Folder[];
   onRestoreFolder: (id: string) => void;
   onClearTrash: () => void;
+  layout: Preferences['listLayout'];
+  sort: NoteSort;
+  onLayout: (layout: Preferences['listLayout']) => void;
+  onSort: (sort: NoteSort) => void;
+  trail: Folder[];
+  subfolders: Folder[];
+  noteCounts: Record<string, number>;
+  onNavigate: (location: Location) => void;
 }) {
   const { t, locale } = useI18n();
   const list = useRef<HTMLDivElement>(null);
@@ -89,6 +115,39 @@ export function NoteList({
     if (phase !== rows.phase || unknown.length) setRows({ ...rows, known: all(), phase });
   } else if (unknown.length)
     setRows({ ...rows, known: all(), fresh: new Set([...rows.fresh, ...unknown]) });
+  const [menu, setMenu] = useState<{
+    label: string;
+    items: MenuItem[];
+    x: number;
+    y: number;
+    opener: HTMLElement;
+  } | null>(null);
+  const openMenu = (label: string, items: MenuItem[], opener: HTMLElement) => {
+    const rect = opener.getBoundingClientRect();
+    setMenu({ label, items, x: rect.left, y: rect.bottom + 4, opener });
+  };
+  const sortLabels = {
+    modified: 'sortModified',
+    created: 'sortCreated',
+    name: 'sortName',
+  } as const;
+  const sortIcons = { modified: ClockIcon, created: CalendarBlankIcon, name: TextAaIcon };
+  const siblingsMenu = (parentId: string | null, current: string, opener: HTMLElement) => {
+    const parent = folders.find((folder) => folder.id === parentId);
+    openMenu(
+      t('foldersIn', { name: parent?.name ?? t('inbox') }),
+      folders
+        .filter((folder) => folder.parentId === parentId && !folder.deletedAt)
+        .map((folder) => ({
+          id: folder.id,
+          label: folder.name,
+          icon: FolderIcon,
+          checked: folder.id === current,
+          run: () => onNavigate({ view: 'all', folder: folder.id }),
+        })),
+      opener,
+    );
+  };
   const typed = useRef({ text: '', at: 0 });
   const selecting = selected.size > 0;
   const [focused, setFocused] = useState<string | null>(null);
@@ -97,7 +156,7 @@ export function NoteList({
   const options = () => [...(list.current?.querySelectorAll<HTMLElement>('[role="option"]') ?? [])];
   const keyDown = (event: KeyboardEvent<HTMLButtonElement>, id: string) => {
     const items = options();
-    if (moveFocus(event, items, 'vertical')) return;
+    if (moveFocus(event, items, layout === 'grid' ? 'both' : 'vertical')) return;
     const index = items.indexOf(event.currentTarget);
     if (event.key === 'Delete' && view !== 'trash' && !event.repeat) {
       event.preventDefault();
@@ -147,7 +206,45 @@ export function NoteList({
         >
           <ListIcon />
         </button>
-        <h1>{title}</h1>
+        {trail.length ? (
+          <nav className="breadcrumb" aria-label={t('breadcrumb')}>
+            <ol>
+              <li>
+                <button className="crumb" onClick={() => onNavigate({ view: 'inbox' })}>
+                  {t('inbox')}
+                </button>
+              </li>
+              {trail.map((folder, index) => (
+                <li key={folder.id}>
+                  <button
+                    className="crumb-separator"
+                    aria-label={t('foldersIn', {
+                      name: trail[index - 1]?.name ?? t('inbox'),
+                    })}
+                    aria-haspopup="menu"
+                    onClick={(event) =>
+                      siblingsMenu(folder.parentId, folder.id, event.currentTarget)
+                    }
+                  >
+                    <CaretRightIcon aria-hidden />
+                  </button>
+                  {index === trail.length - 1 ? (
+                    <h1 aria-current="page">{folder.name}</h1>
+                  ) : (
+                    <button
+                      className="crumb"
+                      onClick={() => onNavigate({ view: 'all', folder: folder.id })}
+                    >
+                      {folder.name}
+                    </button>
+                  )}
+                </li>
+              ))}
+            </ol>
+          </nav>
+        ) : (
+          <h1>{title}</h1>
+        )}
         <button className="icon-button" onClick={onNew} aria-label={t('newNote')}>
           <PlusIcon />
         </button>
@@ -188,15 +285,56 @@ export function NoteList({
             ? t('selected', { count: selected.size })
             : t('notes_other', { count: notes.length })}
         </span>
-        <button
-          className="icon-button"
-          aria-label={t('selectNotes')}
-          onClick={() => {
-            if (notes[0]) onSelect(notes[0].id);
-          }}
-        >
-          <CheckSquareIcon />
-        </button>
+        <span className="list-tools">
+          <button
+            className="icon-button"
+            aria-label={t('sortBy', { order: t(sortLabels[sort]) })}
+            aria-haspopup="menu"
+            onClick={(event) =>
+              openMenu(
+                t('sortBy', { order: t(sortLabels[sort]) }),
+                (['modified', 'created', 'name'] as const).map((order) => ({
+                  id: order,
+                  label: t(sortLabels[order]),
+                  icon: sortIcons[order],
+                  checked: order === sort,
+                  run: () => onSort(order),
+                })),
+                event.currentTarget,
+              )
+            }
+          >
+            <SortAscendingIcon />
+          </button>
+          <span className="layout-toggle" role="group" aria-label={t('layout')}>
+            {(
+              [
+                ['list', ListBulletsIcon, 'layoutList'],
+                ['details', RowsIcon, 'layoutDetails'],
+                ['grid', SquaresFourIcon, 'layoutGrid'],
+              ] as const
+            ).map(([value, Icon, label]) => (
+              <button
+                key={value}
+                className={`icon-button toggle-${value}`}
+                aria-label={t(label)}
+                aria-pressed={layout === value}
+                onClick={() => onLayout(value)}
+              >
+                <Icon />
+              </button>
+            ))}
+          </span>
+          <button
+            className="icon-button"
+            aria-label={t('selectNotes')}
+            onClick={() => {
+              if (notes[0]) onSelect(notes[0].id);
+            }}
+          >
+            <CheckSquareIcon />
+          </button>
+        </span>
       </div>
       {view === 'trash' && (
         <div className="trash-actions">
@@ -235,8 +373,43 @@ export function NoteList({
         </div>
       )}
       {offline && <p className="list-offline">{t('localSearch')}</p>}
-      <div className="note-list" aria-busy={loading}>
+      <div className={`note-list layout-${layout}`} aria-busy={loading}>
         {view === 'trash' && <TrashedFolders folders={folders} onRestore={onRestoreFolder} />}
+        {subfolders.length > 0 && !query.trim() && (
+          <ul className="subfolder-list" aria-label={t('subfolders')}>
+            {subfolders.map((folder) => {
+              const count = noteCounts[folder.id] ?? 0;
+              return (
+                <li key={folder.id}>
+                  <button
+                    className="subfolder-row"
+                    onClick={() => onNavigate({ view: 'all', folder: folder.id })}
+                  >
+                    <FolderIcon aria-hidden />
+                    <span className="subfolder-name">{folder.name}</span>
+                    {count > 0 && (
+                      <span className="subfolder-count">
+                        <span aria-hidden>{new Intl.NumberFormat(locale).format(count)}</span>
+                        <span className="visually-hidden">{t('notes_other', { count })}</span>
+                      </span>
+                    )}
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+        {layout === 'details' && notes.length > 0 && (
+          <div className="details-header">
+            <button aria-pressed={sort === 'name'} onClick={() => onSort('name')}>
+              {t('sortName')}
+            </button>
+            <button aria-pressed={sort === 'modified'} onClick={() => onSort('modified')}>
+              {t('columnModified')}
+            </button>
+            <span>{t('tags')}</span>
+          </div>
+        )}
         <div
           role="listbox"
           aria-label={title}
@@ -291,12 +464,14 @@ export function NoteList({
                       new Date(note.updatedAt),
                     )}
                   </time>
-                  {note.tags[0] && (
-                    <span>
-                      <HashIcon />
-                      {note.tags[0]}
-                    </span>
-                  )}
+                  <span className="note-tags">
+                    {(layout === 'list' ? note.tags.slice(0, 1) : note.tags).map((tag) => (
+                      <span key={tag}>
+                        <HashIcon />
+                        {tag}
+                      </span>
+                    ))}
+                  </span>
                 </div>
               </div>
             </div>
@@ -351,6 +526,16 @@ export function NoteList({
           </button>
         )}
       </div>
+      {menu && (
+        <ContextMenu
+          label={menu.label}
+          x={menu.x}
+          y={menu.y}
+          items={menu.items}
+          returnFocus={menu.opener}
+          onClose={() => setMenu(null)}
+        />
+      )}
     </section>
   );
 }

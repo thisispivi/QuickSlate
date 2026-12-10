@@ -1,6 +1,14 @@
-import { summarise } from '../../shared/contracts';
-import type { Folder, Note, NoteSummary } from '../../shared/contracts';
+import { noteTitle, summarise } from '../../shared/contracts';
+import type { Folder, Note, NoteSort, NoteSummary } from '../../shared/contracts';
 import type { Location } from './sidebar';
+
+const nameOf = (note: NoteSummary) =>
+  noteTitle({ ...note, content: note.excerpt }, '').toLocaleLowerCase();
+const comparators: Record<NoteSort, (a: NoteSummary, b: NoteSummary) => number> = {
+  modified: (a, b) => b.updatedAt.localeCompare(a.updatedAt),
+  created: (a, b) => b.createdAt.localeCompare(a.createdAt),
+  name: (a, b) => nameOf(a).localeCompare(nameOf(b)),
+};
 
 function descendants(folderId: string, folders: Folder[]) {
   const ids = new Set([folderId]);
@@ -58,6 +66,7 @@ export function visibleNotes(
   query: string,
   folders: Folder[],
   scoped = false,
+  sort: NoteSort = 'modified',
 ): NoteSummary[] {
   const notes = new Map(rows.map((note) => [note.id, note]));
   const needle = query.toLocaleLowerCase();
@@ -77,5 +86,5 @@ export function visibleNotes(
   }
   return [...notes.values()]
     .filter((note) => belongsTo(location, query, scoped, folders, note))
-    .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+    .sort(comparators[sort]);
 }

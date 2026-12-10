@@ -17,6 +17,25 @@ describe('visibleNotes', () => {
     expect(visibleNotes(rows, [freshDraft], { view: 'all' }, '', [])[0]?.excerpt).toBe('fresh');
   });
 
+  it('sorts by modified, created or name', () => {
+    const older = note({
+      content: '# Zebra',
+      createdAt: '2026-01-03T00:00:00.000Z',
+      updatedAt: '2026-01-01T00:00:00.000Z',
+    });
+    const newer = note({
+      content: 'apple pie',
+      createdAt: '2026-01-01T00:00:00.000Z',
+      updatedAt: '2026-01-02T00:00:00.000Z',
+    });
+    const rows = [summarise(older), summarise(newer)];
+    const order = (sort: 'modified' | 'created' | 'name') =>
+      visibleNotes(rows, [], { view: 'all' }, '', [], false, sort).map((row) => row.id);
+    expect(order('modified')).toEqual([newer.id, older.id]);
+    expect(order('created')).toEqual([older.id, newer.id]);
+    expect(order('name')).toEqual([newer.id, older.id]);
+  });
+
   it('removes drafts that no longer belong to the view', () => {
     const server = note({ updatedAt: '2026-01-01T00:00:00.000Z' });
     const trashed = {

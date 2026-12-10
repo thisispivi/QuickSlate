@@ -818,6 +818,175 @@
     width: 11px;
     height: 11px;
   }
+  .note-tags {
+    display: flex;
+    gap: 10px;
+    min-width: 0;
+  }
+  .breadcrumb {
+    flex: 1;
+    min-width: 0;
+  }
+  .breadcrumb ol {
+    display: flex;
+    align-items: center;
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    min-width: 0;
+  }
+  .breadcrumb li {
+    display: flex;
+    align-items: center;
+    min-width: 0;
+  }
+  .breadcrumb li:not(:last-child) {
+    flex-shrink: 0;
+  }
+  .breadcrumb li:last-child {
+    flex: 1 1 auto;
+  }
+  .breadcrumb ol {
+    overflow: hidden;
+  }
+  .breadcrumb .crumb {
+    max-width: 72px;
+    padding: 3px 5px;
+    color: var(--muted);
+    font-size: var(--text-sm);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    display: block;
+  }
+  .breadcrumb h1 {
+    min-width: 0;
+    padding-left: 4px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .crumb-separator {
+    flex: none;
+    width: 22px;
+    height: 22px;
+    padding: 4px;
+    color: var(--faint);
+  }
+  .crumb-separator svg {
+    width: 12px;
+    height: 12px;
+  }
+  .list-tools {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+  }
+  .layout-toggle {
+    display: inline-flex;
+    gap: 1px;
+  }
+  .list-tools [aria-pressed='true'] {
+    background: var(--selected);
+    color: var(--text);
+  }
+  .menu-check {
+    margin-left: auto;
+  }
+  .subfolder-list {
+    list-style: none;
+    margin: 0 0 6px;
+    padding: 0;
+  }
+  .subfolder-row {
+    width: 100%;
+    justify-content: flex-start;
+    gap: 10px;
+    padding: 9px 15px;
+    font-size: var(--text-sm);
+    color: var(--text);
+  }
+  .subfolder-row svg {
+    width: 16px;
+    height: 16px;
+    color: var(--muted);
+  }
+  .subfolder-name {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .subfolder-count {
+    margin-left: auto;
+    color: var(--muted);
+    font-size: var(--text-xs);
+    font-variant-numeric: tabular-nums;
+  }
+  .details-header {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 72px minmax(0, 0.8fr);
+    gap: 10px;
+    padding: 4px 12px 6px;
+    border-bottom: 1px solid var(--line);
+    color: var(--muted);
+    font-size: var(--text-xs);
+  }
+  .details-header button {
+    justify-content: flex-start;
+    padding: 2px 0;
+    color: inherit;
+    font-size: inherit;
+  }
+  .details-header button[aria-pressed='true'] {
+    color: var(--text);
+    font-weight: 600;
+  }
+  .layout-details .note-row {
+    margin: 0;
+    border-radius: 6px;
+  }
+  .layout-details .note-row-body {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 72px minmax(0, 0.8fr);
+    gap: 10px;
+    align-items: center;
+    padding: 8px 12px;
+  }
+  .layout-details .note-row-title {
+    margin: 0;
+    font-weight: 500;
+  }
+  .layout-details .note-row p {
+    display: none;
+  }
+  .layout-details .note-row-meta {
+    display: contents;
+  }
+  .layout-details .note-tags {
+    overflow: hidden;
+  }
+  .layout-grid [role='listbox'] {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+    gap: 8px;
+  }
+  .layout-grid .note-row {
+    margin: 0;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    min-height: 140px;
+  }
+  .layout-grid .note-row-body {
+    padding: 12px;
+  }
+  .layout-grid .note-row p {
+    -webkit-line-clamp: 4;
+  }
+  .layout-grid .note-row-meta {
+    flex-wrap: wrap;
+    row-gap: 6px;
+  }
   .note-checkbox {
     margin-left: 10px;
     align-self: center;
@@ -2465,6 +2634,23 @@
     }
   }
   @media (max-width: 768px) {
+    .layout-details .note-row-body {
+      display: block;
+      padding: 15px 15px 14px;
+    }
+    .layout-details .note-row p {
+      display: -webkit-box;
+    }
+    .layout-details .note-row-meta {
+      display: flex;
+    }
+    .layout-details .note-row-title {
+      margin-bottom: 7px;
+    }
+    .details-header,
+    .layout-toggle .toggle-details {
+      display: none;
+    }
     .bulk-label {
       display: none;
     }
