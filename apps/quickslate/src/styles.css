@@ -71,9 +71,12 @@
     --text-lg: 1.25rem;
     --text-2xl: 1.75rem;
     --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+    --ease-in: cubic-bezier(0.4, 0, 1, 1);
     --duration-press: 120ms;
-    --duration-ui: 160ms;
-    --duration-exit: 110ms;
+    --duration-ui: 200ms;
+    --duration-exit: 140ms;
+    --duration-surface: 240ms;
+    --duration-surface-exit: 170ms;
   }
   :root[data-theme='dark'] {
     color-scheme: dark;
@@ -296,6 +299,29 @@
   }
   .skip-links a:focus {
     transform: none;
+  }
+  .editor-skeleton {
+    min-height: 160px;
+  }
+  .skeleton-toolbar,
+  .skeleton-line {
+    background: var(--hover);
+    border-radius: 8px;
+  }
+  .skeleton-toolbar {
+    height: 40px;
+    margin-bottom: 26px;
+  }
+  .skeleton-line {
+    height: 14px;
+    margin-bottom: 14px;
+    width: 92%;
+  }
+  .skeleton-line:nth-child(4) {
+    width: 78%;
+  }
+  .skeleton-line:last-child {
+    width: 56%;
   }
   .visually-hidden {
     position: absolute;
@@ -1283,7 +1309,7 @@
     box-shadow: var(--shadow);
     opacity: 0;
     pointer-events: none;
-    transition: opacity var(--duration-ui) ease;
+    transition: opacity var(--duration-ui) var(--ease-out);
   }
   .prose-editor [class*='imageWrapper']:hover [class*='editImageToolbar'],
   .prose-editor [class*='imageWrapper']:focus-within [class*='editImageToolbar'],
@@ -2804,15 +2830,19 @@
   @media (prefers-reduced-motion: no-preference) {
     button {
       transition:
-        background-color var(--duration-press) ease,
-        color var(--duration-press) ease,
+        background-color var(--duration-press) var(--ease-out),
+        color var(--duration-press) var(--ease-out),
         transform var(--duration-press) var(--ease-out);
     }
-    .note-row {
+    .note-row.is-new {
       animation: note-in var(--duration-ui) var(--ease-out);
     }
     .sidebar {
-      transition: transform var(--duration-ui) var(--ease-out);
+      transition: transform var(--duration-surface) var(--ease-out);
+    }
+    .workspace:not(.nav-open) .sidebar {
+      transition-duration: var(--duration-surface-exit);
+      transition-timing-function: var(--ease-in);
     }
     .dialog,
     .dialog::backdrop,
@@ -2829,6 +2859,7 @@
       .dialog[open] {
         opacity: 0;
         translate: 0 6px;
+        scale: 0.97;
       }
       .dialog[open]::backdrop,
       .tooltip,
@@ -2850,15 +2881,17 @@
       .dialog,
       .dialog::backdrop {
         transition:
-          opacity var(--duration-ui) var(--ease-out),
-          translate var(--duration-ui) var(--ease-out),
-          display var(--duration-ui) allow-discrete,
-          overlay var(--duration-ui) allow-discrete;
+          opacity var(--duration-surface) var(--ease-out),
+          translate var(--duration-surface) var(--ease-out),
+          scale var(--duration-surface) var(--ease-out),
+          display var(--duration-surface) allow-discrete,
+          overlay var(--duration-surface) allow-discrete;
       }
       .dialog:not([open]),
       .dialog:not([open])::backdrop {
         opacity: 0;
-        transition-duration: var(--duration-exit);
+        transition-duration: var(--duration-surface-exit);
+        transition-timing-function: var(--ease-in);
       }
       .dialog:not([open]) {
         translate: 0 4px;

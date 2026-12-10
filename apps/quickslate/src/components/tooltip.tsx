@@ -17,6 +17,10 @@ export function Tooltip() {
   const [active, setActive] = useState<ActiveTooltip | null>(null);
 
   useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let visible = false;
+    let pending: HTMLElement | null = null;
+    let hiddenAt = 0;
     const show = (event: Event) => {
       const target =
         event.target instanceof Element ? event.target.closest<HTMLElement>(selector) : null;
@@ -28,21 +32,45 @@ export function Tooltip() {
         target.setAttribute('aria-label', label);
         target.removeAttribute('title');
       }
-      const rect = target.getBoundingClientRect();
-      const halfWidth = Math.min(130, (window.innerWidth - 24) / 2);
-      setActive({
-        target,
-        container: target.closest('dialog') ?? document.body,
-        label,
-        x: Math.max(
-          halfWidth + 12,
-          Math.min(window.innerWidth - halfWidth - 12, rect.left + rect.width / 2),
-        ),
-        y: rect.top >= 56 ? rect.top - 8 : rect.bottom + 8,
-        above: rect.top >= 56,
-      });
+      if (!visible && pending === target) return;
+      clearTimeout(timer);
+      pending = null;
+      const open = () => {
+        visible = true;
+        pending = null;
+        const rect = target.getBoundingClientRect();
+        const halfWidth = Math.min(130, (window.innerWidth - 24) / 2);
+        setActive({
+          target,
+          container: target.closest('dialog') ?? document.body,
+          label,
+          x: Math.max(
+            halfWidth + 12,
+            Math.min(window.innerWidth - halfWidth - 12, rect.left + rect.width / 2),
+          ),
+          y: rect.top >= 56 ? rect.top - 8 : rect.bottom + 8,
+          above: rect.top >= 56,
+        });
+      };
+      const immediate = event.type === 'focusin' || visible || performance.now() - hiddenAt < 300;
+      if (immediate) open();
+      else {
+        pending = target;
+        timer = setTimeout(open, 400);
+      }
     };
     const hide = (event: Event) => {
+      if (
+        event instanceof PointerEvent &&
+        event.relatedTarget instanceof Node &&
+        event.target instanceof Element &&
+        event.target.closest(selector)?.contains(event.relatedTarget)
+      )
+        return;
+      clearTimeout(timer);
+      pending = null;
+      if (visible) hiddenAt = performance.now();
+      visible = false;
       setActive((previous) => {
         if (!previous) return null;
         if (
@@ -62,6 +90,7 @@ export function Tooltip() {
     document.addEventListener('scroll', hide, true);
     window.addEventListener('resize', hide);
     return () => {
+      clearTimeout(timer);
       document.removeEventListener('pointerover', show);
       document.removeEventListener('focusin', show);
       document.removeEventListener('pointerout', hide);

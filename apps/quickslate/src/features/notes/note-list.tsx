@@ -68,6 +68,27 @@ export function NoteList({
 }) {
   const { t, locale } = useI18n();
   const list = useRef<HTMLDivElement>(null);
+  const listKey = `${view}\n${title}\n${query}`;
+  const [rows, setRows] = useState(() => ({
+    key: listKey,
+    known: new Set(notes.map((note) => note.id)),
+    fresh: new Set<string>(),
+    phase: loading ? 'loading' : 'start',
+  }));
+  const unknown = notes.filter((note) => !rows.known.has(note.id)).map((note) => note.id);
+  const all = () => new Set([...rows.known, ...unknown]);
+  if (rows.key !== listKey)
+    setRows({
+      key: listKey,
+      known: new Set(notes.map((note) => note.id)),
+      fresh: new Set(),
+      phase: loading ? 'loading' : 'start',
+    });
+  else if (rows.phase !== 'done') {
+    const phase = loading ? 'loading' : rows.phase === 'loading' ? 'done' : 'start';
+    if (phase !== rows.phase || unknown.length) setRows({ ...rows, known: all(), phase });
+  } else if (unknown.length)
+    setRows({ ...rows, known: all(), fresh: new Set([...rows.fresh, ...unknown]) });
   const typed = useRef({ text: '', at: 0 });
   const selecting = selected.size > 0;
   const [focused, setFocused] = useState<string | null>(null);
@@ -228,7 +249,7 @@ export function NoteList({
               onDragStart={(event) =>
                 event.dataTransfer.setData('application/quickslate', `note:${note.id}`)
               }
-              className={`note-row ${selectedId === note.id ? 'selected' : ''}`}
+              className={`note-row ${selectedId === note.id ? 'selected' : ''} ${rows.fresh.has(note.id) ? 'is-new' : ''}`}
             >
               {selecting && (
                 <input

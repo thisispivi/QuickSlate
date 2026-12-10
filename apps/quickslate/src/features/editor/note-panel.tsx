@@ -35,6 +35,7 @@ import { LoadError } from '../../components/load-error';
 import { Select } from '../../components/select';
 import { folderOptions } from '../notes/folder-options';
 import { HistoryDialog } from './history-dialog';
+import { EditorSkeleton } from './editor-skeleton';
 import { ExportDialog } from './export-dialog';
 import { DeleteForeverDialog } from '../notes/delete-forever-dialog';
 
@@ -525,7 +526,7 @@ export function NotePanel({
             }}
           />
         ) : (
-          <Suspense fallback={<div className="loading-state">{t('loading')}</div>}>
+          <Suspense fallback={<EditorSkeleton />}>
             <VisualEditor
               key={note.id}
               handle={visual}
