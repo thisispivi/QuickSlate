@@ -102,23 +102,23 @@ export function CommandPalette({
       </div>
       <div className="command-list" id="commands" role="listbox" aria-label={t('commandPalette')}>
         {results.map((group) => {
-          const { label, Icon } = groups[group.kind];
+          const { label, Icon: GroupIcon } = groups[group.kind];
           return (
             <div key={group.kind} role="group" aria-labelledby={`palette-${group.kind}`}>
               <div className="palette-group" id={`palette-${group.kind}`}>
                 {t(label)}
               </div>
-              {group.items.map((item) => (
+              {group.items.map(({ icon: Icon = GroupIcon, ...item }) => (
                 <button
                   id={`command-${item.id}`}
                   role="option"
                   tabIndex={-1}
-                  aria-selected={item === current}
-                  className={item === current ? 'active' : ''}
+                  aria-selected={item.id === current?.id}
+                  className={item.id === current?.id ? 'active' : ''}
                   key={item.id}
-                  onClick={() => run(item)}
+                  onClick={() => run({ ...item, icon: Icon })}
                 >
-                  <Icon className="palette-icon" />
+                  <Icon className="palette-icon" aria-hidden />
                   <span className="palette-label">
                     {item.label}
                     {item.detail && <small>{item.detail}</small>}
@@ -126,7 +126,7 @@ export function CommandPalette({
                   {item.shortcut ? (
                     <Shortcut id={item.shortcut} />
                   ) : (
-                    item === current && <ArrowElbowDownLeftIcon />
+                    item.id === current?.id && <ArrowElbowDownLeftIcon />
                   )}
                 </button>
               ))}

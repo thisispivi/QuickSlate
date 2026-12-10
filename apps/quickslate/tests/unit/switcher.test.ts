@@ -14,7 +14,7 @@ describe('quick switcher', () => {
   it('scores in-order subsequences and prefers word starts', () => {
     expect(score('jf', 'Jellyfin setup')).not.toBeNull();
     expect(score('fj', 'Jellyfin setup')).toBeNull();
-    expect(score('', 'anything')).toBe(0 - 8 / 100);
+    expect(score('', 'anything')).toBe(0);
     expect(score('set', 'Jellyfin setup')!).toBeGreaterThan(score('set', 'unsettled')!);
   });
 
@@ -32,6 +32,12 @@ describe('quick switcher', () => {
     expect(rankItems('>theme', items).map((group) => group.kind)).toEqual(['action']);
     expect(rankItems('#meet', items).map((group) => group.kind)).toEqual(['tag']);
     expect(rankItems('/work', items)[0]?.items[0]?.label).toBe('Meetings');
+    const views = ['Inbox', 'Trash', 'All notes'].map((label) => item('view', label));
+    expect(rankItems('', views)[0]?.items.map((view) => view.label)).toEqual([
+      'Inbox',
+      'Trash',
+      'All notes',
+    ]);
   });
 
   it('builds folder paths from parents', () => {

@@ -792,8 +792,19 @@
   .bulk-toolbar {
     display: flex;
     justify-content: center;
-    gap: 12px;
+    flex-wrap: wrap;
+    gap: 4px;
     margin-bottom: 10px;
+  }
+  .bulk-action {
+    gap: 6px;
+    padding: 6px 10px;
+    color: var(--muted);
+    font-size: var(--text-xs);
+    white-space: nowrap;
+  }
+  .bulk-action:hover {
+    color: var(--text);
   }
   .list-offline {
     font-size: var(--text-xs);
@@ -902,7 +913,9 @@
     z-index: 20;
   }
   .dropdown button {
-    display: block;
+    display: flex;
+    justify-content: flex-start;
+    gap: 10px;
     width: 100%;
     text-align: left;
     font-size: var(--text-xs);
@@ -1923,6 +1936,20 @@
     justify-content: flex-start;
     font-size: var(--text-sm);
   }
+  .dropdown svg,
+  .settings-tabs svg,
+  .settings-content .button svg,
+  .dialog-danger svg,
+  .bulk-action svg,
+  .sync-banner svg,
+  .command-list .palette-icon {
+    width: 16px;
+    height: 16px;
+  }
+  .dialog-danger .text-button,
+  .dialog-danger .danger-button {
+    gap: 6px;
+  }
   .settings-tabs button.active {
     background: var(--selected);
     font-weight: 500;
@@ -2156,6 +2183,7 @@
   }
   .toast svg {
     width: 15px;
+    height: 15px;
   }
   .tooltip {
     position: fixed;
@@ -2187,6 +2215,11 @@
     padding: 10px 15px;
     color: var(--danger);
     font-size: var(--text-xs);
+  }
+  .sync-banner {
+    display: flex;
+    align-items: center;
+    gap: 8px;
   }
   .sync-banner button {
     text-decoration: underline;
@@ -2367,6 +2400,13 @@
     }
   }
   @media (max-width: 768px) {
+    .bulk-label {
+      display: none;
+    }
+    .bulk-action {
+      min-width: 44px;
+      min-height: 44px;
+    }
     body {
       overflow: hidden;
     }

@@ -1041,3 +1041,44 @@ test('the quick switcher opens notes, folders, tags and views by name', async ({
   );
   await context.setOffline(false);
 });
+
+test('menus, commands and settings carry decorative icons next to their labels', async ({
+  page,
+}) => {
+  await login(page);
+  await newMarkdownNote(page, `Icons ${Date.now()}`, 'Body');
+  const unlabelled = () =>
+    page.evaluate(() =>
+      [...document.querySelectorAll('button, a[href]')]
+        .filter((element) => (element as HTMLElement).offsetParent !== null)
+        .filter((element) => !element.textContent?.trim() && !element.getAttribute('aria-label'))
+        .map((element) => element.outerHTML.slice(0, 80)),
+    );
+  expect(await unlabelled()).toEqual([]);
+  await page.getByRole('button', { name: 'More actions', exact: true }).click();
+  const items = page.getByRole('menuitem');
+  await expect(items.first()).toBeVisible();
+  for (const item of await items.all()) {
+    await expect(item.locator('svg[aria-hidden="true"]')).toHaveCount(1);
+  }
+  await expect(page.getByRole('menuitem', { name: 'Duplicate note', exact: true })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Control+k');
+  await page.getByRole('combobox', { name: /^Find notes/ }).fill('>');
+  await expect(page.getByRole('dialog').getByRole('option').first()).toBeVisible();
+  for (const option of await page.getByRole('dialog').getByRole('option').all()) {
+    await expect(option.locator('svg.palette-icon')).toHaveCount(1);
+  }
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  for (const tab of await page.getByRole('tab').all()) {
+    await expect(tab.locator('svg[aria-hidden="true"]')).toHaveCount(1);
+  }
+  await expect(page.getByRole('tab', { name: 'Appearance', exact: true })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Select notes' }).click();
+  const move = page.getByRole('button', { name: 'Move selected notes', exact: true });
+  await expect(move).toBeVisible();
+  await expect(move.locator('.bulk-label')).toHaveText('Move');
+  expect(await unlabelled()).toEqual([]);
+});

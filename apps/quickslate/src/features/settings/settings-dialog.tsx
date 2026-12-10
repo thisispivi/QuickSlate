@@ -9,6 +9,12 @@ import {
   UploadSimpleIcon,
   FolderOpenIcon,
   SignOutIcon,
+  PaletteIcon,
+  DatabaseIcon,
+  UserCircleIcon,
+  KeyIcon,
+  DevicesIcon,
+  KeyboardIcon,
 } from '@phosphor-icons/react';
 import britain from 'circle-flags/flags/gb.svg';
 import italy from 'circle-flags/flags/it.svg';
@@ -134,7 +140,13 @@ export function SettingsDialog({
     <Dialog title={t('settings')} onClose={onClose} wide>
       <div className="settings-layout">
         <div className="settings-tabs" role="tablist" aria-label={t('settings')}>
-          {(['appearance', 'data', 'account'] as const).map((name) => (
+          {(
+            [
+              ['appearance', PaletteIcon],
+              ['data', DatabaseIcon],
+              ['account', UserCircleIcon],
+            ] as const
+          ).map(([name, Icon]) => (
             <button
               key={name}
               id={`settings-tab-${name}`}
@@ -153,6 +165,7 @@ export function SettingsDialog({
                 moveFocus(event, items, 'both')?.click();
               }}
             >
+              <Icon aria-hidden />
               {t(name)}
             </button>
           ))}
@@ -215,6 +228,7 @@ export function SettingsDialog({
               <section className="settings-section">
                 <h3>{t('shortcuts')}</h3>
                 <button type="button" className="button" onClick={onShortcuts}>
+                  <KeyboardIcon aria-hidden />
                   {t('showShortcuts')}
                 </button>
               </section>
@@ -342,6 +356,7 @@ export function SettingsDialog({
                   <small>{t('passwordHint')}</small>
                 </label>
                 <button className="button" disabled={busy}>
+                  <KeyIcon aria-hidden />
                   {t('changePassword')}
                 </button>
               </form>
@@ -368,6 +383,7 @@ export function SettingsDialog({
                       .catch((error: unknown) => setError(t(errorKey(error))));
                   }}
                 >
+                  <DevicesIcon aria-hidden />
                   {t('revokeOthers')}
                 </button>
               </section>

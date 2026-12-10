@@ -1,3 +1,4 @@
+import type { ComponentType } from 'react';
 import type { Folder } from '../../shared/contracts';
 import type { ShortcutId } from './shortcuts';
 
@@ -8,6 +9,7 @@ export interface SwitcherItem {
   kind: SwitcherKind;
   label: string;
   detail?: string;
+  icon?: ComponentType<{ className?: string }>;
   shortcut?: ShortcutId;
   matched?: boolean;
   run: () => void;
@@ -28,6 +30,7 @@ const prefixes: Record<string, SwitcherKind> = { '>': 'action', '#': 'tag', '/':
  */
 export function score(query: string, text: string): number | null {
   const needle = query.trim().toLocaleLowerCase();
+  if (!needle) return 0;
   const haystack = text.toLocaleLowerCase();
   let total = 0;
   let from = 0;

@@ -21,6 +21,10 @@ import {
   TrashIcon,
   FolderIcon,
   TrayIcon,
+  ExportIcon,
+  ArchiveIcon,
+  ArrowCounterClockwiseIcon,
+  ArrowUUpLeftIcon,
 } from '@phosphor-icons/react';
 import type { Attachment, Folder, Note, NoteFields, Preferences } from '../../shared/contracts';
 import { attachmentPath, attachmentSchema, noteTitle, listSchema } from '../../shared/contracts';
@@ -42,6 +46,21 @@ import { DeleteForeverDialog } from '../notes/delete-forever-dialog';
 const VisualEditor = lazy(() => import('./visual-editor'));
 
 const problems: SyncStatus[] = ['offline', 'syncError', 'storageError', 'sessionExpired'];
+const menuIcons = {
+  duplicate: CopyIcon,
+  copyLink: LinkIcon,
+  exportNote: ExportIcon,
+  revisions: ClockCounterClockwiseIcon,
+  archiveNote: ArchiveIcon,
+  unarchive: ArrowCounterClockwiseIcon,
+  deleteNote: TrashIcon,
+  restore: ArrowUUpLeftIcon,
+  deleteForever: TrashIcon,
+};
+function MenuIcon({ action }: { action: keyof typeof menuIcons }) {
+  const Icon = menuIcons[action];
+  return <Icon aria-hidden />;
+}
 export function NotePanel({
   note,
   store,
@@ -67,7 +86,7 @@ export function NotePanel({
   onBack: () => void;
   onAction: (action: string) => void;
   onNew: () => void;
-  notify: (message: string, undo?: () => void) => void;
+  notify: (message: string, undo?: () => void, tone?: 'success' | 'error') => void;
 }) {
   const { t, locale } = useI18n();
   const [menu, setMenu] = useState(false);
@@ -202,7 +221,7 @@ export function NotePanel({
           image,
         });
       } catch {
-        notify(t(navigator.onLine ? 'attachmentFailure' : 'uploadOffline'));
+        notify(t(navigator.onLine ? 'attachmentFailure' : 'uploadOffline'), undefined, 'error');
       }
     }
     if (links.length) place(noteId, attachmentBlock(links), true);
@@ -340,17 +359,17 @@ export function NotePanel({
                 }}
               >
                 {(isScratch
-                  ? ['exportNote', 'revisions']
+                  ? (['exportNote', 'revisions'] as const)
                   : note.deletedAt
-                    ? ['restore', 'deleteForever', 'exportNote']
-                    : [
+                    ? (['restore', 'deleteForever', 'exportNote'] as const)
+                    : ([
                         'duplicate',
                         'copyLink',
                         'exportNote',
                         'revisions',
                         note.archivedAt ? 'unarchive' : 'archiveNote',
                         'deleteNote',
-                      ]
+                      ] as const)
                 ).map((action) => (
                   <button
                     role="menuitem"
@@ -366,6 +385,7 @@ export function NotePanel({
                       else onAction(action);
                     }}
                   >
+                    <MenuIcon action={action} />
                     {t(action as 'duplicate')}
                   </button>
                 ))}
@@ -544,7 +564,7 @@ export function NotePanel({
                 try {
                   return await upload(file);
                 } catch (error) {
-                  notify(t(errorKey(error)));
+                  notify(t(errorKey(error)), undefined, 'error');
                   throw error;
                 }
               }}
