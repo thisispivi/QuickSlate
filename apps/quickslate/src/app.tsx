@@ -37,7 +37,7 @@ import { Login } from './features/auth/login';
 import { Sidebar, viewIcons } from './features/notes/sidebar';
 import type { Location } from './features/notes/sidebar';
 import { NoteList } from './features/notes/note-list';
-import { FolderDialog, TagDialog } from './features/notes/organisation-dialogs';
+import { MoveFolderDialog, TagDialog } from './features/notes/organisation-dialogs';
 import { NotePanel } from './features/editor/note-panel';
 import { SettingsDialog } from './features/settings/settings-dialog';
 import { CommandPalette } from './features/notes/command-palette';
@@ -200,7 +200,7 @@ function Workspace({
   const [shortcuts, setShortcuts] = useState(false);
   const [mobileNav, setMobileNav] = useState(false);
   const [mobileEditor, setMobileEditor] = useState(false);
-  const [folderDialog, setFolderDialog] = useState<Folder | null | undefined>(undefined);
+  const [movingFolder, setMovingFolder] = useState<Folder | null>(null);
   const [tagDialog, setTagDialog] = useState<string | null | undefined>(undefined);
   const [deleting, setDeleting] = useState(false);
   const [shared, setShared] = useState<string | null>(null);
@@ -252,6 +252,13 @@ function Workspace({
       }),
     [],
   );
+  const saveFolder = useCallback(
+    (folder: Folder) =>
+      api(`/folders/${folder.id}`, folderSchema, { method: 'PUT', body: JSON.stringify(folder) })
+        .then(loadOrganisation)
+        .then(refresh),
+    [loadOrganisation, refresh],
+  );
   const reloadOrganisation = useCallback(() => {
     void loadOrganisation()
       .then(refresh)
@@ -280,16 +287,20 @@ function Workspace({
     },
     [store, remember, notify, t],
   );
-  const create = useCallback(() => {
-    const note = store.create(location.folder ? { folderId: location.folder } : {});
-    if (!location.folder) setLocation({ view: 'inbox' });
-    setQuery('');
-    setSelectedId(note.id);
-    setMobileEditor(true);
-    setMobileNav(false);
-    remember(note.id);
-    historyMode.current = 'push';
-  }, [store, location, remember]);
+  const createIn = useCallback(
+    (folderId?: string) => {
+      const note = store.create(folderId ? { folderId } : {});
+      if (!folderId) setLocation({ view: 'inbox' });
+      setQuery('');
+      setSelectedId(note.id);
+      setMobileEditor(true);
+      setMobileNav(false);
+      remember(note.id);
+      historyMode.current = 'push';
+    },
+    [store, remember],
+  );
+  const create = useCallback(() => createIn(location.folder), [createIn, location.folder]);
   const searchNotes = useCallback(
     async (text: string): Promise<SwitcherItem[]> => {
       const result = await api(
@@ -774,7 +785,23 @@ function Workspace({
         }
         onNavigate={navigate}
         onNew={create}
-        onFolder={setFolderDialog}
+        onSaveFolder={saveFolder}
+        onTrashFolder={(folder) => {
+          void saveFolder({ ...folder, deletedAt: new Date().toISOString() })
+            .then(() =>
+              notify(t('folderTrashed'), () => {
+                void api(`/folders/${folder.id}/restore`, okSchema, {
+                  method: 'POST',
+                  body: '{}',
+                })
+                  .then(reloadOrganisation)
+                  .catch((error: unknown) => notify(t(errorKey(error)), undefined, 'error'));
+              }),
+            )
+            .catch((error: unknown) => notify(t(errorKey(error)), undefined, 'error'));
+        }}
+        onMoveFolder={setMovingFolder}
+        onNewNoteIn={createIn}
         onTag={setTagDialog}
         onSettings={() => setSettings(true)}
         onCommands={() => setCommandsOpen(true)}
@@ -1000,12 +1027,12 @@ function Workspace({
           onClose={() => setCommandsOpen(false)}
         />
       )}
-      {folderDialog !== undefined && (
-        <FolderDialog
-          folder={folderDialog}
+      {movingFolder && (
+        <MoveFolderDialog
+          folder={movingFolder}
           folders={data.folders}
-          onClose={() => setFolderDialog(undefined)}
-          onChanged={reloadOrganisation}
+          onClose={() => setMovingFolder(null)}
+          onMove={saveFolder}
         />
       )}
       {tagDialog !== undefined && (
