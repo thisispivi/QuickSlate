@@ -1,7 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { randomUUID } from 'node:crypto';
-import { access, mkdtemp, rm } from 'node:fs/promises';
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
+import { access, mkdtemp, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { FastifyInstance } from 'fastify';
@@ -9,8 +8,8 @@ import type { Database } from '../../src/server/db';
 import { createPool, migrate } from '../../src/server/db';
 import { buildApp } from '../../src/server/app';
 import { readConfig } from '../../src/server/config';
-import { blankNote } from '../../src/shared/contracts';
-import { zipSync, strToU8 } from 'fflate';
+import { attachmentIds, attachmentPath, blankNote } from '../../src/shared/contracts';
+import { unzipSync, zipSync, strToU8 } from 'fflate';
 
 const origin = 'http://localhost:15555';
 let app: FastifyInstance;
@@ -310,8 +309,9 @@ describe.skipIf(!databaseUrl)('real PostgreSQL API', () => {
     ]);
     await db.query(
       "INSERT INTO attachments(id,user_id,name,mime,size,checksum) VALUES($1,(SELECT id FROM users WHERE username='tester'),$2,$3,$4,$5)",
-      [unattached, 'draft.txt', 'text/plain', 1, 'draft'],
+      [unattached, 'draft.txt', 'text/plain', 1, createHash('sha256').update('d').digest('hex')],
     );
+    await writeFile(join(uploads, unattached), 'd');
     for (const [id, parentId] of [
       [parent, null],
       [child, parent],
@@ -626,5 +626,234 @@ describe.skipIf(!databaseUrl)('real PostgreSQL API', () => {
       );
       expect(replay.rowCount).toBe(0);
     }
+  });
+
+  const importArchive = (files: Record<string, Uint8Array>) => {
+    const boundary = 'archiveboundary';
+    return app.inject({
+      method: 'POST',
+      url: '/api/import',
+      headers: { ...headers(), 'content-type': `multipart/form-data; boundary=${boundary}` },
+      payload: Buffer.concat([
+        Buffer.from(
+          `--${boundary}\r\nContent-Disposition: form-data; name="file"; filename="archive.zip"\r\nContent-Type: application/zip\r\n\r\n`,
+        ),
+        Buffer.from(zipSync(files)),
+        Buffer.from(`\r\n--${boundary}--\r\n`),
+      ]),
+    });
+  };
+
+  it('restores a QuickSlate export as a copy with folders, state, tags and attachments', async () => {
+    const userId = "(SELECT id FROM users WHERE username='tester')";
+    const parent = randomUUID();
+    const child = randomUUID();
+    await db.query(
+      `INSERT INTO folders(id,user_id,name,parent_id) VALUES($1,${userId},'Round parent',NULL),($2,${userId},'Round child',$1)`,
+      [parent, child],
+    );
+    const stamp = '2026-01-02T03:04:05.000Z';
+    const save = (fields: Partial<ReturnType<typeof blankNote>>) => {
+      const note = { ...blankNote(), ...fields };
+      return app.inject({
+        method: 'PUT',
+        url: `/api/notes/${note.id}`,
+        headers: headers(),
+        payload: { ...note, baseVersion: 0, mutationId: randomUUID() },
+      });
+    };
+    const withImage = blankNote();
+    expect(
+      (await save({ id: withImage.id, title: 'Round image', content: 'draft' })).statusCode,
+    ).toBe(200);
+    const boundary = 'roundboundary';
+    const png = Buffer.from(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAAC0lEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+      'base64',
+    );
+    const upload = await app.inject({
+      method: 'POST',
+      url: `/api/notes/${withImage.id}/attachments`,
+      headers: { ...headers(), 'content-type': `multipart/form-data; boundary=${boundary}` },
+      payload: Buffer.concat([
+        Buffer.from(
+          `--${boundary}\r\nContent-Disposition: form-data; name="file"; filename="dot.png"\r\nContent-Type: image/png\r\n\r\n`,
+        ),
+        png,
+        Buffer.from(`\r\n--${boundary}--\r\n`),
+      ]),
+    });
+    expect(upload.statusCode).toBe(200);
+    const imageId = (upload.json() as { id: string }).id;
+    for (const response of [
+      await app.inject({
+        method: 'PUT',
+        url: `/api/notes/${withImage.id}`,
+        headers: headers(),
+        payload: {
+          ...withImage,
+          title: 'Round image',
+          content: `![dot](${attachmentPath(imageId)})`,
+          folderId: child,
+          baseVersion: 1,
+          mutationId: randomUUID(),
+        },
+      }),
+      await save({
+        title: 'Round pinned',
+        content: 'pinned',
+        tags: ['round-trip'],
+        pinnedAt: stamp,
+      }),
+      await save({
+        title: 'Round archived',
+        content: 'archived',
+        folderId: parent,
+        archivedAt: stamp,
+      }),
+      await save({ title: 'Round trashed', content: 'trashed', deletedAt: stamp }),
+    ])
+      expect(response.statusCode).toBe(200);
+
+    const snapshot = async () =>
+      (
+        await db.query<{
+          id: string;
+          title: string;
+          content: string;
+          tags: string[];
+          pinned: boolean;
+          archived: boolean;
+          trashed: boolean;
+          folder: string | null;
+          folderId: string | null;
+          parent: string | null;
+          parentId: string | null;
+          links: string[];
+        }>(
+          `SELECT n.id, n.title, n.content, n.tags, n.pinned_at IS NOT NULL AS pinned, n.archived_at IS NOT NULL AS archived,
+             n.deleted_at IS NOT NULL AS trashed, f.name AS folder, f.id AS "folderId", p.name AS parent, p.id AS "parentId",
+             ARRAY(SELECT a.checksum FROM attachment_links l JOIN attachments a ON a.id=l.attachment_id WHERE l.note_id=n.id) AS links
+           FROM notes n LEFT JOIN folders f ON f.id=n.folder_id LEFT JOIN folders p ON p.id=f.parent_id
+           WHERE n.user_id=${userId} AND n.title LIKE 'Round %' ORDER BY n.title`,
+        )
+      ).rows;
+    const before = await snapshot();
+    expect(before).toHaveLength(4);
+
+    const exported = await app.inject({ url: '/api/export', headers: headers() });
+    expect(exported.statusCode).toBe(200);
+    const imported = await importArchive(unzipSync(new Uint8Array(exported.rawPayload)));
+    expect(imported.statusCode).toBe(200);
+
+    const originalIds = new Set(before.map((row) => row.id));
+    const originalFolders = new Set<string>([parent, child]);
+    const copies = (await snapshot()).filter((row) => !originalIds.has(row.id));
+    expect(copies).toHaveLength(4);
+    for (const copy of copies) {
+      if (copy.folderId) expect(originalFolders.has(copy.folderId)).toBe(false);
+      if (copy.parentId) expect(originalFolders.has(copy.parentId)).toBe(false);
+    }
+    const comparable = (rows: typeof before) =>
+      rows.map((row) => ({
+        title: row.title,
+        content: attachmentIds(row.content).reduce(
+          (value, id) => value.replaceAll(id, 'ATTACHMENT'),
+          row.content,
+        ),
+        tags: row.tags,
+        pinned: row.pinned,
+        archived: row.archived,
+        trashed: row.trashed,
+        folder: row.folder,
+        parent: row.parent,
+        links: row.links,
+      }));
+    expect(comparable(copies)).toEqual(comparable(before));
+    expect(copies.find((row) => row.title === 'Round image')).toMatchObject({
+      folder: 'Round child',
+      parent: 'Round parent',
+      links: [createHash('sha256').update(png).digest('hex')],
+    });
+
+    const copiedImage = copies.find((row) => row.title === 'Round image');
+    const [copiedId] = attachmentIds(copiedImage?.content ?? '');
+    expect(copiedId).toBeDefined();
+    expect(copiedId).not.toBe(imageId);
+    const download = await app.inject({ url: attachmentPath(copiedId ?? ''), headers: headers() });
+    expect(download.statusCode).toBe(200);
+    expect(Buffer.from(download.rawPayload).equals(png)).toBe(true);
+  });
+
+  it('imports a ZIP of Markdown files as folders and notes', async () => {
+    const response = await importArchive({
+      'Plain a.md': strToU8('# Plain a'),
+      'Plain work/Plain b.md': strToU8('# Plain b'),
+    });
+    expect(response.statusCode).toBe(200);
+    expect(response.json()).toEqual({ count: 2 });
+    const rows = await db.query<{ title: string; folder: string | null }>(
+      "SELECT n.title, f.name AS folder FROM notes n LEFT JOIN folders f ON f.id=n.folder_id WHERE n.title LIKE 'Plain %' ORDER BY n.title",
+    );
+    expect(rows.rows).toEqual([
+      { title: 'Plain a', folder: null },
+      { title: 'Plain b', folder: 'Plain work' },
+    ]);
+  });
+
+  it('rejects an archive with a tampered attachment and writes nothing', async () => {
+    const now = new Date().toISOString();
+    const good = Buffer.from('good attachment');
+    const bad = Buffer.from('bad attachment');
+    const goodId = randomUUID();
+    const badId = randomUUID();
+    const entry = (id: string, bytes: Buffer, checksum: string) => ({
+      id,
+      noteId: null,
+      name: `${id}.txt`,
+      mime: 'text/plain',
+      size: bytes.length,
+      checksum,
+      createdAt: now,
+    });
+    const manifest = {
+      format: 'quickslate',
+      version: 1,
+      exportedAt: now,
+      folders: [
+        { id: randomUUID(), name: 'Tampered folder', parentId: null, position: 0, deletedAt: null },
+      ],
+      notes: [
+        {
+          ...blankNote(),
+          title: 'Tampered note',
+          content: `[good](${attachmentPath(goodId)}) [bad](${attachmentPath(badId)})`,
+          version: 1,
+          createdAt: now,
+          updatedAt: now,
+        },
+      ],
+      attachments: [
+        entry(goodId, good, createHash('sha256').update(good).digest('hex')),
+        entry(badId, bad, createHash('sha256').update('something else').digest('hex')),
+      ],
+    };
+    const count = async () =>
+      (
+        await db.query<{ notes: number; folders: number; attachments: number }>(
+          'SELECT (SELECT count(*)::int FROM notes) AS notes, (SELECT count(*)::int FROM folders) AS folders, (SELECT count(*)::int FROM attachments) AS attachments',
+        )
+      ).rows[0];
+    const rowsBefore = await count();
+    const filesBefore = (await readdir(uploads)).sort();
+    const response = await importArchive({
+      'quickslate.json': strToU8(JSON.stringify(manifest)),
+      [`attachments/${goodId}`]: new Uint8Array(good),
+      [`attachments/${badId}`]: new Uint8Array(bad),
+    });
+    expect(response.statusCode).toBe(400);
+    expect(response.json()).toEqual({ error: 'invalidArchive' });
+    expect(await count()).toEqual(rowsBefore);
+    expect((await readdir(uploads)).sort()).toEqual(filesBefore);
   });
 });
