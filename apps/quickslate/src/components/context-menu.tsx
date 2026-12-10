@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { ComponentType } from 'react';
+import { CheckIcon } from '@phosphor-icons/react';
 import { moveFocus } from './roving';
 
 export interface MenuItem {
@@ -7,6 +8,7 @@ export interface MenuItem {
   label: string;
   icon: ComponentType<{ className?: string; 'aria-hidden'?: boolean }>;
   danger?: boolean;
+  checked?: boolean;
   run: () => void;
 }
 
@@ -40,7 +42,10 @@ export function ContextMenu({
       left: Math.max(8, Math.min(x, window.innerWidth - rect.width - 8)),
       top: Math.max(8, Math.min(y, window.innerHeight - rect.height - 8)),
     });
-    menu.current?.querySelector<HTMLElement>('[role="menuitem"]')?.focus();
+    (
+      menu.current?.querySelector<HTMLElement>('[aria-checked="true"]') ??
+      menu.current?.querySelector<HTMLElement>('[role^="menuitem"]')
+    )?.focus();
   }, [x, y]);
   useEffect(() => {
     const close = (event: Event) => {
@@ -70,7 +75,9 @@ export function ContextMenu({
       aria-label={label}
       style={position}
       onKeyDown={(event) => {
-        const entries = [...event.currentTarget.querySelectorAll<HTMLElement>('[role="menuitem"]')];
+        const entries = [
+          ...event.currentTarget.querySelectorAll<HTMLElement>('[role^="menuitem"]'),
+        ];
         if (moveFocus(event, entries, 'vertical')) return;
         if (event.key === 'Escape') {
           event.preventDefault();
@@ -80,10 +87,11 @@ export function ContextMenu({
         if (event.key === 'Tab') dismiss();
       }}
     >
-      {items.map(({ id, label: text, icon: Icon, danger, run }) => (
+      {items.map(({ id, label: text, icon: Icon, danger, checked, run }) => (
         <button
           key={id}
-          role="menuitem"
+          role={checked === undefined ? 'menuitem' : 'menuitemradio'}
+          aria-checked={checked}
           tabIndex={-1}
           className={danger ? 'danger' : ''}
           onClick={() => {
@@ -93,6 +101,7 @@ export function ContextMenu({
         >
           <Icon aria-hidden />
           {text}
+          {checked && <CheckIcon className="menu-check" aria-hidden />}
         </button>
       ))}
     </div>

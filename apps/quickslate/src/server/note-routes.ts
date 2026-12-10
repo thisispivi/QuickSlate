@@ -8,7 +8,7 @@ import type { Config } from './config.js';
 import type { Database } from './db.js';
 import { transaction, withBackupLock } from './db.js';
 import { noteColumns, summaryColumns, HttpError } from './rows.js';
-import { saveNoteSchema, uuid } from '../shared/contracts.js';
+import { saveNoteSchema, uuid, noteSortSchema } from '../shared/contracts.js';
 import type { Note, Revision } from '../shared/contracts.js';
 import { getNote, saveNote, recordRevision, insertNote } from './note-service.js';
 
@@ -19,6 +19,12 @@ const purgeMutations = (client: PoolClient, userId: string, noteIds: string[]) =
     "DELETE FROM mutations WHERE user_id=$1 AND (result->'note'->>'id'=ANY($2::text[]) OR result->'conflict'->>'id'=ANY($2::text[]))",
     [userId, noteIds],
   );
+
+const orderBy = {
+  modified: 'n.updated_at DESC',
+  created: 'n.created_at DESC',
+  name: "lower(coalesce(nullif(btrim(n.title),''),regexp_replace(left(n.content,200),'^[#>*\\s-]+',''))) ASC",
+} as const;
 
 export function noteRoutes(app: FastifyInstance, db: Database, config: Config) {
   const removeUploads = (ids: string[]) =>
@@ -68,6 +74,7 @@ export function noteRoutes(app: FastifyInstance, db: Database, config: Config) {
         folder: uuid.optional(),
         tag: z.string().max(60).optional(),
         scope: z.enum(['all', 'view']).default('all'),
+        sort: noteSortSchema.default('modified'),
         offset: z.coerce.number().int().min(0).max(1_000_000).default(0),
       })
       .parse(request.query);
@@ -123,7 +130,7 @@ export function noteRoutes(app: FastifyInstance, db: Database, config: Config) {
     }
     params.push(input.offset);
     const result = await db.query(
-      `SELECT ${summaryColumns} FROM notes n WHERE ${clauses.join(' AND ')} ORDER BY updated_at DESC,id LIMIT 51 OFFSET $${params.length}`,
+      `SELECT ${summaryColumns} FROM notes n WHERE ${clauses.join(' AND ')} ORDER BY ${orderBy[input.sort]},n.id LIMIT 51 OFFSET $${params.length}`,
       params,
     );
     return {
