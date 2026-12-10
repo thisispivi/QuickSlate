@@ -38,7 +38,6 @@ export function acknowledgeDraft(
   const note = {
     ...current.note,
     id: saved.id,
-    kind: saved.kind,
     version: saved.version,
     createdAt: saved.createdAt,
   };
@@ -310,9 +309,15 @@ export function createDraftStore(userId: string) {
     accept,
     remove,
     sync,
+    /**
+     * Starts a note. With nothing but a folder it stays in memory, unsaved, until its first edit,
+     * so an abandoned empty note leaves nothing behind; any other field saves it at once.
+     */
     create(fields: Partial<NoteFields> = {}) {
-      const note = blankNote();
-      return edit(note, fields);
+      if (Object.keys(fields).some((key) => key !== 'folderId')) return edit(blankNote(), fields);
+      const note = { ...blankNote(), ...fields };
+      publish(new Map(snapshot.notes).set(note.id, note));
+      return note;
     },
     getSnapshot: () => snapshot,
     subscribe: (listener: () => void) => {

@@ -2,9 +2,7 @@ import { z } from 'zod';
 import type { Location } from './sidebar';
 
 const urlSchema = z.object({
-  view: z
-    .enum(['scratchpad', 'inbox', 'pinned', 'recent', 'all', 'archive', 'trash'])
-    .catch('inbox'),
+  view: z.enum(['inbox', 'pinned', 'recent', 'all', 'archive', 'trash']).catch('inbox'),
   folder: z.uuid().optional().catch(undefined),
   tag: z.string().min(1).max(60).optional().catch(undefined),
   note: z.uuid().optional().catch(undefined),

@@ -1,6 +1,6 @@
 # QuickSlate
 
-QuickSlate is a self-hosted scratchpad and Markdown notebook for quick capture on desktop and mobile. Notes save automatically, stay available offline once they have been opened, and sync when the server is reachable again. You can write without choosing a folder or tag first.
+QuickSlate is a self-hosted Markdown notebook for quick capture on desktop and mobile. Notes save automatically, stay available offline once they have been opened, and sync when the server is reachable again. You can write without choosing a folder or tag first.
 
 ## Start with Docker
 
@@ -19,7 +19,7 @@ To use another port, change both `QUICKSLATE_PORT` and the port in `APP_URL`. Fo
 
 ## What is included
 
-- Scratchpad, Inbox, pinned and recent notes, nested folders, tags, archive, and a Trash that keeps items until you delete them.
+- Inbox, pinned and recent notes, nested folders, tags, archive, and a Trash that keeps items until you delete them.
 - Visual and Markdown editing with headings, lists, checklists, tables, code blocks, links, and images.
 - Local autosave, an offline outbox, optimistic concurrency, recovery copies, and revision history.
 - PostgreSQL full-text search with folder, tag, pin, archive, Trash, and date filters.
@@ -51,7 +51,7 @@ Set `BUGSINK_DSN` in `.env` to send unexpected server request and startup failur
 
 ## Your data
 
-Settings → Your data imports `.md` files, a Markdown folder hierarchy, a QuickSlate export, or a Google Keep Takeout ZIP. A Keep note brings its title, text or checklist, labels (as tags), pinned, archived and trashed state, timestamps, and attached images. Every import creates new notes. An imported Scratchpad becomes an ordinary note, so your current Scratchpad is left as it is. A ZIP export holds plain Markdown, the attachments, and a versioned JSON manifest with note metadata and folder relationships.
+Settings → Your data imports `.md` files, a Markdown folder hierarchy, a QuickSlate export, or a Google Keep Takeout ZIP. A Keep note brings its title, text or checklist, labels (as tags), pinned, archived and trashed state, timestamps, and attached images. Every import creates new notes. A Scratchpad from an older QuickSlate export becomes an ordinary Inbox note. A ZIP export holds plain Markdown, the attachments, and a versioned JSON manifest with note metadata and folder relationships.
 
 Exports are portable snapshots and do not replace disaster-recovery backups. Server backups include revision history and account data. ZIP operations have a 250 MiB uncompressed safety limit, and an uploaded import is also capped by `MAX_UPLOAD_MB`. For a large workspace, export individual folders or use server backups.
 
@@ -59,19 +59,19 @@ Trash never expires. Notes and folders can be deleted permanently only from Tras
 
 ## Offline and mobile
 
-Open QuickSlate online once to install its application cache. Notes you have opened before stay available offline, and new notes and Scratchpad edits queue on the device. A status indicator shows whether a change is still pending on the device or the server has acknowledged it. A conflict keeps both versions as separate notes. Attachments, changes to organisation metadata, imports, and exports need a connection.
+Open QuickSlate online once to install its application cache. Notes you have opened before stay available offline, and new notes and edits queue on the device. A status indicator shows whether a change is still pending on the device or the server has acknowledged it. A conflict keeps both versions as separate notes. Attachments, changes to organisation metadata, imports, and exports need a connection.
 
 To install the app, use the browser's **Install app** action on Windows and Android, or **Add to Home Screen** in Safari on iOS. Away from localhost this needs HTTPS. Sharing text and URLs into QuickSlate works in browsers that implement Web Share Target. Browser or OS shortcuts can take precedence over the app's; use the command palette when that happens.
 
-| Action     | Shortcut             |
-| ---------- | -------------------- |
-| New note   | Ctrl/Cmd + N         |
-| Commands   | Ctrl/Cmd + K         |
-| Search     | Ctrl/Cmd + Shift + F |
-| Scratchpad | Ctrl/Cmd + /         |
-| Pin        | Ctrl/Cmd + Shift + P |
-| Archive    | Ctrl/Cmd + Shift + A |
-| Trash      | Ctrl/Cmd + Shift + D |
+| Action                | Shortcut          |
+| --------------------- | ----------------- |
+| New note              | Alt/⌥ + N         |
+| Commands and switcher | Ctrl/Cmd + K      |
+| Search                | /                 |
+| Keyboard shortcuts    | ?                 |
+| Close the tab         | Alt/⌥ + W         |
+| Next or previous tab  | Alt/⌥ + PgDn/PgUp |
+| Go to tab 1 to 9      | Alt/⌥ + 1…9       |
 
 ## Maintenance
 

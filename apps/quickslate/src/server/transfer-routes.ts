@@ -109,7 +109,7 @@ export function transferRoutes(app: FastifyInstance, db: Database, config: Confi
     files['quickslate.json'] = strToU8(JSON.stringify(manifest, null, 2));
     let size = files['quickslate.json'].length;
     for (const note of snapshot.notes) {
-      const path = `${note.kind === 'scratchpad' ? 'Scratchpad' : folderPath(note.folderId)}/${safeName(noteTitle(note, 'Untitled'))}-${note.id.slice(0, 8)}.md`;
+      const path = `${folderPath(note.folderId)}/${safeName(noteTitle(note, 'Untitled'))}-${note.id.slice(0, 8)}.md`;
       const prefix = '../'.repeat(path.split('/').length - 1);
       files[path] = strToU8(
         replaceAttachmentReferences(note.content, (id) => `${prefix}attachments/${id}`),
@@ -146,7 +146,10 @@ export function transferRoutes(app: FastifyInstance, db: Database, config: Confi
         if (manifestFile) {
           const manifest = workspaceSchema.parse(JSON.parse(strFromU8(manifestFile)) as unknown);
           const folderIds = new Map(manifest.folders.map((folder) => [folder.id, randomUUID()]));
-          const noteIds = new Map(manifest.notes.map((note) => [note.id, randomUUID()]));
+          const notes = manifest.notes.filter(
+            (note) => note.kind !== 'scratchpad' || note.title.trim() || note.content.trim(),
+          );
+          const noteIds = new Map(notes.map((note) => [note.id, randomUUID()]));
           const newAttachmentIds = new Map(
             manifest.attachments.map((attachment) => [attachment.id, randomUUID()]),
           );
@@ -172,7 +175,7 @@ export function transferRoutes(app: FastifyInstance, db: Database, config: Confi
             );
             inserted.add(folder.id);
           }
-          for (const note of manifest.notes) {
+          for (const note of notes) {
             if (note.folderId && !folderIds.has(note.folderId))
               throw new HttpError(400, 'invalidArchive');
             const content = replaceAttachmentReferences(note.content, (id) =>
@@ -183,7 +186,7 @@ export function transferRoutes(app: FastifyInstance, db: Database, config: Confi
               [
                 noteIds.get(note.id),
                 request.userId,
-                note.title,
+                note.kind === 'scratchpad' && !note.title.trim() ? 'Scratchpad' : note.title,
                 content,
                 note.folderId ? folderIds.get(note.folderId) : null,
                 note.tags,
@@ -226,7 +229,7 @@ export function transferRoutes(app: FastifyInstance, db: Database, config: Confi
                 attachment.createdAt,
               ],
             );
-            for (const note of manifest.notes.filter(
+            for (const note of notes.filter(
               (note) =>
                 note.id === attachment.noteId ||
                 attachmentIds(note.content).includes(attachment.id),
@@ -236,7 +239,7 @@ export function transferRoutes(app: FastifyInstance, db: Database, config: Confi
                 [noteIds.get(note.id), id],
               );
           }
-          return { count: manifest.notes.length };
+          return { count: notes.length };
         }
         const keep = keepNotes(files);
         if (keep.length) {

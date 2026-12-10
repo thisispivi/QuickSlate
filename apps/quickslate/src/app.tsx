@@ -3,7 +3,6 @@ import { z } from 'zod';
 import {
   PlusIcon,
   TrayIcon,
-  NotePencilIcon,
   MagnifyingGlassIcon,
   XIcon,
   SidebarSimpleIcon,
@@ -25,7 +24,6 @@ import {
   bootstrapSchema,
   folderSchema,
   listSchema,
-  noteSchema,
   noteTitle,
   preferencesSchema,
 } from './shared/contracts';
@@ -336,10 +334,9 @@ function Workspace({
   const openNote = useCallback(
     async (id: string, record = true, permanent = true) => {
       try {
-        const note = await store.open(id);
+        await store.open(id);
         if (record) historyMode.current = 'push';
-        if (note.kind === 'note')
-          setTabs((tabs) => openTab(tabs, id, permanent, selectedRef.current));
+        setTabs((tabs) => openTab(tabs, id, permanent, selectedRef.current));
         setSelectedId(id);
         setOpenCount((count) => count + 1);
         setMobileEditor(true);
@@ -382,18 +379,14 @@ function Workspace({
     },
     [openNote, t],
   );
-  const navigate = useCallback(
-    (value: Location) => {
-      historyMode.current = 'push';
-      setLocation(value);
-      setQuery('');
-      setSelected(new Set());
-      setMobileNav(false);
-      setMobileEditor(false);
-      if (value.view === 'scratchpad') void openNote(initial.user.scratchpadId);
-    },
-    [openNote, initial.user.scratchpadId],
-  );
+  const navigate = useCallback((value: Location) => {
+    historyMode.current = 'push';
+    setLocation(value);
+    setQuery('');
+    setSelected(new Set());
+    setMobileNav(false);
+    setMobileEditor(false);
+  }, []);
   const startup = useRef({ lastNote: preferences.lastNote, openNote, notify, t });
   useEffect(() => {
     const { lastNote, openNote, notify, t } = startup.current;
@@ -418,8 +411,12 @@ function Workspace({
         }
         const fromUrl = readUrl(url.search);
         setLocation(fromUrl.location);
-        const id = fromUrl.note ?? lastNote;
-        if (id && z.uuid().safeParse(id).success) await openNote(id, false);
+        if (fromUrl.note) await openNote(fromUrl.note, false);
+        else if (lastNote && z.uuid().safeParse(lastNote).success)
+          await store.open(lastNote).then(
+            () => openNote(lastNote, false),
+            () => undefined,
+          );
       })
       .catch(() => notify(t('storageError'), undefined, 'error'));
     return () => {
@@ -475,7 +472,7 @@ function Workspace({
   const scoped = Boolean(scopeName) && scopedTo === locationKey;
   const listedParams = useRef('');
   useEffect(() => {
-    if (!ready || location.view === 'scratchpad') return;
+    if (!ready) return;
     let cancelled = false;
     const params = new URLSearchParams({
       view: location.view,
@@ -591,27 +588,6 @@ function Workspace({
         notify(t('copied'));
       }
       if (action === 'deleteForever') setDeleting(true);
-      if (action === 'convert') {
-        if (!(await store.flush())) {
-          notify(t('onlineRequired'), undefined, 'error');
-          return;
-        }
-        const current = store.getSnapshot().notes.get(note.id);
-        if (!current) return;
-        const converted = await api(
-          `/notes/${note.id}/convert`,
-          z.object({ note: noteSchema, scratchpad: noteSchema }),
-          {
-            method: 'POST',
-            body: JSON.stringify({ version: current.version, mutationId: crypto.randomUUID() }),
-          },
-        );
-        await store.accept(converted.scratchpad);
-        await store.accept(converted.note);
-        setLocation({ view: 'inbox' });
-        await openNote(converted.note.id);
-        refresh();
-      }
     } catch (error) {
       notify(t(errorKey(error)), undefined, 'error');
     }
@@ -690,7 +666,7 @@ function Workspace({
       shortcut: 'shortcuts',
       run: () => setShortcuts(true),
     },
-    ...(selectedNote?.kind === 'note'
+    ...(selectedNote
       ? [
           {
             id: 'pin',
@@ -739,7 +715,7 @@ function Workspace({
   ];
   const switcherItems = (): SwitcherItem[] => {
     const notes = [...snapshot.notes.values()].filter(
-      (note) => note.kind === 'note' && !note.deletedAt && !note.archivedAt,
+      (note) => !note.deletedAt && !note.archivedAt,
     );
     const noteItem = (note: (typeof notes)[number], kind: 'recent' | 'note'): SwitcherItem => ({
       id: `${kind}-${note.id}`,
@@ -769,15 +745,13 @@ function Workspace({
         label: `#${tag}`,
         run: () => navigate({ view: 'all', tag }),
       })),
-      ...(['scratchpad', 'inbox', 'pinned', 'recent', 'all', 'archive', 'trash'] as const).map(
-        (view) => ({
-          id: `view-${view}`,
-          kind: 'view' as const,
-          label: t(view),
-          icon: viewIcons[view],
-          run: () => navigate({ view }),
-        }),
-      ),
+      ...(['inbox', 'pinned', 'recent', 'all', 'archive', 'trash'] as const).map((view) => ({
+        id: `view-${view}`,
+        kind: 'view' as const,
+        label: t(view),
+        icon: viewIcons[view],
+        run: () => navigate({ view }),
+      })),
       ...commandList.map((command) => ({ ...command, kind: 'action' as const })),
     ];
   };
@@ -876,6 +850,14 @@ function Workspace({
     onDragTab: setDraggingTab,
     onSplit: wide ? (id) => openSplit(id) : undefined,
   };
+  useEffect(() => {
+    for (const note of snapshot.notes.values()) {
+      if (note.version !== 0 || snapshot.queued.has(note.id)) continue;
+      if (note.id === selectedId || note.id === splitId) continue;
+      if (!narrow && tabs.open.includes(note.id)) continue;
+      void store.remove(note.id).catch(() => undefined);
+    }
+  }, [snapshot, selectedId, splitId, tabs.open, narrow, store]);
   const splitNote = wide && splitId ? (snapshot.notes.get(splitId) ?? null) : null;
   function openSplit(id: string) {
     void store
@@ -906,7 +888,7 @@ function Workspace({
       : t(location.view);
   return (
     <div
-      className={`workspace ${mobileNav ? 'nav-open' : ''} ${mobileEditor ? 'editing-mobile' : ''} ${preferences.sidebarHidden ? 'sidebar-hidden' : ''} ${compact && peek ? 'peek' : ''} ${location.view === 'scratchpad' ? 'scratchpad-view' : ''}`}
+      className={`workspace ${mobileNav ? 'nav-open' : ''} ${mobileEditor ? 'editing-mobile' : ''} ${preferences.sidebarHidden ? 'sidebar-hidden' : ''} ${compact && peek ? 'peek' : ''}`}
     >
       <div className="skip-links">
         <a
@@ -1196,9 +1178,18 @@ function Workspace({
           <TrayIcon />
           {t('inbox')}
         </button>
-        <button onClick={() => navigate({ view: 'scratchpad' })}>
-          <NotePencilIcon />
-          {t('scratchpad')}
+        <button
+          onClick={() => {
+            setMobileNav(true);
+            requestAnimationFrame(() =>
+              document
+                .querySelector<HTMLElement>('.folder-tree [tabindex="0"], .section-label button')
+                ?.focus(),
+            );
+          }}
+        >
+          <FolderIcon />
+          {t('folders')}
         </button>
         <button
           onClick={() => {

@@ -60,11 +60,10 @@ describe('visibleNotes', () => {
     expect(visibleNotes([], [draft], { view: 'all' }, 'docker', [folder])).toEqual([]);
   });
 
-  it('never lists the Scratchpad and sorts by most recent update', () => {
+  it('sorts by most recent update', () => {
     const older = note({ updatedAt: '2026-01-01T00:00:00.000Z' });
     const newer = note({ updatedAt: '2026-01-02T00:00:00.000Z' });
-    const scratchpad = note({ kind: 'scratchpad' });
-    const result = visibleNotes([], [older, scratchpad, newer], { view: 'all' }, '', []);
+    const result = visibleNotes([], [older, newer], { view: 'all' }, '', []);
     expect(result.map(({ id }) => id)).toEqual([newer.id, older.id]);
   });
 

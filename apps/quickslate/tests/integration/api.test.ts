@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createHash, randomUUID } from 'node:crypto';
-import { access, mkdtemp, readdir, rm, writeFile } from 'node:fs/promises';
+import { access, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { FastifyInstance } from 'fastify';
@@ -9,7 +9,7 @@ import { createPool, migrate } from '../../src/server/db';
 import { buildApp } from '../../src/server/app';
 import { readConfig } from '../../src/server/config';
 import { attachmentIds, attachmentPath, blankNote } from '../../src/shared/contracts';
-import type { Folder, Note, NoteSummary, Revision, SaveResult } from '../../src/shared/contracts';
+import type { Folder, NoteSummary, Revision, SaveResult } from '../../src/shared/contracts';
 import { unzipSync, zipSync, strToU8 } from 'fflate';
 
 const origin = 'http://localhost:15555';
@@ -463,35 +463,68 @@ describe.skipIf(!databaseUrl)('real PostgreSQL API', () => {
     );
   });
 
-  it('converts Scratchpad atomically and replays the conversion', async () => {
-    const bootstrap = await app.inject({ url: '/api/bootstrap', headers: headers() });
-    const id = bootstrap.json<{ user: { scratchpadId: string } }>().user.scratchpadId;
-    await app.inject({
+  it('turns scratchpads into Inbox notes and drops empty ones when migrating', async () => {
+    const client = await db.connect();
+    const schema = `migration_${randomUUID().replaceAll('-', '')}`;
+    try {
+      await client.query(`CREATE SCHEMA ${schema}`);
+      await client.query(`SET search_path TO ${schema}`);
+      await client.query(await readFile(join('migrations', '001-initial.sql'), 'utf8'));
+      const users = [randomUUID(), randomUUID(), randomUUID()];
+      const notes = [randomUUID(), randomUUID(), randomUUID()];
+      for (const [index, user] of users.entries()) {
+        await client.query("INSERT INTO users(id,username,password_hash) VALUES($1,$2,'x')", [
+          user,
+          `user${index}`,
+        ]);
+      }
+      await client.query(
+        "INSERT INTO notes(id,user_id,kind,content) VALUES($1,$2,'scratchpad','A scratch thought'),($3,$4,'scratchpad',''),($5,$6,'scratchpad','')",
+        [notes[0], users[0], notes[1], users[1], notes[2], users[2]],
+      );
+      await client.query(
+        "INSERT INTO revisions(id,note_id,title,content,version) VALUES($1,$2,'','Older thought',1),($3,$4,'','Kept history',1)",
+        [randomUUID(), notes[0], randomUUID(), notes[2]],
+      );
+      await client.query(await readFile(join('migrations', '002-remove-scratchpad.sql'), 'utf8'));
+      const rows = await client.query<{ id: string; title: string; content: string }>(
+        'SELECT id,title,content,folder_id FROM notes ORDER BY content DESC',
+      );
+      expect(rows.rows).toEqual([
+        { id: notes[0], title: 'Scratchpad', content: 'A scratch thought', folder_id: null },
+        { id: notes[2], title: 'Scratchpad', content: '', folder_id: null },
+      ]);
+      const revisions = await client.query('SELECT note_id FROM revisions');
+      expect(revisions.rowCount).toBe(2);
+      const column = await client.query(
+        "SELECT 1 FROM information_schema.columns WHERE table_schema=$1 AND table_name='notes' AND column_name='kind'",
+        [schema],
+      );
+      expect(column.rowCount).toBe(0);
+    } finally {
+      await client.query(`DROP SCHEMA IF EXISTS ${schema} CASCADE`);
+      await client.query('RESET search_path');
+      client.release();
+    }
+  });
+
+  it('keeps a queued scratchpad edit whose empty scratchpad the migration removed', async () => {
+    const response = await app.inject({
       method: 'PUT',
-      url: `/api/notes/${id}`,
+      url: `/api/notes/${randomUUID()}`,
       headers: headers(),
       payload: {
         ...blankNote(),
-        content: 'A scratch thought',
+        kind: 'scratchpad',
+        content: 'Written offline before the upgrade',
         baseVersion: 1,
         mutationId: randomUUID(),
       },
     });
-    const mutationId = randomUUID();
-    const convert = () =>
-      app.inject({
-        method: 'POST',
-        url: `/api/notes/${id}/convert`,
-        headers: headers(),
-        payload: { version: 2, mutationId },
-      });
-    const converted = await convert();
-    expect(converted.statusCode).toBe(200);
-    expect(converted.json<{ note: Note; scratchpad: Note }>().note.content).toBe(
-      'A scratch thought',
-    );
-    expect(converted.json<{ note: Note; scratchpad: Note }>().scratchpad.content).toBe('');
-    expect((await convert()).json()).toEqual(converted.json());
+    expect(response.statusCode).toBe(200);
+    const result = response.json<SaveResult>();
+    expect(result.conflict?.content).toBe('Written offline before the upgrade');
+    expect(result.conflict).not.toHaveProperty('kind');
   });
 
   it('imports a Google Keep Takeout archive with labels, state and attachments', async () => {
@@ -1011,5 +1044,37 @@ describe.skipIf(!databaseUrl)('real PostgreSQL API', () => {
     expect(response.json()).toEqual({ error: 'invalidArchive' });
     expect(await count()).toEqual(rowsBefore);
     expect((await readdir(uploads)).sort()).toEqual(filesBefore);
+  });
+
+  it('imports an older export with a scratchpad as a normal Inbox note', async () => {
+    const now = new Date().toISOString();
+    const scratchpad = (content: string) => ({
+      ...blankNote(),
+      kind: 'scratchpad',
+      content,
+      version: 3,
+      createdAt: now,
+      updatedAt: now,
+    });
+    const marker = `Imported scratch ${randomUUID()}`;
+    const response = await importArchive({
+      'quickslate.json': strToU8(
+        JSON.stringify({
+          format: 'quickslate',
+          version: 1,
+          exportedAt: now,
+          folders: [],
+          notes: [scratchpad(marker), scratchpad('')],
+          attachments: [],
+        }),
+      ),
+    });
+    expect(response.statusCode).toBe(200);
+    expect(response.json()).toEqual({ count: 1 });
+    const imported = await db.query<{ title: string; folder_id: string | null }>(
+      'SELECT title,folder_id FROM notes WHERE content=$1',
+      [marker],
+    );
+    expect(imported.rows).toEqual([{ title: 'Scratchpad', folder_id: null }]);
   });
 });

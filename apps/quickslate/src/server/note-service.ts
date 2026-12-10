@@ -12,14 +12,14 @@ export async function getNote(client: PoolClient, userId: string, id: string, lo
   return result.rows[0];
 }
 
-export async function recordRevision(client: PoolClient, note: Note) {
+async function recordRevision(client: PoolClient, note: Note) {
   await client.query(
     'INSERT INTO revisions(id,note_id,title,content,version) VALUES($1,$2,$3,$4,$5)',
     [randomUUID(), note.id, note.title, note.content, note.version],
   );
 }
 
-export async function insertNote(client: PoolClient, userId: string, id: string, input: SaveNote) {
+async function insertNote(client: PoolClient, userId: string, id: string, input: SaveNote) {
   const result = await client.query<Note>(
     `INSERT INTO notes(id,user_id,title,content,folder_id,tags,pinned_at,archived_at,deleted_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING ${noteColumns}`,
     [
@@ -78,8 +78,6 @@ export async function saveNote(
     await recordRevision(client, conflict);
     result = { note: existing ?? conflict, conflict };
   } else {
-    if (existing.kind === 'scratchpad' && (input.deletedAt || input.archivedAt || input.folderId))
-      throw new HttpError(400, 'scratchpadState');
     if (existing.content !== input.content || existing.title !== input.title)
       await recordRevision(client, existing);
     const updated = await client.query<Note>(

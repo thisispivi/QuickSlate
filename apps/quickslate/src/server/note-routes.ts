@@ -1,5 +1,4 @@
 import { z } from 'zod';
-import { randomUUID } from 'node:crypto';
 import { unlink } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { FastifyInstance } from 'fastify';
@@ -9,8 +8,8 @@ import type { Database } from './db.js';
 import { transaction, withBackupLock } from './db.js';
 import { noteColumns, summaryColumns, HttpError } from './rows.js';
 import { saveNoteSchema, uuid, noteSortSchema } from '../shared/contracts.js';
-import type { Note, Revision } from '../shared/contracts.js';
-import { getNote, saveNote, recordRevision, insertNote } from './note-service.js';
+import type { Revision } from '../shared/contracts.js';
+import { getNote, saveNote } from './note-service.js';
 
 const idParam = z.object({ id: uuid });
 
@@ -35,11 +34,11 @@ export function noteRoutes(app: FastifyInstance, db: Database, config: Config) {
     return withBackupLock(db, async () => {
       const { ids, files } = await transaction(db, async (client) => {
         const attachments = await client.query<{ attachment_id: string }>(
-          'SELECT DISTINCT attachment_id FROM attachment_links JOIN notes ON notes.id=attachment_links.note_id WHERE notes.user_id=$1 AND notes.kind=$2 AND notes.deleted_at IS NOT NULL',
-          [request.userId, 'note'],
+          'SELECT DISTINCT attachment_id FROM attachment_links JOIN notes ON notes.id=attachment_links.note_id WHERE notes.user_id=$1 AND notes.deleted_at IS NOT NULL',
+          [request.userId],
         );
         const deleted = await client.query<{ id: string }>(
-          "DELETE FROM notes WHERE user_id=$1 AND kind='note' AND deleted_at IS NOT NULL RETURNING id",
+          'DELETE FROM notes WHERE user_id=$1 AND deleted_at IS NOT NULL RETURNING id',
           [request.userId],
         );
         await client.query(
@@ -81,7 +80,7 @@ export function noteRoutes(app: FastifyInstance, db: Database, config: Config) {
     const searching = Boolean(input.q.trim());
     const scoped = !searching || input.scope === 'view';
     const params: unknown[] = [request.userId];
-    const clauses = ['n.user_id=$1', "n.kind='note'"];
+    const clauses = ['n.user_id=$1'];
     const add = (sql: string, value: unknown) => {
       params.push(value);
       clauses.push(sql.replace('?', `$${params.length}`));
@@ -155,46 +154,6 @@ export function noteRoutes(app: FastifyInstance, db: Database, config: Config) {
     return transaction(db, (client) => saveNote(client, request.userId, id, input));
   });
 
-  app.post('/api/notes/:id/convert', async (request) => {
-    const { id } = idParam.parse(request.params);
-    const input = z.object({ version: z.number().int(), mutationId: uuid }).parse(request.body);
-    return transaction(db, async (client) => {
-      await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))', [
-        request.userId + input.mutationId,
-      ]);
-      const replay = await client.query<{ result: { note: Note; scratchpad: Note } }>(
-        'SELECT result FROM mutations WHERE id=$1 AND user_id=$2',
-        [input.mutationId, request.userId],
-      );
-      if (replay.rows[0]) return replay.rows[0].result;
-      const scratchpad = await getNote(client, request.userId, id, true);
-      if (!scratchpad || scratchpad.kind !== 'scratchpad') throw new HttpError(404, 'notFound');
-      if (scratchpad.version !== input.version) throw new HttpError(409, 'versionConflict');
-      await recordRevision(client, scratchpad);
-      const note = await insertNote(client, request.userId, randomUUID(), {
-        ...scratchpad,
-        baseVersion: 0,
-        mutationId: randomUUID(),
-      });
-      await client.query('UPDATE attachments SET note_id=$2 WHERE note_id=$1', [id, note.id]);
-      await client.query(
-        'INSERT INTO attachment_links(note_id,attachment_id) SELECT $2,attachment_id FROM attachment_links WHERE note_id=$1 ON CONFLICT DO NOTHING',
-        [id, note.id],
-      );
-      const updated = await client.query<Note>(
-        `UPDATE notes SET content='',title='',tags='{}',version=version+1,updated_at=now() WHERE id=$1 RETURNING ${noteColumns}`,
-        [id],
-      );
-      const result = { note, scratchpad: updated.rows[0] };
-      await client.query('INSERT INTO mutations(id,user_id,result) VALUES($1,$2,$3)', [
-        input.mutationId,
-        request.userId,
-        JSON.stringify(result),
-      ]);
-      return result;
-    });
-  });
-
   app.get('/api/notes/:id/revisions', async (request) => {
     const { id } = idParam.parse(request.params);
     const query = z
@@ -216,7 +175,7 @@ export function noteRoutes(app: FastifyInstance, db: Database, config: Config) {
       const files = await transaction(db, async (client) => {
         const note = await getNote(client, request.userId, id, true);
         if (!note) throw new HttpError(404, 'notFound');
-        if (!note.deletedAt || note.kind === 'scratchpad') throw new HttpError(400, 'trashOnly');
+        if (!note.deletedAt) throw new HttpError(400, 'trashOnly');
         if (note.version !== input.version) throw new HttpError(409, 'versionConflict');
         const attachments = await client.query<{ attachment_id: string }>(
           'SELECT attachment_id FROM attachment_links WHERE note_id=$1',

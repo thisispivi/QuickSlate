@@ -4,7 +4,6 @@ import type { ReactNode } from 'react';
 import { z } from 'zod';
 import {
   ArrowLeftIcon,
-  ArrowUpRightIcon,
   PlusIcon,
   PushPinIcon,
   DotsThreeIcon,
@@ -128,7 +127,6 @@ export function NotePanel({
   const currentNote = useRef(note);
   currentNote.current = note;
   const noteId = note?.id;
-  const isScratch = note?.kind === 'scratchpad';
   useEffect(() => {
     sourceFocused.current = false;
   }, [noteId]);
@@ -184,6 +182,8 @@ export function NotePanel({
   }, [linkQuery]);
   async function upload(file: File) {
     if (!navigator.onLine) throw new Error('uploadOffline');
+    const fresh = currentNote.current;
+    if (fresh?.version === 0 && !store.getSnapshot().queued.has(fresh.id)) store.edit(fresh, {});
     if (!(await store.flush())) throw new Error('pendingChanges');
     const current = currentNote.current;
     if (!current) throw new Error('notFound');
@@ -292,13 +292,11 @@ export function NotePanel({
         </button>
         {tabsButton}
         <div className="breadcrumbs">
-          <span>{isScratch ? t('scratchpad') : (folder?.name ?? t('inbox'))}</span>
-          {!isScratch && (
-            <>
-              <CaretRightIcon />
-              <span>{title}</span>
-            </>
-          )}
+          <span>{folder?.name ?? t('inbox')}</span>
+          <>
+            <CaretRightIcon />
+            <span>{title}</span>
+          </>
         </div>
         <div
           className={`sync-state ${['syncError', 'storageError', 'sessionExpired'].includes(status) ? 'error' : status === 'offline' ? 'offline' : ''}`}
@@ -316,15 +314,13 @@ export function NotePanel({
           </span>
         </div>
         <div className="editor-actions">
-          {!isScratch && (
-            <button
-              className={`icon-button ${note.pinnedAt ? 'is-pinned' : ''}`}
-              aria-label={t(note.pinnedAt ? 'unpin' : 'pin')}
-              onClick={() => change({ pinnedAt: note.pinnedAt ? null : new Date().toISOString() })}
-            >
-              <PushPinIcon weight={note.pinnedAt ? 'fill' : 'regular'} />
-            </button>
-          )}
+          <button
+            className={`icon-button ${note.pinnedAt ? 'is-pinned' : ''}`}
+            aria-label={t(note.pinnedAt ? 'unpin' : 'pin')}
+            onClick={() => change({ pinnedAt: note.pinnedAt ? null : new Date().toISOString() })}
+          >
+            <PushPinIcon weight={note.pinnedAt ? 'fill' : 'regular'} />
+          </button>
           <button
             className="icon-button"
             aria-label={t('copyMarkdown')}
@@ -374,18 +370,16 @@ export function NotePanel({
                   if (event.key === 'Tab') setMenu(false);
                 }}
               >
-                {(isScratch
-                  ? (['exportNote', 'revisions'] as const)
-                  : note.deletedAt
-                    ? (['restore', 'deleteForever', 'exportNote'] as const)
-                    : ([
-                        'duplicate',
-                        'copyLink',
-                        'exportNote',
-                        'revisions',
-                        note.archivedAt ? 'unarchive' : 'archiveNote',
-                        'deleteNote',
-                      ] as const)
+                {(note.deletedAt
+                  ? (['restore', 'deleteForever', 'exportNote'] as const)
+                  : ([
+                      'duplicate',
+                      'copyLink',
+                      'exportNote',
+                      'revisions',
+                      note.archivedAt ? 'unarchive' : 'archiveNote',
+                      'deleteNote',
+                    ] as const)
                 ).map((action) => (
                   <button
                     role="menuitem"
@@ -432,20 +426,13 @@ export function NotePanel({
             {t('markdown')}
           </button>
         </div>
-        {isScratch ? (
-          <button className="text-button" onClick={() => onAction('convert')}>
-            {t('convert')}
-            <ArrowUpRightIcon />
-          </button>
-        ) : (
-          <button
-            className="icon-button"
-            aria-label={t('revisions')}
-            onClick={() => setHistory(true)}
-          >
-            <ClockCounterClockwiseIcon />
-          </button>
-        )}
+        <button
+          className="icon-button"
+          aria-label={t('revisions')}
+          onClick={() => setHistory(true)}
+        >
+          <ClockCounterClockwiseIcon />
+        </button>
       </div>
       {(note.deletedAt || note.archivedAt) && (
         <div className="note-banner">
@@ -466,83 +453,74 @@ export function NotePanel({
         }}
       >
         <div className="note-title-area">
-          {isScratch ? (
-            <>
-              <h1>{t('scratchpad')}</h1>
-              <p className="scratchpad-hint">{t('scratchpadHint')}</p>
-            </>
-          ) : (
-            <input
-              className="note-title"
-              aria-label={t('titlePlaceholder')}
-              placeholder={title === t('untitled') ? t('untitled') : title}
-              value={note.title}
-              onChange={(event) => change({ title: event.target.value })}
-              readOnly={Boolean(note.deletedAt)}
-              maxLength={300}
+          <input
+            className="note-title"
+            aria-label={t('titlePlaceholder')}
+            placeholder={title === t('untitled') ? t('untitled') : title}
+            value={note.title}
+            onChange={(event) => change({ title: event.target.value })}
+            readOnly={Boolean(note.deletedAt)}
+            maxLength={300}
+          />
+          <div className="note-metadata">
+            <Select
+              className="metadata-select"
+              label={t('moveTo')}
+              value={note.folderId ?? ''}
+              disabled={Boolean(note.deletedAt)}
+              onChange={(folderId) => change({ folderId: folderId || null })}
+              options={[
+                { value: '', label: t('noFolder'), icon: <TrayIcon /> },
+                ...folderOptions(
+                  folders,
+                  (folder) => !folder.deletedAt || folder.id === note.folderId,
+                ).map(({ folder, depth }) => ({
+                  value: folder.id,
+                  label: folder.name,
+                  depth,
+                  icon: <FolderIcon />,
+                })),
+              ]}
             />
-          )}
-          {!isScratch && (
-            <div className="note-metadata">
-              <Select
-                className="metadata-select"
-                label={t('moveTo')}
-                value={note.folderId ?? ''}
-                disabled={Boolean(note.deletedAt)}
-                onChange={(folderId) => change({ folderId: folderId || null })}
-                options={[
-                  { value: '', label: t('noFolder'), icon: <TrayIcon /> },
-                  ...folderOptions(
-                    folders,
-                    (folder) => !folder.deletedAt || folder.id === note.folderId,
-                  ).map(({ folder, depth }) => ({
-                    value: folder.id,
-                    label: folder.name,
-                    depth,
-                    icon: <FolderIcon />,
-                  })),
-                ]}
+            <span className="metadata-divider" />
+            <div className="note-tags">
+              {note.tags.map((tag) => (
+                <span className="tag-chip" key={tag}>
+                  <HashIcon />
+                  {tag}
+                  <button
+                    aria-label={t('removeTag', { name: tag })}
+                    onClick={() => change({ tags: note.tags.filter((item) => item !== tag) })}
+                  >
+                    <XIcon />
+                  </button>
+                </span>
+              ))}
+              <input
+                className="tag-input"
+                list={suggestions}
+                aria-label={t('addTag')}
+                placeholder={`+ ${t('addTag')}`}
+                value={tagValue}
+                maxLength={60}
+                onChange={(event) => setTagValue(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter' && tagValue.trim()) {
+                    event.preventDefault();
+                    change({ tags: [...new Set([...note.tags, tagValue.trim()])].slice(0, 50) });
+                    setTagValue('');
+                  }
+                }}
               />
-              <span className="metadata-divider" />
-              <div className="note-tags">
-                {note.tags.map((tag) => (
-                  <span className="tag-chip" key={tag}>
-                    <HashIcon />
-                    {tag}
-                    <button
-                      aria-label={t('removeTag', { name: tag })}
-                      onClick={() => change({ tags: note.tags.filter((item) => item !== tag) })}
-                    >
-                      <XIcon />
-                    </button>
-                  </span>
-                ))}
-                <input
-                  className="tag-input"
-                  list={suggestions}
-                  aria-label={t('addTag')}
-                  placeholder={`+ ${t('addTag')}`}
-                  value={tagValue}
-                  maxLength={60}
-                  onChange={(event) => setTagValue(event.target.value)}
-                  onKeyDown={(event) => {
-                    if (event.key === 'Enter' && tagValue.trim()) {
-                      event.preventDefault();
-                      change({ tags: [...new Set([...note.tags, tagValue.trim()])].slice(0, 50) });
-                      setTagValue('');
-                    }
-                  }}
-                />
-                <datalist id={suggestions}>
-                  {tags
-                    .filter((tag) => !note.tags.includes(tag))
-                    .map((tag) => (
-                      <option key={tag} value={tag} />
-                    ))}
-                </datalist>
-              </div>
+              <datalist id={suggestions}>
+                {tags
+                  .filter((tag) => !note.tags.includes(tag))
+                  .map((tag) => (
+                    <option key={tag} value={tag} />
+                  ))}
+              </datalist>
             </div>
-          )}
+          </div>
         </div>
         {preferences.mode === 'markdown' ? (
           <textarea

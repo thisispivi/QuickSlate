@@ -122,12 +122,23 @@ test('capture, reload, search, organise, revision, archive and Trash', async ({ 
   await expect(page.locator('.note-row-title').filter({ hasText: title })).toHaveCount(0);
 });
 
-test('Scratchpad conversion preserves content and visual Markdown formatting', async ({ page }) => {
+test('an abandoned empty note leaves nothing behind and a written one is kept', async ({
+  page,
+}) => {
   await login(page);
-  await page
-    .locator('.main-navigation')
-    .getByRole('button', { name: 'Scratchpad', exact: false })
-    .click();
+  const noteId = () => new URL(page.url()).searchParams.get('note') ?? '';
+  await page.locator('.new-note').click();
+  await expect.poll(noteId).not.toBe('');
+  const empty = noteId();
+  await page.waitForTimeout(1200);
+  expect((await page.request.get(`/api/notes/${empty}`)).status()).toBe(404);
+  await page.keyboard.press('Alt+w');
+  await expect(page.locator(`[data-tab="${empty}"]`)).toHaveCount(0);
+  await expect(page.locator(`[data-note="${empty}"]`)).toHaveCount(0);
+
+  await page.locator('.new-note').click();
+  await expect.poll(noteId).not.toBe(empty);
+  const written = noteId();
   await page.getByRole('button', { name: 'Markdown', exact: true }).click();
   await page
     .getByRole('textbox', { name: 'Markdown', exact: true })
@@ -137,15 +148,11 @@ test('Scratchpad conversion preserves content and visual Markdown formatting', a
   await expect(page.locator('.prose-editor')).toContainText('Weekend list');
   await expect(page.locator('.prose-editor strong')).toHaveText('Remember this.');
   await expect(page.locator('.prose-editor [role="checkbox"]')).toHaveCount(2);
-  await page.getByRole('button', { name: 'Convert to note', exact: true }).click();
-  await expect(page.getByLabel('Give it a title, if you like')).toBeVisible();
-  await expect(page.locator('.prose-editor')).toContainText('Weekend list');
-  await page
-    .locator('.main-navigation')
-    .getByRole('button', { name: 'Scratchpad', exact: false })
-    .click();
-  await page.getByRole('button', { name: 'Markdown', exact: true }).click();
-  await expect(page.getByRole('textbox', { name: 'Markdown', exact: true })).toHaveValue('');
+  await page.keyboard.press('Alt+w');
+  await expect(page.locator(`[data-tab="${written}"]`)).toHaveCount(0);
+  expect((await page.request.get(`/api/notes/${written}`)).status()).toBe(200);
+  await expect(page.locator(`.note-list-panel [data-note="${written}"]`)).toBeVisible();
+  await expect(page.locator('.main-navigation')).not.toContainText('Scratchpad');
 });
 
 test('offline edits survive reload and sync after reconnect', async ({ page, context }) => {
@@ -453,7 +460,7 @@ test('the mobile navigation drawer is out of the tab order until opened', async 
     );
   }
   await menu.click();
-  await expect(page.locator('.sidebar').getByRole('button', { name: 'Scratchpad' })).toBeFocused();
+  await expect(page.locator('.sidebar').getByRole('button', { name: 'Inbox' })).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(page.locator('.nav-open')).toHaveCount(0);
   await expect(menu).toBeFocused();

@@ -1,4 +1,4 @@
-export const noteColumns = `id, kind, title, content, folder_id AS "folderId", tags,
+export const noteColumns = `id, title, content, folder_id AS "folderId", tags,
   pinned_at AS "pinnedAt", archived_at AS "archivedAt", deleted_at AS "deletedAt",
   version, created_at AS "createdAt", updated_at AS "updatedAt"`;
 export const summaryColumns = noteColumns.replace('content,', 'left(content, 220) AS excerpt,');

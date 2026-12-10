@@ -13,7 +13,6 @@ const noteFields = z.object({
 });
 export const noteSchema = noteFields.extend({
   id: uuid,
-  kind: z.enum(['note', 'scratchpad']),
   version: z.number().int().nonnegative(),
   createdAt: timestamp,
   updatedAt: timestamp,
@@ -53,7 +52,7 @@ export const revisionSchema = z.object({
   version: z.number(),
   createdAt: timestamp,
 });
-const userSchema = z.object({ id: uuid, username: z.string(), scratchpadId: uuid });
+const userSchema = z.object({ id: uuid, username: z.string() });
 export const bootstrapSchema = z.object({
   user: userSchema,
   folders: z.array(folderSchema),
@@ -90,7 +89,9 @@ export const workspaceSchema = z.object({
   format: z.literal('quickslate'),
   version: z.literal(1),
   exportedAt: timestamp,
-  notes: z.array(noteSchema).max(100_000),
+  notes: z
+    .array(noteSchema.extend({ kind: z.enum(['note', 'scratchpad']).optional() }))
+    .max(100_000),
   folders: z.array(folderSchema).max(10_000),
   attachments: z.array(attachmentSchema).max(100_000),
 });
@@ -136,7 +137,6 @@ export function blankNote(id = crypto.randomUUID()): Note {
   const now = new Date().toISOString();
   return {
     id,
-    kind: 'note',
     title: '',
     content: '',
     folderId: null,
