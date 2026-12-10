@@ -8,7 +8,14 @@ import type { FastifyInstance } from 'fastify';
 import type { Database } from './db.js';
 import type { Config } from './config.js';
 import type { Note, Folder, Attachment } from '../shared/contracts.js';
-import { workspaceSchema, noteTitle, uuid } from '../shared/contracts.js';
+import {
+  attachmentIds,
+  attachmentPath,
+  replaceAttachmentReferences,
+  workspaceSchema,
+  noteTitle,
+  uuid,
+} from '../shared/contracts.js';
 import { transaction } from './db.js';
 import { keepNotes } from './keep-import.js';
 import { noteColumns, folderColumns, attachmentColumns, HttpError } from './rows.js';
@@ -76,7 +83,7 @@ export function transferRoutes(app: FastifyInstance, db: Database, config: Confi
       );
       snapshot.attachments = snapshot.attachments.filter((file) =>
         snapshot.notes.some(
-          (note) => note.id === file.noteId || note.content.includes(`/api/attachments/${file.id}`),
+          (note) => note.id === file.noteId || attachmentIds(note.content).includes(file.id),
         ),
       );
     }
@@ -105,7 +112,7 @@ export function transferRoutes(app: FastifyInstance, db: Database, config: Confi
       const path = `${note.kind === 'scratchpad' ? 'Scratchpad' : folderPath(note.folderId)}/${safeName(noteTitle(note, 'Untitled'))}-${note.id.slice(0, 8)}.md`;
       const prefix = '../'.repeat(path.split('/').length - 1);
       files[path] = strToU8(
-        note.content.replace(/\/api\/attachments\/([0-9a-f-]{36})/gi, `${prefix}attachments/$1`),
+        replaceAttachmentReferences(note.content, (id) => `${prefix}attachments/${id}`),
       );
       size += files[path].length;
     }
@@ -140,7 +147,7 @@ export function transferRoutes(app: FastifyInstance, db: Database, config: Confi
           const manifest = workspaceSchema.parse(JSON.parse(strFromU8(manifestFile)) as unknown);
           const folderIds = new Map(manifest.folders.map((folder) => [folder.id, randomUUID()]));
           const noteIds = new Map(manifest.notes.map((note) => [note.id, randomUUID()]));
-          const attachmentIds = new Map(
+          const newAttachmentIds = new Map(
             manifest.attachments.map((attachment) => [attachment.id, randomUUID()]),
           );
           const remaining = [...manifest.folders];
@@ -168,9 +175,8 @@ export function transferRoutes(app: FastifyInstance, db: Database, config: Confi
           for (const note of manifest.notes) {
             if (note.folderId && !folderIds.has(note.folderId))
               throw new HttpError(400, 'invalidArchive');
-            const content = note.content.replace(
-              /\/api\/attachments\/([0-9a-f-]{36})/gi,
-              (_match, id: string) => `/api/attachments/${attachmentIds.get(id) ?? id}`,
+            const content = replaceAttachmentReferences(note.content, (id) =>
+              attachmentPath(newAttachmentIds.get(id) ?? id),
             );
             await client.query(
               'INSERT INTO notes(id,user_id,title,content,folder_id,tags,pinned_at,archived_at,deleted_at,created_at,updated_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)',
@@ -196,7 +202,7 @@ export function transferRoutes(app: FastifyInstance, db: Database, config: Confi
           }
           for (const attachment of manifest.attachments) {
             const bytes = files[`attachments/${attachment.id}`];
-            const id = attachmentIds.get(attachment.id);
+            const id = newAttachmentIds.get(attachment.id);
             if (
               !bytes ||
               !id ||
@@ -221,7 +227,9 @@ export function transferRoutes(app: FastifyInstance, db: Database, config: Confi
               ],
             );
             for (const note of manifest.notes.filter(
-              (note) => note.id === attachment.noteId || note.content.includes(attachment.id),
+              (note) =>
+                note.id === attachment.noteId ||
+                attachmentIds(note.content).includes(attachment.id),
             ))
               await client.query(
                 'INSERT INTO attachment_links(note_id,attachment_id) VALUES($1,$2)',
@@ -247,7 +255,7 @@ export function transferRoutes(app: FastifyInstance, db: Database, config: Confi
                 : [];
             });
             const content = stored.reduce(
-              (value, file) => `${value}\n\n![${file.name}](/api/attachments/${file.id})\n`,
+              (value, file) => `${value}\n\n![${file.name}](${attachmentPath(file.id)})\n`,
               note.content,
             );
             await client.query(

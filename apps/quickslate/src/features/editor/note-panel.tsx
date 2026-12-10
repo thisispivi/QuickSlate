@@ -23,7 +23,7 @@ import {
   TrayIcon,
 } from '@phosphor-icons/react';
 import type { Attachment, Folder, Note, NoteFields, Preferences } from '../../shared/contracts';
-import { attachmentSchema, noteTitle, listSchema } from '../../shared/contracts';
+import { attachmentPath, attachmentSchema, noteTitle, listSchema } from '../../shared/contracts';
 import { useI18n, errorKey } from '../../i18n/context';
 import type { DraftStore, SyncStatus } from '../sync/draft-store';
 import { api, okSchema } from '../sync/api';
@@ -136,7 +136,7 @@ export function NotePanel({
         body: form,
       });
       setAttachmentList((files) => [...files, attachment]);
-      return `/api/attachments/${attachment.id}`;
+      return attachmentPath(attachment.id);
     } finally {
       setUploading(false);
     }
@@ -492,10 +492,10 @@ export function NotePanel({
           <section className="attachments">
             <h3>{t('attachments')}</h3>
             {attachmentList.map((file) => {
-              const unused = !note.content.includes(`/api/attachments/${file.id}`);
+              const unused = !note.content.includes(attachmentPath(file.id));
               return (
                 <div className="attachment-row" key={file.id}>
-                  <a href={`/api/attachments/${file.id}`} download={file.name}>
+                  <a href={attachmentPath(file.id)} download={file.name}>
                     <PaperclipIcon />
                     <span>{file.name}</span>
                     {unused && <em>{t('attachmentUnused')}</em>}
