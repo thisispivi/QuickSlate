@@ -52,7 +52,7 @@ services:
     volumes:
       - ${POSTGRES_PATH:-./data/postgres}:/var/lib/postgresql
     healthcheck:
-      test: ['CMD-SHELL', 'pg_isready -U quickslate -d quickslate']
+      test: ['CMD-SHELL', 'pg_isready -h 127.0.0.1 -U quickslate -d quickslate']
       interval: 5s
       timeout: 5s
       retries: 10
