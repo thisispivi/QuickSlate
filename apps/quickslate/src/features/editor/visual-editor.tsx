@@ -33,6 +33,7 @@ import { classHighlighter } from '@lezer/highlight';
 import { useI18n } from '../../i18n/context';
 import { editorItalian } from '../../i18n/editor-it';
 import { MermaidBlock } from './mermaid-block';
+import { normaliseEditorMarkdown } from './editor-markdown';
 import './visual-editor.css';
 
 function copyButton(label: string, done: string) {
@@ -97,8 +98,9 @@ export default function VisualEditor({
         markdown={original.current}
         onChange={(value, initial) => {
           if (!initial && !error) {
-            lastValue.current = value;
-            onChange(value);
+            const markdown = normaliseEditorMarkdown(value);
+            lastValue.current = markdown;
+            onChange(markdown);
           }
         }}
         onError={() => setError(true)}

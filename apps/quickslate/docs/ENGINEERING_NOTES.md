@@ -8,6 +8,8 @@ Raw SQL through `pg` keeps transactions and PostgreSQL full-text search explicit
 
 The rich editor loads lazily. Its maintained Markdown editor and CodeMirror language support account for most frontend bytes; the application shell loads separately. Static assets are cached for offline operation. Mermaid loads only when a note contains a diagram, but its chunks are precached with the other static assets so diagrams render offline; this adds several megabytes to the first offline download. A bounded 250 MiB ZIP workflow is appropriate for small self-hosted workspaces; use server backups for larger datasets.
 
+MDXEditor writes `&#x20;` or `&#x9;` to keep a space typed at the start or end of a line. Markdown drops those spaces anyway, so `editor-markdown.ts` removes the entities from every visual edit before it reaches the draft store, skipping fenced code. Notes that already contain them are not rewritten until the next visual edit; they render as spaces.
+
 Images that share a Markdown paragraph render as one row in the visual editor; images separated by a blank line stack. Attaching several images at once places them in one paragraph. This is plain Markdown, so other renderers show them inline side by side when they fit. There is no custom gallery syntax.
 
 Images linked by URL load directly from their host rather than through a server proxy. A proxy would hide the viewer's address but make the server fetch arbitrary URLs. Remote images are not cached for offline use and disappear if their host removes them; upload a copy to keep one.
