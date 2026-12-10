@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { FolderIcon, FoldersIcon } from '@phosphor-icons/react';
+import { ExportIcon, FolderIcon, FoldersIcon, TrashIcon, WarningIcon } from '@phosphor-icons/react';
 import { Dialog } from '../../components/dialog';
 import { Select } from '../../components/select';
 import { folderOptions } from './folder-options';
@@ -106,15 +106,18 @@ export function FolderDialog({
                 onClick={() => save({ ...folder, deletedAt: new Date().toISOString() })}
                 disabled={busy}
               >
+                <TrashIcon aria-hidden />
                 {t('confirm')}
               </button>
             </>
           ) : (
             <button className="text-button danger" onClick={() => setConfirm(true)}>
+              <TrashIcon aria-hidden />
               {t('deleteFolder')}
             </button>
           )}
           <a className="text-button" href={`/api/export?folder=${folder.id}`} download>
+            <ExportIcon aria-hidden />
             {t('folderExport')}
           </a>
         </div>
@@ -177,11 +180,13 @@ export function TagDialog({
             <>
               <p>{t('tagDeleteHint')}</p>
               <button className="danger-button" onClick={() => submit(null)}>
+                <WarningIcon aria-hidden />
                 {t('confirm')}
               </button>
             </>
           ) : (
             <button className="text-button danger" onClick={() => setConfirm(true)}>
+              <TrashIcon aria-hidden />
               {t('deleteTag')}
             </button>
           )}

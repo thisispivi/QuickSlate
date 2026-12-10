@@ -215,19 +215,21 @@ export function NoteList({
         <div className="bulk-toolbar">
           {(
             [
-              ['move', FolderIcon, 'bulkMove'],
-              ['tag', HashIcon, 'bulkTag'],
-              ['archive', ArchiveIcon, 'bulkArchive'],
-              ['trash', TrashIcon, 'bulkTrash'],
+              ['move', FolderIcon, 'bulkMove', 'bulkMoveShort'],
+              ['tag', HashIcon, 'bulkTag', 'bulkTagShort'],
+              ['archive', ArchiveIcon, 'bulkArchive', 'bulkArchiveShort'],
+              ['trash', TrashIcon, 'bulkTrash', 'bulkTrashShort'],
             ] as const
-          ).map(([action, Icon, label]) => (
+          ).map(([action, Icon, label, short]) => (
             <button
               key={action}
-              className="icon-button"
+              className="bulk-action"
               aria-label={t(label)}
+              data-tooltip={t(label)}
               onClick={() => onBulk(action)}
             >
-              <Icon />
+              <Icon aria-hidden />
+              <span className="bulk-label">{t(short)}</span>
             </button>
           ))}
         </div>

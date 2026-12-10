@@ -7,6 +7,19 @@ import {
   MagnifyingGlassIcon,
   XIcon,
   SidebarSimpleIcon,
+  ArrowUUpLeftIcon,
+  CheckCircleIcon,
+  WarningCircleIcon,
+  PencilSimpleIcon,
+  SunIcon,
+  MoonIcon,
+  GearSixIcon,
+  KeyboardIcon,
+  PushPinIcon,
+  ArchiveIcon,
+  TrashIcon,
+  FolderIcon,
+  HashIcon,
 } from '@phosphor-icons/react';
 import {
   bootstrapSchema,
@@ -21,7 +34,7 @@ import { LocaleContext, useI18n, errorKey } from './i18n/context';
 import { api, ApiError, okSchema } from './features/sync/api';
 import { createDraftStore } from './features/sync/draft-store';
 import { Login } from './features/auth/login';
-import { Sidebar } from './features/notes/sidebar';
+import { Sidebar, viewIcons } from './features/notes/sidebar';
 import type { Location } from './features/notes/sidebar';
 import { NoteList } from './features/notes/note-list';
 import { FolderDialog, TagDialog } from './features/notes/organisation-dialogs';
@@ -194,14 +207,21 @@ function Workspace({
   const [clearingTrash, setClearingTrash] = useState(false);
   const [selected, setSelected] = useState(new Set<string>());
   const [bulkDialog, setBulkDialog] = useState<'move' | 'tag' | null>(null);
-  const [toast, setToast] = useState<{ message: string; undo?: () => void } | null>(null);
+  const [toast, setToast] = useState<{
+    message: string;
+    undo?: () => void;
+    tone: 'success' | 'error';
+  } | null>(null);
   const [toastHeld, setToastHeld] = useState(false);
   const historyMode = useRef<'push' | 'replace'>('replace');
   const refresh = useCallback(() => setRefreshCount((value) => value + 1), []);
-  const notify = useCallback((message: string, undo?: () => void) => {
-    setToastHeld(false);
-    setToast({ message, undo });
-  }, []);
+  const notify = useCallback(
+    (message: string, undo?: () => void, tone: 'success' | 'error' = 'success') => {
+      setToastHeld(false);
+      setToast({ message, undo, tone });
+    },
+    [],
+  );
   const selectedNote = selectedId ? (snapshot.notes.get(selectedId) ?? null) : null;
   const narrow = useSyncExternalStore(subscribeToNarrowScreen, isNarrow);
   useEffect(() => {
@@ -255,7 +275,7 @@ function Workspace({
         remember(id);
         void store.refresh(id);
       } catch (error) {
-        notify(t(errorKey(error)));
+        notify(t(errorKey(error)), undefined, 'error');
       }
     },
     [store, remember, notify, t],
@@ -325,7 +345,7 @@ function Workspace({
         const id = fromUrl.note ?? lastNote;
         if (id && z.uuid().safeParse(id).success) await openNote(id, false);
       })
-      .catch(() => notify(t('storageError')));
+      .catch(() => notify(t('storageError'), undefined, 'error'));
     return () => {
       alive = false;
       store.dispose();
@@ -365,7 +385,7 @@ function Workspace({
   const lastConflict = useRef(0);
   useEffect(() => {
     if (snapshot.conflicts > lastConflict.current) {
-      notify(t('conflictNotice'));
+      notify(t('conflictNotice'), undefined, 'error');
       lastConflict.current = snapshot.conflicts;
       refresh();
     }
@@ -485,7 +505,7 @@ function Workspace({
       if (action === 'deleteForever') setDeleting(true);
       if (action === 'convert') {
         if (!(await store.flush())) {
-          notify(t('onlineRequired'));
+          notify(t('onlineRequired'), undefined, 'error');
           return;
         }
         const current = store.getSnapshot().notes.get(note.id);
@@ -505,7 +525,7 @@ function Workspace({
         refresh();
       }
     } catch (error) {
-      notify(t(errorKey(error)));
+      notify(t(errorKey(error)), undefined, 'error');
     }
   }
 
@@ -543,36 +563,40 @@ function Workspace({
         action === 'archive'
           ? { archivedAt: new Date().toISOString() }
           : { deletedAt: new Date().toISOString() },
-      ).catch((error: unknown) => notify(t(errorKey(error))));
+      ).catch((error: unknown) => notify(t(errorKey(error)), undefined, 'error'));
   };
   function focusSearch() {
     setMobileEditor(false);
     setTimeout(() => document.getElementById('note-search')?.focus(), 0);
   }
   const commandList: Omit<SwitcherItem, 'kind'>[] = [
-    { id: 'new', label: t('newNote'), shortcut: 'newNote', run: create },
+    { id: 'new', label: t('newNote'), icon: PlusIcon, shortcut: 'newNote', run: create },
     {
       id: 'search',
+      icon: MagnifyingGlassIcon,
       label: t('search'),
       shortcut: 'search',
       run: focusSearch,
     },
     {
       id: 'mode',
+      icon: PencilSimpleIcon,
       label: t('toggleEditor'),
       run: () => onPreferences({ mode: preferences.mode === 'visual' ? 'markdown' : 'visual' }),
     },
     {
       id: 'theme',
+      icon: dark ? SunIcon : MoonIcon,
       label: t('toggleTheme'),
       run: () =>
         onPreferences({
           theme: dark ? 'light' : 'dark',
         }),
     },
-    { id: 'settings', label: t('settings'), run: () => setSettings(true) },
+    { id: 'settings', label: t('settings'), icon: GearSixIcon, run: () => setSettings(true) },
     {
       id: 'shortcuts',
+      icon: KeyboardIcon,
       label: t('shortcuts'),
       shortcut: 'shortcuts',
       run: () => setShortcuts(true),
@@ -581,6 +605,7 @@ function Workspace({
       ? [
           {
             id: 'pin',
+            icon: PushPinIcon,
             label: t(selectedNote.pinnedAt ? 'unpin' : 'pin'),
             run: () => {
               void perform('pin');
@@ -588,6 +613,7 @@ function Workspace({
           },
           {
             id: 'archive',
+            icon: ArchiveIcon,
             label: t('archiveNote'),
             run: () => {
               void perform('archiveNote');
@@ -595,6 +621,7 @@ function Workspace({
           },
           {
             id: 'trash',
+            icon: TrashIcon,
             label: t('deleteNote'),
             run: () => {
               void perform('deleteNote');
@@ -602,6 +629,7 @@ function Workspace({
           },
           {
             id: 'move',
+            icon: FolderIcon,
             label: t('moveTo'),
             run: () => {
               setSelected(new Set([selectedNote.id]));
@@ -610,6 +638,7 @@ function Workspace({
           },
           {
             id: 'tag',
+            icon: HashIcon,
             label: t('addTag'),
             run: () => {
               setSelected(new Set([selectedNote.id]));
@@ -651,11 +680,12 @@ function Workspace({
         label: `#${tag}`,
         run: () => navigate({ view: 'all', tag }),
       })),
-      ...(['inbox', 'pinned', 'recent', 'all', 'scratchpad', 'archive', 'trash'] as const).map(
+      ...(['scratchpad', 'inbox', 'pinned', 'recent', 'all', 'archive', 'trash'] as const).map(
         (view) => ({
           id: `view-${view}`,
           kind: 'view' as const,
           label: t(view),
+          icon: viewIcons[view],
           run: () => navigate({ view }),
         }),
       ),
@@ -757,7 +787,7 @@ function Workspace({
             void store
               .open(id)
               .then((note) => store.edit(note, { folderId }))
-              .catch((error: unknown) => notify(t(errorKey(error))));
+              .catch((error: unknown) => notify(t(errorKey(error)), undefined, 'error'));
           if (kind === 'folder') {
             const folder = data.folders.find((folder) => folder.id === id);
             if (folder)
@@ -766,7 +796,7 @@ function Workspace({
                 body: JSON.stringify({ ...folder, parentId: folderId }),
               })
                 .then(reloadOrganisation)
-                .catch((error: unknown) => notify(t(errorKey(error))));
+                .catch((error: unknown) => notify(t(errorKey(error)), undefined, 'error'));
           }
         }}
       />
@@ -799,7 +829,7 @@ function Workspace({
           void openNote(id);
         }}
         onTrash={(id) => {
-          void trash(id).catch((error: unknown) => notify(t(errorKey(error))));
+          void trash(id).catch((error: unknown) => notify(t(errorKey(error)), undefined, 'error'));
         }}
         onNew={create}
         onMenu={() => setMobileNav(true)}
@@ -819,7 +849,7 @@ function Workspace({
               setRows([...rows, ...result.notes]);
               setNext(result.next);
             })
-            .catch((error: unknown) => notify(t(errorKey(error))));
+            .catch((error: unknown) => notify(t(errorKey(error)), undefined, 'error'));
         }}
         selected={selected}
         onSelect={(id) =>
@@ -839,7 +869,7 @@ function Workspace({
               reloadOrganisation();
               notify(t('folderRestored'));
             })
-            .catch((error: unknown) => notify(t(errorKey(error))));
+            .catch((error: unknown) => notify(t(errorKey(error)), undefined, 'error'));
         }}
         onClearTrash={() => setClearingTrash(true)}
       />
@@ -899,6 +929,11 @@ function Workspace({
               if (event.key === 'Escape') setToast(null);
             }}
           >
+            {toast.tone === 'error' ? (
+              <WarningCircleIcon className="toast-icon error" aria-hidden />
+            ) : (
+              <CheckCircleIcon className="toast-icon" aria-hidden />
+            )}
             <span>{toast.message}</span>
             {toast.undo && (
               <button
@@ -907,6 +942,7 @@ function Workspace({
                   setToast(null);
                 }}
               >
+                <ArrowUUpLeftIcon aria-hidden />
                 {t('undo')}
               </button>
             )}
@@ -918,6 +954,7 @@ function Workspace({
       </div>
       {['syncError', 'sessionExpired', 'storageError'].includes(snapshot.status) && (
         <div className="sync-banner" role="alert">
+          <WarningCircleIcon aria-hidden />
           {t(snapshot.status)}
           <button
             onClick={() =>
@@ -952,7 +989,7 @@ function Workspace({
                 localStorage.removeItem('quickslate-bootstrap');
                 onLoggedOut();
               })
-              .catch((error: unknown) => notify(t(errorKey(error))));
+              .catch((error: unknown) => notify(t(errorKey(error)), undefined, 'error'));
           }}
         />
       )}
@@ -1021,7 +1058,7 @@ function Workspace({
                 setMobileEditor(false);
                 refresh();
               })
-              .catch((error: unknown) => notify(t(errorKey(error))));
+              .catch((error: unknown) => notify(t(errorKey(error)), undefined, 'error'));
           }}
         />
       )}
@@ -1053,7 +1090,7 @@ function Workspace({
                 refresh();
                 notify(t('trashCleared'));
               })
-              .catch((error: unknown) => notify(t(errorKey(error))));
+              .catch((error: unknown) => notify(t(errorKey(error)), undefined, 'error'));
           }}
         />
       )}
@@ -1064,7 +1101,9 @@ function Workspace({
           tags={data.tags}
           onClose={() => setBulkDialog(null)}
           onSubmit={(fields) => {
-            void bulk(fields).catch((error: unknown) => notify(t(errorKey(error))));
+            void bulk(fields).catch((error: unknown) =>
+              notify(t(errorKey(error)), undefined, 'error'),
+            );
           }}
         />
       )}

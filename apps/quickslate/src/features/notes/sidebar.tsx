@@ -28,13 +28,18 @@ export interface Location {
   folder?: string;
   tag?: string;
 }
-const views = [
-  ['scratchpad', NotePencilIcon],
-  ['inbox', TrayIcon],
-  ['pinned', PushPinIcon],
-  ['recent', ClockCounterClockwiseIcon],
-  ['all', FilesIcon],
-] as const;
+export const viewIcons = {
+  scratchpad: NotePencilIcon,
+  inbox: TrayIcon,
+  pinned: PushPinIcon,
+  recent: ClockCounterClockwiseIcon,
+  all: FilesIcon,
+  archive: ArchiveIcon,
+  trash: TrashIcon,
+} satisfies Record<View, typeof TrashIcon>;
+const views = (['scratchpad', 'inbox', 'pinned', 'recent', 'all'] as const).map(
+  (view) => [view, viewIcons[view]] as const,
+);
 
 export function Sidebar({
   inert,
@@ -269,22 +274,19 @@ export function Sidebar({
         </div>
       </div>
       <div className="sidebar-bottom">
-        {(
-          [
-            ['archive', ArchiveIcon],
-            ['trash', TrashIcon],
-          ] as const
-        ).map(([view, Icon]) => (
-          <button
-            key={view}
-            className={`nav-item ${active(view) ? 'active' : ''}`}
-            aria-current={active(view) ? 'page' : undefined}
-            onClick={() => onNavigate({ view })}
-          >
-            <Icon />
-            <span>{t(view)}</span>
-          </button>
-        ))}
+        {(['archive', 'trash'] as const)
+          .map((view) => [view, viewIcons[view]] as const)
+          .map(([view, Icon]) => (
+            <button
+              key={view}
+              className={`nav-item ${active(view) ? 'active' : ''}`}
+              aria-current={active(view) ? 'page' : undefined}
+              onClick={() => onNavigate({ view })}
+            >
+              <Icon />
+              <span>{t(view)}</span>
+            </button>
+          ))}
         <div className="sidebar-footer">
           <button onClick={onSettings}>
             <GearSixIcon />
