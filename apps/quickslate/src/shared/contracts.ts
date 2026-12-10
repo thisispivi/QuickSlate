@@ -73,6 +73,14 @@ export const preferencesSchema = z.object({
   listLayout: z.enum(['list', 'details', 'grid']).catch('list').default('list'),
   sort: noteSortSchema.catch('modified').default('modified'),
   treeNotes: z.boolean().catch(true).default(true),
+  tabs: z
+    .object({
+      open: z.array(uuid).max(50),
+      pinned: z.array(uuid).max(50),
+      preview: uuid.nullable(),
+    })
+    .catch({ open: [], pinned: [], preview: null })
+    .default({ open: [], pinned: [], preview: null }),
 });
 export const listSchema = z.object({
   notes: z.array(noteSummarySchema),

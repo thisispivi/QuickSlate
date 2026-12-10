@@ -1,6 +1,14 @@
 import type { MessageKey } from '../../i18n/messages';
 
-export type ShortcutId = 'commands' | 'newNote' | 'search' | 'shortcuts';
+export type ShortcutId =
+  | 'commands'
+  | 'newNote'
+  | 'closeTab'
+  | 'nextTab'
+  | 'previousTab'
+  | 'jumpTab'
+  | 'search'
+  | 'shortcuts';
 
 interface Binding {
   label: MessageKey;
@@ -26,6 +34,34 @@ export const shortcuts: Record<ShortcutId, Binding> = {
     keys: 'Alt N',
     matches: (event) =>
       event.altKey && !modifier(event) && !event.shiftKey && event.code === 'KeyN',
+    inTextFields: true,
+  },
+  closeTab: {
+    label: 'closeTabShortcut',
+    keys: 'Alt W',
+    matches: (event) =>
+      event.altKey && !modifier(event) && !event.shiftKey && event.code === 'KeyW',
+    inTextFields: true,
+  },
+  nextTab: {
+    label: 'nextTab',
+    keys: 'Alt PageDown',
+    matches: (event) =>
+      event.altKey && !modifier(event) && !event.shiftKey && event.key === 'PageDown',
+    inTextFields: true,
+  },
+  previousTab: {
+    label: 'previousTab',
+    keys: 'Alt PageUp',
+    matches: (event) =>
+      event.altKey && !modifier(event) && !event.shiftKey && event.key === 'PageUp',
+    inTextFields: true,
+  },
+  jumpTab: {
+    label: 'jumpTab',
+    keys: 'Alt 1…9',
+    matches: (event) =>
+      event.altKey && !modifier(event) && !event.shiftKey && /^Digit[1-9]$/.test(event.code),
     inTextFields: true,
   },
   search: {

@@ -51,6 +51,10 @@ import { shortcutFor } from './features/notes/shortcuts';
 import { visibleNotes } from './features/notes/visible-notes';
 import { readUrl, urlFor } from './features/notes/url-state';
 import { Tooltip } from './components/tooltip';
+import { OpenTabsButton, TabStrip } from './features/editor/tab-strip';
+import type { TabStripProps } from './features/editor/tab-strip';
+import { closeTabs, keepTab, moveTab, openTab, togglePin } from './features/editor/tabs';
+import type { Tabs } from './features/editor/tabs';
 
 type Bootstrap = z.infer<typeof bootstrapSchema>;
 const colourScheme = matchMedia('(prefers-color-scheme: dark)');
@@ -291,11 +295,20 @@ function Workspace({
     [onPreferences],
   );
   const [openCount, setOpenCount] = useState(0);
+  const selectedRef = useRef(selectedId);
+  selectedRef.current = selectedId;
+  const setTabs = useCallback(
+    (change: (tabs: Tabs) => Tabs) =>
+      onPreferences((previous) => ({ tabs: change(previous.tabs) })),
+    [onPreferences],
+  );
   const openNote = useCallback(
-    async (id: string, record = true) => {
+    async (id: string, record = true, permanent = true) => {
       try {
-        await store.open(id);
+        const note = await store.open(id);
         if (record) historyMode.current = 'push';
+        if (note.kind === 'note')
+          setTabs((tabs) => openTab(tabs, id, permanent, selectedRef.current));
         setSelectedId(id);
         setOpenCount((count) => count + 1);
         setMobileEditor(true);
@@ -305,20 +318,21 @@ function Workspace({
         notify(t(errorKey(error)), undefined, 'error');
       }
     },
-    [store, remember, notify, t],
+    [store, remember, notify, t, setTabs],
   );
   const createIn = useCallback(
     (folderId?: string) => {
       const note = store.create(folderId ? { folderId } : {});
       if (!folderId) setLocation({ view: 'inbox' });
       setQuery('');
+      setTabs((tabs) => openTab(tabs, note.id, true, selectedRef.current));
       setSelectedId(note.id);
       setMobileEditor(true);
       setMobileNav(false);
       remember(note.id);
       historyMode.current = 'push';
     },
-    [store, remember],
+    [store, remember, setTabs],
   );
   const create = useCallback(() => createIn(location.folder), [createIn, location.folder]);
   const searchNotes = useCallback(
@@ -747,11 +761,87 @@ function Workspace({
       if (shortcut === 'commands') setCommandsOpen((open) => !open);
       if (shortcut === 'newNote') createRef.current();
       if (shortcut === 'search') focusSearch();
+      if (shortcut === 'closeTab' || shortcut === 'nextTab' || shortcut === 'previousTab')
+        tabShortcutRef.current(shortcut);
+      if (shortcut === 'jumpTab') tabShortcutRef.current(Number(event.code.slice(5)));
       if (shortcut === 'shortcuts') setShortcuts(true);
     };
     window.addEventListener('keydown', listener, { capture: true });
     return () => window.removeEventListener('keydown', listener, { capture: true });
   }, []);
+  const tabs = preferences.tabs;
+  const closeTab = (ids: string[]) => {
+    const result = closeTabs(tabs, ids, selectedRef.current);
+    setTabs(() => result.tabs);
+    if (result.next === selectedRef.current) return;
+    if (result.next) void openNote(result.next);
+    else {
+      historyMode.current = 'push';
+      setSelectedId(null);
+      setMobileEditor(false);
+    }
+  };
+  const tabShortcutRef = useRef<(command: 'closeTab' | 'nextTab' | 'previousTab' | number) => void>(
+    () => undefined,
+  );
+  tabShortcutRef.current = (command) => {
+    const active = selectedRef.current;
+    const index = active ? tabs.open.indexOf(active) : -1;
+    if (command === 'closeTab') {
+      if (active && index >= 0) closeTab([active]);
+      return;
+    }
+    const count = tabs.open.length;
+    if (!count) return;
+    const target =
+      typeof command === 'number'
+        ? tabs.open[command === 9 ? count - 1 : command - 1]
+        : tabs.open[(index + (command === 'nextTab' ? 1 : -1) + count) % count];
+    if (target) void openNote(target);
+  };
+  useEffect(() => {
+    if (!ready) return;
+    const missing = tabs.open.filter((id) => !snapshot.notes.has(id));
+    if (missing.length)
+      void Promise.all(
+        missing.map((id) =>
+          store.open(id).then(
+            () => null,
+            () => id,
+          ),
+        ),
+      ).then((failed) => {
+        const gone = failed.filter((id): id is string => id !== null);
+        if (gone.length) setTabs((current) => closeTabs(current, gone, null).tabs);
+      });
+  }, [ready, tabs.open, snapshot.notes, store, setTabs]);
+  useEffect(() => {
+    const trashed = tabs.open.filter(
+      (id) => id !== selectedId && snapshot.notes.get(id)?.deletedAt,
+    );
+    if (trashed.length) setTabs((current) => closeTabs(current, trashed, null).tabs);
+    if (tabs.preview && snapshot.queued.has(tabs.preview)) {
+      const preview = tabs.preview;
+      setTabs((current) => keepTab(current, preview));
+    }
+  }, [tabs, selectedId, snapshot.notes, snapshot.queued, setTabs]);
+  const tabProps: TabStripProps = {
+    tabs,
+    activeId: selectedId,
+    notes: snapshot.notes,
+    queued: snapshot.queued,
+    onActivate: (id) => void openNote(id),
+    onClose: closeTab,
+    onPin: (id) => setTabs((current) => togglePin(current, id)),
+    onMove: (id, index) => setTabs((current) => moveTab(current, id, index)),
+    onKeep: (id) => setTabs((current) => keepTab(current, id)),
+    onNew: create,
+    onCopyLink: (id) => void perform('copyLink', id),
+    onReveal: (id) => {
+      onPreferences({ treeNotes: true, sidebarHidden: false });
+      void openNote(id);
+    },
+  };
   const folderTrail: Folder[] = [];
   for (
     let folder = data.folders.find((item) => item.id === location.folder);
@@ -849,7 +939,7 @@ function Workspace({
           openCount,
           refreshKey: refreshCount,
           loadNotes: loadFolderNotes,
-          onOpenNote: (id) => void openNote(id),
+          onOpenNote: (id, permanent) => void openNote(id, true, permanent ?? false),
           onNoteAction: (action, id) => {
             if (action === 'move') {
               setSelected(new Set([id]));
@@ -922,8 +1012,8 @@ function Workspace({
               }
             : undefined
         }
-        onOpen={(id) => {
-          void openNote(id);
+        onOpen={(id, permanent) => {
+          void openNote(id, true, permanent ?? false);
         }}
         onTrash={(id) => {
           void trash(id).catch((error: unknown) => notify(t(errorKey(error)), undefined, 'error'));
@@ -994,6 +1084,8 @@ function Workspace({
         preferences={preferences}
         dark={dark}
         onPreferences={onPreferences}
+        tabStrip={<TabStrip {...tabProps} />}
+        tabsButton={<OpenTabsButton {...tabProps} />}
         onBack={() => setMobileEditor(false)}
         onAction={(action) => {
           void perform(action);
