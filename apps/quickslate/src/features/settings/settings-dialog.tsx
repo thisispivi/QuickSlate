@@ -18,6 +18,7 @@ import { Select } from '../../components/select';
 import { deviceName } from './device-name';
 import type { Preferences } from '../../shared/contracts';
 import { useI18n, errorKey } from '../../i18n/context';
+import { moveFocus } from '../../components/roving';
 import type { MessageKey } from '../../i18n/messages';
 import { api, okSchema } from '../sync/api';
 
@@ -132,19 +133,36 @@ export function SettingsDialog({
   return (
     <Dialog title={t('settings')} onClose={onClose} wide>
       <div className="settings-layout">
-        <nav className="settings-tabs">
+        <div className="settings-tabs" role="tablist" aria-label={t('settings')}>
           {(['appearance', 'data', 'account'] as const).map((name) => (
             <button
               key={name}
+              id={`settings-tab-${name}`}
+              role="tab"
               className={tab === name ? 'active' : ''}
-              aria-current={tab === name ? 'true' : undefined}
+              aria-selected={tab === name}
+              aria-controls="settings-panel"
+              tabIndex={tab === name ? 0 : -1}
               onClick={() => setTab(name)}
+              onKeyDown={(event) => {
+                const items = [
+                  ...(event.currentTarget.parentElement?.querySelectorAll<HTMLElement>(
+                    '[role="tab"]',
+                  ) ?? []),
+                ];
+                moveFocus(event, items, 'both')?.click();
+              }}
             >
               {t(name)}
             </button>
           ))}
-        </nav>
-        <div className="settings-content">
+        </div>
+        <div
+          className="settings-content"
+          id="settings-panel"
+          role="tabpanel"
+          aria-labelledby={`settings-tab-${tab}`}
+        >
           {error && (
             <p className="error" role="alert">
               {error}

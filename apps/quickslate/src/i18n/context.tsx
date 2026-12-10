@@ -8,7 +8,7 @@ export function translator(locale: Locale) {
   return (key: MessageKey, values: Record<string, string | number> = {}) => {
     const pluralKey =
       'count' in values
-        ? `${key}_${new Intl.PluralRules(locale).select(Number(values.count))}`
+        ? `${key.replace(/_(?:zero|one|two|few|many|other)$/, '')}_${new Intl.PluralRules(locale).select(Number(values.count))}`
         : key;
     const template =
       pluralKey in dictionary ? dictionary[pluralKey as MessageKey] : dictionary[key];

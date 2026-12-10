@@ -373,18 +373,20 @@ function Workspace({
     [rows, snapshot.notes, location, query, data.folders, scoped],
   );
 
+  async function trash(id: string) {
+    const note = await store.open(id);
+    store.edit(note, { deletedAt: new Date().toISOString() });
+    notify(t('movedToTrash'), () => {
+      const current = store.getSnapshot().notes.get(note.id);
+      if (current) store.edit(current, { deletedAt: null });
+    });
+  }
   async function perform(action: string) {
     const note = selectedId ? store.getSnapshot().notes.get(selectedId) : null;
     if (!note) return;
     const now = new Date().toISOString();
     try {
-      if (action === 'deleteNote') {
-        store.edit(note, { deletedAt: now });
-        notify(t('movedToTrash'), () => {
-          const current = store.getSnapshot().notes.get(note.id);
-          if (current) store.edit(current, { deletedAt: null });
-        });
-      }
+      if (action === 'deleteNote') await trash(note.id);
       if (action === 'restore') {
         store.edit(note, { deletedAt: null });
         notify(t('restored'));
@@ -564,6 +566,38 @@ function Workspace({
     <div
       className={`workspace ${mobileNav ? 'nav-open' : ''} ${mobileEditor ? 'editing-mobile' : ''} ${preferences.sidebarHidden ? 'sidebar-hidden' : ''} ${location.view === 'scratchpad' ? 'scratchpad-view' : ''}`}
     >
+      <div className="skip-links">
+        <a
+          href="#note-search"
+          onClick={(event) => {
+            event.preventDefault();
+            setMobileEditor(false);
+            setTimeout(() =>
+              document
+                .querySelector<HTMLElement>('[role="option"][tabindex="0"], #note-search')
+                ?.focus(),
+            );
+          }}
+        >
+          {t('skipToNotes')}
+        </a>
+        <a
+          href="#editor"
+          onClick={(event) => {
+            event.preventDefault();
+            if (selectedId) setMobileEditor(true);
+            setTimeout(() =>
+              document
+                .querySelector<HTMLElement>(
+                  '.markdown-editor, .prose-editor, .empty-editor .primary',
+                )
+                ?.focus(),
+            );
+          }}
+        >
+          {t('skipToEditor')}
+        </a>
+      </div>
       {mobileNav && (
         <button
           className="nav-backdrop"
@@ -641,6 +675,9 @@ function Workspace({
         }
         onOpen={(id) => {
           void openNote(id);
+        }}
+        onTrash={(id) => {
+          void trash(id).catch((error: unknown) => notify(t(errorKey(error))));
         }}
         onNew={create}
         onMenu={() => setMobileNav(true)}

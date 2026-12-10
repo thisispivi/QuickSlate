@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import AxeBuilder from '@axe-core/playwright';
 import type { Cookie, Page, Route } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 
@@ -491,7 +492,7 @@ test('current views, toggles and messages are exposed to assistive technology', 
     'aria-pressed',
     'true',
   );
-  await expect(page.locator('.note-row-content[aria-current="true"]')).toHaveCount(1);
+  await expect(page.locator('.note-row-content[aria-selected="true"]')).toHaveCount(1);
   const region = page.locator('.toast-region');
   await expect(region).toHaveRole('status');
   await expect(region).toBeEmpty();
@@ -546,7 +547,7 @@ test('signing out removes offline notes from the browser', async ({ page }) => {
     }));
   expect((await stored()).databases).toBe(1);
   await page.getByRole('button', { name: 'Settings', exact: true }).click();
-  await page.getByRole('dialog').getByRole('button', { name: 'Account', exact: true }).click();
+  await page.getByRole('dialog').getByRole('tab', { name: 'Account', exact: true }).click();
   await page.getByRole('button', { name: 'Sign out', exact: true }).click();
   await page.getByRole('button', { name: 'Sign in', exact: true }).waitFor();
   await expect.poll(stored).toEqual({ databases: 0, journal: 0 });
@@ -579,11 +580,11 @@ test('failed loads show an error with Retry instead of empty lists', async ({ pa
   await page.route('**/api/auth/sessions', fail);
   await page.getByRole('button', { name: 'Settings', exact: true }).click();
   const dialog = page.getByRole('dialog');
-  await dialog.getByRole('button', { name: 'Your data', exact: true }).click();
+  await dialog.getByRole('tab', { name: 'Your data', exact: true }).click();
   const backup = dialog.locator('.settings-section', { hasText: 'Backups' });
   await expect(backup.getByRole('alert')).toBeVisible();
   await expect(backup).not.toContainText('No successful backup recorded yet');
-  await dialog.getByRole('button', { name: 'Account', exact: true }).click();
+  await dialog.getByRole('tab', { name: 'Account', exact: true }).click();
   const sessions = dialog.locator('.settings-section', { hasText: 'Active sessions' });
   await expect(sessions.getByRole('alert')).toBeVisible();
   await expect(sessions.locator('.session-list > div')).toHaveCount(0);
@@ -592,7 +593,7 @@ test('failed loads show an error with Retry instead of empty lists', async ({ pa
   await sessions.getByRole('button', { name: 'Retry', exact: true }).click();
   await expect(sessions.getByText('This device')).toBeVisible();
   await expect(sessions.getByRole('alert')).toHaveCount(0);
-  await dialog.getByRole('button', { name: 'Your data', exact: true }).click();
+  await dialog.getByRole('tab', { name: 'Your data', exact: true }).click();
   await backup.getByRole('button', { name: 'Retry', exact: true }).click();
   await expect(backup.getByRole('alert')).toHaveCount(0);
   await expect(backup.locator('p')).toBeVisible();
@@ -748,4 +749,106 @@ test('attachments and note links are inserted at the cursor in both modes', asyn
   expect(markdown).not.toMatch(/\\?\[\\?\[/);
   expect(markdown).toMatch(new RegExp(`omega \\[${target}\\]\\(/\\?note=[^)]+\\)\\s*$`));
   expect(markdown.indexOf('top.txt')).toBeLessThan(markdown.indexOf('mid.txt'));
+});
+
+test('keyboard users reach every area quickly and assistive technology hears names', async ({
+  page,
+}) => {
+  await login(page);
+  const word = `keys${Date.now()}`;
+  for (const name of ['Alpha', 'Beta', 'Gamma'])
+    await newMarkdownNote(page, `${name} ${word}`, `${name} body`);
+  for (const name of [`Folder one ${word}`, `Folder two ${word}`]) {
+    await page.getByRole('button', { name: 'New folder', exact: true }).click();
+    await page.getByLabel('Folder name').fill(name);
+    await page.getByRole('button', { name: 'Create', exact: true }).click();
+  }
+  await page.getByRole('combobox', { name: 'Move to folder', exact: true }).click();
+  await page.getByRole('option', { name: `Folder two ${word}` }).click();
+  await expect(page.locator('.sync-state')).toHaveText('Saved');
+  const tree = page.locator('.folder-tree');
+  await expect(tree.locator('[tabindex="0"]')).toHaveCount(1);
+  await expect(
+    tree.locator('.folder-row', { hasText: `Folder two ${word}` }).locator('.folder-count'),
+  ).toHaveAttribute('aria-label', '1 note');
+  const first = tree.getByRole('button', { name: `Folder one ${word}`, exact: true });
+  await first.focus();
+  await page.keyboard.press('ArrowDown');
+  await expect(first).not.toBeFocused();
+  await expect(tree.locator('.folder-label:focus')).toHaveCount(1);
+  await page.keyboard.press('ArrowUp');
+  await expect(first).toBeFocused();
+  await page.keyboard.press('Shift+F10');
+  await expect(page.getByRole('dialog')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toBeHidden();
+  await page.locator('.main-navigation').getByRole('button', { name: 'Inbox' }).click();
+  await page.locator('#note-search').fill(word);
+  const list = page.getByRole('listbox', { name: 'Inbox' });
+  await expect(list.getByRole('option')).toHaveCount(3);
+  await expect(list.getByRole('option', { name: `Gamma ${word}`, exact: true })).toBeVisible();
+  await expect(list.locator('[role="option"][tabindex="0"]')).toHaveCount(1);
+  await page.reload();
+  await expect(page.locator('.workspace')).toBeVisible();
+  let presses = 0;
+  do {
+    await page.keyboard.press('Tab');
+    presses += 1;
+  } while (
+    presses < 10 &&
+    !(await page.evaluate(() => document.activeElement?.textContent === 'Skip to editor'))
+  );
+  await page.keyboard.press('Enter');
+  await expect(
+    page.locator('.markdown-editor, .prose-editor, .empty-editor .primary').first(),
+  ).toBeFocused();
+  expect(presses).toBeLessThanOrEqual(10);
+  await page.locator('#note-search').fill(word);
+  await expect(list.getByRole('option')).toHaveCount(3);
+  await list.getByRole('option').first().focus();
+  await page.keyboard.press('ArrowDown');
+  await expect(list.getByRole('option', { name: `Beta ${word}` })).toBeFocused();
+  await page.keyboard.press('End');
+  await expect(list.getByRole('option', { name: `Alpha ${word}` })).toBeFocused();
+  await page.keyboard.press('Home');
+  await page.keyboard.type('b');
+  await expect(list.getByRole('option', { name: `Beta ${word}` })).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(page.getByLabel('Give it a title, if you like')).toHaveValue(`Beta ${word}`);
+  await list.getByRole('option', { name: `Beta ${word}` }).focus();
+  await page.keyboard.press('Delete');
+  await expect(list.getByRole('option')).toHaveCount(2);
+  await expect(list.getByRole('option', { name: `Alpha ${word}` })).toBeFocused();
+  await page.getByRole('button', { name: 'Undo', exact: true }).click();
+  await expect(list.getByRole('option')).toHaveCount(3);
+  await page.keyboard.press('Control+k');
+  await page.keyboard.type('Settings');
+  await page.keyboard.press('Enter');
+  const tabs = page.getByRole('dialog').getByRole('tablist');
+  const appearance = tabs.getByRole('tab', { name: 'Appearance' });
+  await expect(appearance).toHaveAttribute('aria-selected', 'true');
+  await expect(appearance).toHaveAttribute('aria-controls', 'settings-panel');
+  await appearance.focus();
+  await page.keyboard.press('ArrowDown');
+  const data = tabs.getByRole('tab', { name: 'Your data' });
+  await expect(data).toBeFocused();
+  await expect(data).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByRole('tabpanel', { name: 'Your data' })).toBeVisible();
+  await page.keyboard.press('End');
+  await expect(tabs.getByRole('tab', { name: 'Account' })).toHaveAttribute('aria-selected', 'true');
+  for (const scheme of ['light', 'dark'] as const) {
+    await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' });
+    const results = await new AxeBuilder({ page })
+      .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+      .analyze();
+    expect(results.violations.map((violation) => violation.id)).toEqual([]);
+  }
+  await page.keyboard.press('Escape');
+  for (const scheme of ['light', 'dark'] as const) {
+    await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' });
+    const results = await new AxeBuilder({ page })
+      .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+      .analyze();
+    expect(results.violations.map((violation) => violation.id)).toEqual([]);
+  }
 });

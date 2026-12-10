@@ -40,6 +40,7 @@ import { DeleteForeverDialog } from '../notes/delete-forever-dialog';
 
 const VisualEditor = lazy(() => import('./visual-editor'));
 
+const problems: SyncStatus[] = ['offline', 'syncError', 'storageError', 'sessionExpired'];
 export function NotePanel({
   note,
   store,
@@ -85,6 +86,14 @@ export function NotePanel({
   const sourceFocused = useRef(false);
   const visual = useRef<VisualEditorHandle | null>(null);
   const fromMarker = useRef(false);
+  const [seenStatus, setSeenStatus] = useState(status);
+  const [announcement, setAnnouncement] = useState('');
+  if (seenStatus !== status) {
+    setSeenStatus(status);
+    if (problems.includes(status)) setAnnouncement(t(status));
+    else if (status === 'saved' && problems.includes(seenStatus))
+      setAnnouncement(t('syncRecovered'));
+  }
   const currentNote = useRef(note);
   currentNote.current = note;
   const noteId = note?.id;
@@ -257,7 +266,6 @@ export function NotePanel({
         </div>
         <div
           className={`sync-state ${['syncError', 'storageError', 'sessionExpired'].includes(status) ? 'error' : status === 'offline' ? 'offline' : ''}`}
-          role="status"
         >
           {status === 'saved' ? (
             <CheckIcon />
@@ -267,6 +275,9 @@ export function NotePanel({
             <ArrowClockwiseIcon />
           )}
           <span>{t(status)}</span>
+          <span className="visually-hidden" role="status">
+            {announcement}
+          </span>
         </div>
         <div className="editor-actions">
           {!isScratch && (
