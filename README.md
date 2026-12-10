@@ -101,7 +101,7 @@ Integration tests need PostgreSQL, and end-to-end tests use Playwright. The [dev
 
 ## Deployment
 
-QuickSlate runs with Docker Compose. For public access, set `APP_URL` to the exact HTTPS origin and put a reverse proxy in front of the app. Read the [security guide](apps/quickslate/docs/SECURITY.md) before exposing an instance publicly, and the [backup and restore guide](apps/quickslate/docs/BACKUP_AND_RESTORE.md) for how backups are made and restored.
+QuickSlate runs with Docker Compose. For public access, set `APP_URL` to the exact HTTPS origin, put a reverse proxy in front of the app, and set `TRUST_PROXY` to the proxy's address: the app refuses to start in production with an HTTPS `APP_URL` and no `TRUST_PROXY`. Read the [security guide](apps/quickslate/docs/SECURITY.md) before exposing an instance publicly, and the [backup and restore guide](apps/quickslate/docs/BACKUP_AND_RESTORE.md) for how backups are made and restored.
 
 ## Security
 
