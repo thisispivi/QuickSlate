@@ -13,6 +13,7 @@ import {
   folderSchema,
   listSchema,
   noteSchema,
+  noteTitle,
   preferencesSchema,
 } from './shared/contracts';
 import type { NoteFields, NoteSummary, Preferences, Folder } from './shared/contracts';
@@ -27,7 +28,8 @@ import { FolderDialog, TagDialog } from './features/notes/organisation-dialogs';
 import { NotePanel } from './features/editor/note-panel';
 import { SettingsDialog } from './features/settings/settings-dialog';
 import { CommandPalette } from './features/notes/command-palette';
-import type { Command } from './features/notes/command-palette';
+import { folderPath } from './features/notes/switcher';
+import type { SwitcherItem } from './features/notes/switcher';
 import { BulkDialog } from './features/notes/bulk-dialog';
 import { DeleteForeverDialog } from './features/notes/delete-forever-dialog';
 import { Dialog } from './components/dialog';
@@ -67,9 +69,12 @@ export default function App() {
   const [bootstrap, setBootstrap] = useState<Bootstrap | null>(null);
   const [auth, setAuth] = useState<'loading' | 'setup' | 'login' | 'offline'>('loading');
   const onPreferences = useCallback(
-    (changes: Partial<Preferences>) =>
+    (changes: Partial<Preferences> | ((previous: Preferences) => Partial<Preferences>)) =>
       setPreferences((previous) => {
-        const next = { ...previous, ...changes };
+        const next = {
+          ...previous,
+          ...(typeof changes === 'function' ? changes(previous) : changes),
+        };
         localStorage.setItem('quickslate-preferences', JSON.stringify(next));
         return next;
       }),
@@ -159,7 +164,9 @@ function Workspace({
   initial: Bootstrap;
   preferences: Preferences;
   dark: boolean;
-  onPreferences: (changes: Partial<Preferences>) => void;
+  onPreferences: (
+    changes: Partial<Preferences> | ((previous: Preferences) => Partial<Preferences>),
+  ) => void;
   onLoggedOut: () => void;
 }) {
   const { t } = useI18n();
@@ -230,6 +237,14 @@ function Workspace({
       .then(refresh)
       .catch(() => undefined);
   }, [loadOrganisation, refresh]);
+  const remember = useCallback(
+    (id: string) =>
+      onPreferences((previous) => ({
+        lastNote: id,
+        recentNotes: [id, ...previous.recentNotes.filter((recent) => recent !== id)].slice(0, 8),
+      })),
+    [onPreferences],
+  );
   const openNote = useCallback(
     async (id: string, record = true) => {
       try {
@@ -237,13 +252,13 @@ function Workspace({
         if (record) historyMode.current = 'push';
         setSelectedId(id);
         setMobileEditor(true);
-        onPreferences({ lastNote: id });
+        remember(id);
         void store.refresh(id);
       } catch (error) {
         notify(t(errorKey(error)));
       }
     },
-    [store, onPreferences, notify, t],
+    [store, remember, notify, t],
   );
   const create = useCallback(() => {
     const note = store.create(location.folder ? { folderId: location.folder } : {});
@@ -252,9 +267,25 @@ function Workspace({
     setSelectedId(note.id);
     setMobileEditor(true);
     setMobileNav(false);
-    onPreferences({ lastNote: note.id });
+    remember(note.id);
     historyMode.current = 'push';
-  }, [store, location, onPreferences]);
+  }, [store, location, remember]);
+  const searchNotes = useCallback(
+    async (text: string): Promise<SwitcherItem[]> => {
+      const result = await api(
+        `/notes?${new URLSearchParams({ view: 'all', q: text })}`,
+        listSchema,
+      );
+      return result.notes.map((note) => ({
+        id: `note-${note.id}`,
+        kind: 'note',
+        label: noteTitle({ ...note, content: note.excerpt }, t('untitled')),
+        matched: true,
+        run: () => void openNote(note.id),
+      }));
+    },
+    [openNote, t],
+  );
   const navigate = useCallback(
     (value: Location) => {
       historyMode.current = 'push';
@@ -518,14 +549,8 @@ function Workspace({
     setMobileEditor(false);
     setTimeout(() => document.getElementById('note-search')?.focus(), 0);
   }
-  const commandList: Command[] = [
+  const commandList: Omit<SwitcherItem, 'kind'>[] = [
     { id: 'new', label: t('newNote'), shortcut: 'newNote', run: create },
-    {
-      id: 'scratchpad',
-      label: t('scratchpad'),
-      run: () => navigate({ view: 'scratchpad' }),
-    },
-    { id: 'inbox', label: t('inbox'), run: () => navigate({ view: 'inbox' }) },
     {
       id: 'search',
       label: t('search'),
@@ -594,6 +619,49 @@ function Workspace({
         ]
       : []),
   ];
+  const switcherItems = (): SwitcherItem[] => {
+    const notes = [...snapshot.notes.values()].filter(
+      (note) => note.kind === 'note' && !note.deletedAt && !note.archivedAt,
+    );
+    const noteItem = (note: (typeof notes)[number], kind: 'recent' | 'note'): SwitcherItem => ({
+      id: `${kind}-${note.id}`,
+      kind,
+      label: noteTitle(note, t('untitled')),
+      detail: data.folders.find((folder) => folder.id === note.folderId)?.name,
+      run: () => void openNote(note.id),
+    });
+    return [
+      ...preferences.recentNotes
+        .map((id) => notes.find((note) => note.id === id))
+        .filter((note) => note !== undefined)
+        .map((note) => noteItem(note, 'recent')),
+      ...notes.map((note) => noteItem(note, 'note')),
+      ...data.folders
+        .filter((folder) => !folder.deletedAt)
+        .map((folder) => ({
+          id: `folder-${folder.id}`,
+          kind: 'folder' as const,
+          label: folder.name,
+          detail: folderPath(folder, data.folders),
+          run: () => navigate({ view: 'all', folder: folder.id }),
+        })),
+      ...data.tags.map((tag) => ({
+        id: `tag-${tag}`,
+        kind: 'tag' as const,
+        label: `#${tag}`,
+        run: () => navigate({ view: 'all', tag }),
+      })),
+      ...(['inbox', 'pinned', 'recent', 'all', 'scratchpad', 'archive', 'trash'] as const).map(
+        (view) => ({
+          id: `view-${view}`,
+          kind: 'view' as const,
+          label: t(view),
+          run: () => navigate({ view }),
+        }),
+      ),
+      ...commandList.map((command) => ({ ...command, kind: 'action' as const })),
+    ];
+  };
   const createRef = useRef(create);
   createRef.current = create;
   useEffect(() => {
@@ -889,7 +957,11 @@ function Workspace({
         />
       )}
       {commandsOpen && (
-        <CommandPalette commands={commandList} onClose={() => setCommandsOpen(false)} />
+        <CommandPalette
+          items={switcherItems()}
+          search={searchNotes}
+          onClose={() => setCommandsOpen(false)}
+        />
       )}
       {folderDialog !== undefined && (
         <FolderDialog

@@ -283,7 +283,7 @@ test('wide tables stay readable and scroll within the editor', async ({ page }) 
   await expect(columnMenu.locator("[class*='popoverArrow']")).toHaveCSS('display', 'none');
   await page.keyboard.press('Escape');
   await page.keyboard.press('Control+k');
-  await page.getByRole('combobox', { name: 'Type a command…' }).fill('theme');
+  await page.getByRole('combobox', { name: /^Find notes/ }).fill('>theme');
   await page.keyboard.press('Enter');
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
   await wrapper.locator("thead button[class*='tableColumnEditorTrigger']").first().click();
@@ -390,7 +390,7 @@ test('desktop and mobile visual review, dark theme, Italian and commands', async
   await page.screenshot({ path: 'test-results/desktop-light.png', fullPage: true });
   await page.keyboard.press('Control+k');
   await expect(page.getByRole('dialog')).toBeVisible();
-  await page.getByRole('combobox', { name: 'Type a command…' }).fill('theme');
+  await page.getByRole('combobox', { name: /^Find notes/ }).fill('>theme');
   await page.keyboard.press('Enter');
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
   await page.screenshot({ path: 'test-results/desktop-dark.png', fullPage: true });
@@ -420,9 +420,9 @@ test('desktop and mobile visual review, dark theme, Italian and commands', async
 test('dialogs focus their first field and return focus to the opener', async ({ page }) => {
   await login(page);
   await page.keyboard.press('Control+k');
-  await expect(page.getByRole('combobox', { name: 'Type a command…' })).toBeFocused();
+  await expect(page.getByRole('combobox', { name: /^Find notes/ })).toBeFocused();
   await page.keyboard.type('theme');
-  await expect(page.getByRole('combobox', { name: 'Type a command…' })).toHaveValue('theme');
+  await expect(page.getByRole('combobox', { name: /^Find notes/ })).toHaveValue('theme');
   await page.keyboard.press('Escape');
   await expect(page.getByRole('dialog')).toHaveCount(0);
   const newFolder = page.getByRole('button', { name: 'New folder', exact: true });
@@ -497,7 +497,7 @@ test('current views, toggles and messages are exposed to assistive technology', 
   await expect(region).toHaveRole('status');
   await expect(region).toBeEmpty();
   await page.keyboard.press('Control+k');
-  await page.getByRole('combobox', { name: 'Type a command…' }).fill('Move to Trash');
+  await page.getByRole('combobox', { name: /^Find notes/ }).fill('>Move to Trash');
   await page.keyboard.press('Enter');
   await expect(region).toContainText('Note moved to Trash');
 });
@@ -609,7 +609,7 @@ test('shortcuts work from the editor, the list and the page, and hints match the
   const visual = page.locator('.mdxeditor [contenteditable="true"]');
   await visual.click();
   await page.keyboard.press('Control+k');
-  const palette = page.getByRole('combobox', { name: 'Type a command…' });
+  const palette = page.getByRole('combobox', { name: /^Find notes/ });
   await expect(palette).toBeVisible();
   await expect(page.getByRole('option', { name: /New note\s*Alt N/ })).toBeVisible();
   await page.keyboard.press('Escape');
@@ -822,7 +822,7 @@ test('keyboard users reach every area quickly and assistive technology hears nam
   await page.getByRole('button', { name: 'Undo', exact: true }).click();
   await expect(list.getByRole('option')).toHaveCount(3);
   await page.keyboard.press('Control+k');
-  await page.keyboard.type('Settings');
+  await page.keyboard.type('>Settings');
   await page.keyboard.press('Enter');
   const tabs = page.getByRole('dialog').getByRole('tablist');
   const appearance = tabs.getByRole('tab', { name: 'Appearance' });
@@ -986,4 +986,58 @@ test('motion stays quiet: no list replay, delayed tooltips, an editor skeleton w
   await page.locator('.new-note').click();
   await expect(page.locator('.note-row.is-new').first()).toBeVisible();
   expect(await page.evaluate(() => document.getAnimations().length)).toBe(0);
+});
+
+test('the quick switcher opens notes, folders, tags and views by name', async ({
+  page,
+  context,
+}) => {
+  await login(page);
+  const word = `switch${Date.now()}`;
+  const palette = page.getByRole('combobox', { name: /^Find notes/ });
+  const open = async (query: string) => {
+    await page.keyboard.press('Control+k');
+    await palette.fill(query);
+  };
+  await newMarkdownNote(page, `Quarterly plan ${word}`, `Budget ${word}`);
+  await page.getByRole('combobox', { name: 'Add a tag', exact: true }).fill(word);
+  await page.getByRole('combobox', { name: 'Add a tag', exact: true }).press('Enter');
+  await expect(page.locator('.sync-state')).toHaveText('Saved');
+  await page.getByRole('button', { name: 'New folder', exact: true }).click();
+  await page.getByLabel('Folder name').fill(`Plans ${word}`);
+  await page.getByRole('button', { name: 'Create', exact: true }).click();
+  await page.keyboard.press('Control+k');
+  await expect(page.getByRole('group', { name: 'Recent notes' })).toContainText(
+    `Quarterly plan ${word}`,
+  );
+  await palette.fill(`qplan ${word}`.slice(0, 5));
+  await expect(
+    page.getByRole('group', { name: 'Notes' }).getByRole('option').first(),
+  ).toBeVisible();
+  await palette.fill(`Quarterly plan ${word}`);
+  await page.keyboard.press('Enter');
+  await expect(page.getByLabel('Give it a title, if you like')).toHaveValue(
+    `Quarterly plan ${word}`,
+  );
+  await open(`/Plans ${word}`);
+  await expect(page.getByRole('group', { name: 'Notes' })).toHaveCount(0);
+  await page.keyboard.press('Enter');
+  await expect(page.locator('.list-heading h1')).toHaveText(`Plans ${word}`);
+  await open(`#${word}`);
+  await page.keyboard.press('Enter');
+  await expect(page.locator('.list-heading h1')).toHaveText(`# ${word}`);
+  await open('Archive');
+  await page.getByRole('group', { name: 'Go to' }).getByRole('option', { name: 'Archive' }).click();
+  await expect(page.locator('.list-heading h1')).toHaveText('Archive');
+  await open(`Budget ${word}`);
+  await expect(page.getByRole('option', { name: `Quarterly plan ${word}` })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toBeHidden();
+  await context.setOffline(true);
+  await open(`Quarterly plan ${word}`);
+  await page.keyboard.press('Enter');
+  await expect(page.getByLabel('Give it a title, if you like')).toHaveValue(
+    `Quarterly plan ${word}`,
+  );
+  await context.setOffline(false);
 });

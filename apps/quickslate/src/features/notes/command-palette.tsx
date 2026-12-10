@@ -1,40 +1,70 @@
-import { Shortcut } from './shortcut';
-import type { ShortcutId } from './shortcuts';
-import { useState } from 'react';
-import { MagnifyingGlassIcon, ArrowElbowDownLeftIcon } from '@phosphor-icons/react';
+import { useEffect, useState } from 'react';
+import {
+  ArrowElbowDownLeftIcon,
+  ClockCounterClockwiseIcon,
+  FileTextIcon,
+  FolderIcon,
+  HashIcon,
+  LightningIcon,
+  MagnifyingGlassIcon,
+  SquaresFourIcon,
+} from '@phosphor-icons/react';
 import { Dialog } from '../../components/dialog';
 import { useI18n } from '../../i18n/context';
+import type { MessageKey } from '../../i18n/messages';
+import { Shortcut } from './shortcut';
+import { rankItems } from './switcher';
+import type { SwitcherItem, SwitcherKind } from './switcher';
 
-export interface Command {
-  id: string;
-  label: string;
-  shortcut?: ShortcutId;
-  run: () => void;
-}
-function fuzzyMatch(query: string, text: string) {
-  let index = 0;
-  const haystack = text.toLocaleLowerCase();
-  for (const character of query.toLocaleLowerCase()) {
-    index = haystack.indexOf(character, index);
-    if (index < 0) return false;
-    index++;
-  }
-  return true;
-}
+const groups: Record<SwitcherKind, { label: MessageKey; Icon: typeof FileTextIcon }> = {
+  recent: { label: 'recentNotes', Icon: ClockCounterClockwiseIcon },
+  note: { label: 'notesGroup', Icon: FileTextIcon },
+  folder: { label: 'folders', Icon: FolderIcon },
+  tag: { label: 'tags', Icon: HashIcon },
+  view: { label: 'viewsGroup', Icon: SquaresFourIcon },
+  action: { label: 'actionsGroup', Icon: LightningIcon },
+};
+
 export function CommandPalette({
-  commands,
+  items,
+  search,
   onClose,
 }: {
-  commands: Command[];
+  items: SwitcherItem[];
+  search: (query: string) => Promise<SwitcherItem[]>;
   onClose: () => void;
 }) {
   const { t } = useI18n();
   const [query, setQuery] = useState('');
+  const [found, setFound] = useState<{ query: string; items: SwitcherItem[] }>({
+    query: '',
+    items: [],
+  });
   const [active, setActive] = useState(0);
-  const matches = commands.filter((command) => fuzzyMatch(query, command.label));
-  const run = (command: Command) => {
+  useEffect(() => {
+    const text = query.trim();
+    if (!text || /^[>#/]/.test(text)) return;
+    let cancelled = false;
+    const timer = setTimeout(() => {
+      search(text)
+        .then((results) => {
+          if (!cancelled) setFound({ query, items: results });
+        })
+        .catch(() => undefined);
+    }, 120);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [query, search]);
+  const remote = found.query === query ? found.items : [];
+  const matched = new Set(remote.map((item) => item.id));
+  const results = rankItems(query, [...items.filter((item) => !matched.has(item.id)), ...remote]);
+  const flat = results.flatMap((group) => group.items);
+  const current = flat[Math.min(active, flat.length - 1)];
+  const run = (item: SwitcherItem) => {
     onClose();
-    command.run();
+    item.run();
   };
   return (
     <Dialog title={t('commandPalette')} onClose={onClose}>
@@ -48,7 +78,8 @@ export function CommandPalette({
           role="combobox"
           aria-expanded="true"
           aria-controls="commands"
-          aria-activedescendant={matches[active] ? `command-${matches[active].id}` : undefined}
+          aria-autocomplete="list"
+          aria-activedescendant={current ? `command-${current.id}` : undefined}
           onChange={(event) => {
             setQuery(event.target.value);
             setActive(0);
@@ -56,34 +87,53 @@ export function CommandPalette({
           onKeyDown={(event) => {
             if (event.key === 'ArrowDown') {
               event.preventDefault();
-              setActive(Math.min(active + 1, matches.length - 1));
+              setActive(Math.min(active + 1, flat.length - 1));
             }
             if (event.key === 'ArrowUp') {
               event.preventDefault();
-              setActive(Math.max(active - 1, 0));
+              setActive(Math.max(Math.min(active, flat.length - 1) - 1, 0));
             }
-            if (event.key === 'Enter' && matches[active]) {
+            if (event.key === 'Enter' && current) {
               event.preventDefault();
-              run(matches[active]);
+              run(current);
             }
           }}
         />
       </div>
-      <div className="command-list" id="commands" role="listbox">
-        {matches.map((command, index) => (
-          <button
-            id={`command-${command.id}`}
-            role="option"
-            aria-selected={index === active}
-            className={index === active ? 'active' : ''}
-            key={command.id}
-            onClick={() => run(command)}
-          >
-            <span>{command.label}</span>
-            {command.shortcut ? <Shortcut id={command.shortcut} /> : <ArrowElbowDownLeftIcon />}
-          </button>
-        ))}
-        {!matches.length && <p>{t('noCommands')}</p>}
+      <div className="command-list" id="commands" role="listbox" aria-label={t('commandPalette')}>
+        {results.map((group) => {
+          const { label, Icon } = groups[group.kind];
+          return (
+            <div key={group.kind} role="group" aria-labelledby={`palette-${group.kind}`}>
+              <div className="palette-group" id={`palette-${group.kind}`}>
+                {t(label)}
+              </div>
+              {group.items.map((item) => (
+                <button
+                  id={`command-${item.id}`}
+                  role="option"
+                  tabIndex={-1}
+                  aria-selected={item === current}
+                  className={item === current ? 'active' : ''}
+                  key={item.id}
+                  onClick={() => run(item)}
+                >
+                  <Icon className="palette-icon" />
+                  <span className="palette-label">
+                    {item.label}
+                    {item.detail && <small>{item.detail}</small>}
+                  </span>
+                  {item.shortcut ? (
+                    <Shortcut id={item.shortcut} />
+                  ) : (
+                    item === current && <ArrowElbowDownLeftIcon />
+                  )}
+                </button>
+              ))}
+            </div>
+          );
+        })}
+        {!flat.length && <p>{t('noCommands')}</p>}
       </div>
     </Dialog>
   );

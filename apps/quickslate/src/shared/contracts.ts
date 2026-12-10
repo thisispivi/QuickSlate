@@ -65,6 +65,7 @@ export const preferencesSchema = z.object({
   locale: z.enum(['en-GB', 'it-IT']).default('en-GB'),
   mode: z.enum(['visual', 'markdown']).default('visual'),
   lastNote: uuid.nullable().default(null),
+  recentNotes: z.array(uuid).max(8).catch([]).default([]),
   collapsedFolders: z.array(uuid).default([]),
   sidebarHidden: z.boolean().default(false),
 });
