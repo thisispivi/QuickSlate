@@ -1,5 +1,5 @@
 import { Shortcut } from '../../components/shortcut';
-import { lazy, Suspense, useEffect, useId, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useId, useRef, useState } from 'react';
 import { z } from 'zod';
 import {
   ArrowLeftIcon,
@@ -25,9 +25,11 @@ import {
 import type { Attachment, Folder, Note, NoteFields, Preferences } from '../../shared/contracts';
 import { attachmentPath, attachmentSchema, noteTitle, listSchema } from '../../shared/contracts';
 import { useI18n, errorKey } from '../../i18n/context';
+import type { MessageKey } from '../../i18n/messages';
 import type { DraftStore, SyncStatus } from '../sync/draft-store';
 import { api, okSchema } from '../sync/api';
 import { Dialog } from '../../components/dialog';
+import { LoadError } from '../../components/load-error';
 import { Select } from '../../components/select';
 import { folderOptions } from '../notes/folder-options';
 import { HistoryDialog } from './history-dialog';
@@ -68,6 +70,7 @@ export function NotePanel({
   const [history, setHistory] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [attachmentList, setAttachmentList] = useState<Attachment[]>([]);
+  const [attachmentsError, setAttachmentsError] = useState<MessageKey | null>(null);
   const [uploading, setUploading] = useState(false);
   const [removing, setRemoving] = useState<Attachment | null>(null);
   const [linkQuery, setLinkQuery] = useState<string | null>(null);
@@ -85,16 +88,25 @@ export function NotePanel({
     const current = currentNote.current;
     if (current && !current.deletedAt) store.edit(current, fields);
   };
+  const loadAttachments = useCallback((id: string) => {
+    setAttachmentsError(null);
+    void api(`/notes/${id}/attachments`, z.array(attachmentSchema))
+      .then((list) => {
+        if (currentNote.current?.id === id) setAttachmentList(list);
+      })
+      .catch(() => {
+        if (currentNote.current?.id === id)
+          setAttachmentsError(navigator.onLine ? 'error_server' : 'uploadOffline');
+      });
+  }, []);
   useEffect(() => {
     setMenu(false);
     setHistory(false);
     setExporting(false);
     setAttachmentList([]);
-    if (noteId)
-      void api(`/notes/${noteId}/attachments`, z.array(attachmentSchema))
-        .then(setAttachmentList)
-        .catch(() => undefined);
-  }, [noteId]);
+    setAttachmentsError(null);
+    if (noteId) loadAttachments(noteId);
+  }, [noteId, loadAttachments]);
   useEffect(() => {
     if (!menu) return;
     const anchor = menuButton.current?.parentElement;
@@ -488,9 +500,12 @@ export function NotePanel({
             />
           </Suspense>
         )}
-        {attachmentList.length > 0 && (
+        {(attachmentList.length > 0 || attachmentsError) && (
           <section className="attachments">
             <h3>{t('attachments')}</h3>
+            {attachmentsError && (
+              <LoadError message={t(attachmentsError)} onRetry={() => loadAttachments(note.id)} />
+            )}
             {attachmentList.map((file) => {
               const unused = !note.content.includes(attachmentPath(file.id));
               return (

@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import type { Cookie, Page } from '@playwright/test';
+import type { Cookie, Page, Route } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 
 const username = process.env.E2E_USERNAME ?? 'verification';
@@ -546,4 +546,50 @@ test('signing out removes offline notes from the browser', async ({ page }) => {
   await page.getByRole('button', { name: 'Sign out', exact: true }).click();
   await page.getByRole('button', { name: 'Sign in', exact: true }).waitFor();
   await expect.poll(stored).toEqual({ databases: 0, journal: 0 });
+});
+
+test('failed loads show an error with Retry instead of empty lists', async ({ page }) => {
+  await login(page);
+  await newMarkdownNote(page, `Load errors ${Date.now()}`, 'Load errors');
+  await page
+    .locator('input[type=file]')
+    .setInputFiles([{ name: 'kept.txt', mimeType: 'text/plain', buffer: Buffer.from('Kept') }]);
+  const row = page.locator('.attachment-row', { hasText: 'kept.txt' });
+  await expect(row).toBeVisible();
+  await expect(page.locator('.sync-state')).toHaveText('Saved');
+  const fail = (route: Route) =>
+    route.fulfill({ status: 500, contentType: 'application/json', body: '{"error":"server"}' });
+  await page.route('**/api/notes/*/attachments', fail);
+  await page.reload();
+  const attachments = page.locator('.attachments');
+  await expect(attachments.getByRole('alert')).toContainText(
+    'The server could not complete the request.',
+  );
+  await expect(row).toHaveCount(0);
+  await page.unroute('**/api/notes/*/attachments');
+  await attachments.getByRole('button', { name: 'Retry', exact: true }).click();
+  await expect(row).toBeVisible();
+  await expect(attachments.getByRole('alert')).toHaveCount(0);
+
+  await page.route('**/api/backup-status', fail);
+  await page.route('**/api/auth/sessions', fail);
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByRole('button', { name: 'Your data', exact: true }).click();
+  const backup = dialog.locator('.settings-section', { hasText: 'Backups' });
+  await expect(backup.getByRole('alert')).toBeVisible();
+  await expect(backup).not.toContainText('No successful backup recorded yet');
+  await dialog.getByRole('button', { name: 'Account', exact: true }).click();
+  const sessions = dialog.locator('.settings-section', { hasText: 'Active sessions' });
+  await expect(sessions.getByRole('alert')).toBeVisible();
+  await expect(sessions.locator('.session-list > div')).toHaveCount(0);
+  await page.unroute('**/api/backup-status');
+  await page.unroute('**/api/auth/sessions');
+  await sessions.getByRole('button', { name: 'Retry', exact: true }).click();
+  await expect(sessions.getByText('This device')).toBeVisible();
+  await expect(sessions.getByRole('alert')).toHaveCount(0);
+  await dialog.getByRole('button', { name: 'Your data', exact: true }).click();
+  await backup.getByRole('button', { name: 'Retry', exact: true }).click();
+  await expect(backup.getByRole('alert')).toHaveCount(0);
+  await expect(backup.locator('p')).toBeVisible();
 });

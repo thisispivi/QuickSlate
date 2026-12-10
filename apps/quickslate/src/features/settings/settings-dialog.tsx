@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { z } from 'zod';
 import { zip } from 'fflate';
 import {
@@ -13,10 +13,12 @@ import {
 import britain from 'circle-flags/flags/gb.svg';
 import italy from 'circle-flags/flags/it.svg';
 import { Dialog } from '../../components/dialog';
+import { LoadError } from '../../components/load-error';
 import { Select } from '../../components/select';
 import { deviceName } from './device-name';
 import type { Preferences } from '../../shared/contracts';
 import { useI18n, errorKey } from '../../i18n/context';
+import type { MessageKey } from '../../i18n/messages';
 import { api, okSchema } from '../sync/api';
 
 const backupSchema = z.object({
@@ -60,18 +62,28 @@ export function SettingsDialog({
   const [tab, setTab] = useState<'appearance' | 'data' | 'account'>('appearance');
   const [backup, setBackup] = useState<z.infer<typeof backupSchema> | null>(null);
   const [sessions, setSessions] = useState<z.infer<typeof sessionsSchema>>([]);
+  const [backupError, setBackupError] = useState<MessageKey | null>(null);
+  const [sessionsError, setSessionsError] = useState<MessageKey | null>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
   const directoryRef = useRef<HTMLInputElement>(null);
-  useEffect(() => {
+  const loadBackup = useCallback(() => {
+    setBackupError(null);
     void api('/backup-status', backupSchema)
       .then(setBackup)
-      .catch(() => undefined);
+      .catch((error: unknown) => setBackupError(errorKey(error)));
+  }, []);
+  const loadSessions = useCallback(() => {
+    setSessionsError(null);
     void api('/auth/sessions', sessionsSchema)
       .then(setSessions)
-      .catch(() => undefined);
+      .catch((error: unknown) => setSessionsError(errorKey(error)));
   }, []);
+  useEffect(() => {
+    loadBackup();
+    loadSessions();
+  }, [loadBackup, loadSessions]);
   function sessionLabel(session: z.infer<typeof sessionsSchema>[number]) {
     if (session.current) return t('thisSession');
     const device = deviceName(session.agent);
@@ -240,16 +252,20 @@ export function SettingsDialog({
               </section>
               <section className="settings-section">
                 <h3>{t('backup')}</h3>
-                <p>
-                  {backup?.last
-                    ? t('lastBackup', {
-                        date: new Intl.DateTimeFormat(locale, {
-                          dateStyle: 'medium',
-                          timeStyle: 'short',
-                        }).format(new Date(backup.last.completedAt)),
-                      })
-                    : t('backupNever')}
-                </p>
+                {backupError ? (
+                  <LoadError message={t(backupError)} onRetry={loadBackup} />
+                ) : (
+                  <p>
+                    {backup?.last
+                      ? t('lastBackup', {
+                          date: new Intl.DateTimeFormat(locale, {
+                            dateStyle: 'medium',
+                            timeStyle: 'short',
+                          }).format(new Date(backup.last.completedAt)),
+                        })
+                      : t('backupNever')}
+                  </p>
+                )}
                 {backup && (
                   <small>
                     {t('backupPolicy', { hours: backup.intervalHours, days: backup.retentionDays })}
@@ -305,6 +321,7 @@ export function SettingsDialog({
               </form>
               <section className="settings-section">
                 <h3>{t('sessions')}</h3>
+                {sessionsError && <LoadError message={t(sessionsError)} onRetry={loadSessions} />}
                 <div className="session-list">
                   {sessions.map((session, index) => (
                     <div key={index}>
