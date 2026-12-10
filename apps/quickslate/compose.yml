@@ -42,8 +42,17 @@ services:
     stop_grace_period: 30s
     security_opt:
       - no-new-privileges:true
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - SETUID
+      - SETGID
   postgres:
-    image: postgres:19-alpine
+    image: postgres:19-alpine@sha256:5486f5ec5895b1865a92723024e364ed90d09f3def5380251a0523df50608baa
     restart: unless-stopped
     environment:
       POSTGRES_DB: quickslate
@@ -75,3 +84,12 @@ services:
         condition: service_healthy
     security_opt:
       - no-new-privileges:true
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - SETUID
+      - SETGID

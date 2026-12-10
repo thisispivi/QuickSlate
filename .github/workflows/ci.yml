@@ -16,7 +16,7 @@ jobs:
         working-directory: apps/quickslate
     services:
       postgres:
-        image: postgres:19-alpine
+        image: postgres:19-alpine@sha256:5486f5ec5895b1865a92723024e364ed90d09f3def5380251a0523df50608baa
         env:
           POSTGRES_USER: quickslate
           POSTGRES_PASSWORD: integration-only
