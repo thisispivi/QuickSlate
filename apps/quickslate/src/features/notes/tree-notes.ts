@@ -15,7 +15,6 @@ export function folderNotes(
 ): NoteSummary[] {
   const notes = new Map(loaded.map((note) => [note.id, note]));
   for (const draft of drafts) {
-    if (draft.kind !== 'note') continue;
     const server = notes.get(draft.id);
     if (server && server.updatedAt > draft.updatedAt) continue;
     if (draft.folderId === folderId && !draft.deletedAt && !draft.archivedAt)

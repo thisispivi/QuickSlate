@@ -42,7 +42,6 @@ function belongsTo(
       ? descendants(location.folder, folders).has(note.folderId ?? '')
       : note.folderId === location.folder);
   return (
-    note.kind === 'note' &&
     (trash ? Boolean(note.deletedAt) : !note.deletedAt) &&
     (archived ? Boolean(note.archivedAt) : location.view === 'trash' || !note.archivedAt) &&
     (!limited || location.view !== 'inbox' || !note.folderId) &&

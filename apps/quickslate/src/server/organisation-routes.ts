@@ -10,10 +10,9 @@ import { folderColumns, HttpError } from './rows.js';
 export function organisationRoutes(app: FastifyInstance, db: Database) {
   app.get('/api/bootstrap', async (request) => {
     const [users, folders, tags, counts] = await Promise.all([
-      db.query<{ id: string; username: string; scratchpadId: string }>(
-        'SELECT u.id,u.username,n.id AS "scratchpadId" FROM users u JOIN notes n ON n.user_id=u.id AND n.kind=\'scratchpad\' WHERE u.id=$1',
-        [request.userId],
-      ),
+      db.query<{ id: string; username: string }>('SELECT id,username FROM users WHERE id=$1', [
+        request.userId,
+      ]),
       db.query<Folder>(
         `SELECT ${folderColumns} FROM folders WHERE user_id=$1 ORDER BY position,name`,
         [request.userId],
@@ -22,7 +21,7 @@ export function organisationRoutes(app: FastifyInstance, db: Database) {
         request.userId,
       ]),
       db.query<{ id: string; count: number }>(
-        "SELECT folder_id AS id,count(*)::int AS count FROM notes WHERE user_id=$1 AND kind='note' AND folder_id IS NOT NULL AND deleted_at IS NULL AND archived_at IS NULL GROUP BY folder_id",
+        'SELECT folder_id AS id,count(*)::int AS count FROM notes WHERE user_id=$1 AND folder_id IS NOT NULL AND deleted_at IS NULL AND archived_at IS NULL GROUP BY folder_id',
         [request.userId],
       ),
     ]);

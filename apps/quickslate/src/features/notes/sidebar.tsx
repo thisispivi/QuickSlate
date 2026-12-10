@@ -1,7 +1,6 @@
 import { Shortcut } from './shortcut';
 import { shortcutKeys } from './shortcuts';
 import {
-  NotePencilIcon,
   PlusIcon,
   TrayIcon,
   PushPinIcon,
@@ -22,14 +21,13 @@ import { moveFocus } from '../../components/roving';
 import { FolderTree } from './folder-tree';
 import type { TreeNotes } from './folder-tree';
 
-export type View = 'scratchpad' | 'inbox' | 'pinned' | 'recent' | 'all' | 'archive' | 'trash';
+export type View = 'inbox' | 'pinned' | 'recent' | 'all' | 'archive' | 'trash';
 export interface Location {
   view: View;
   folder?: string;
   tag?: string;
 }
 export const viewIcons = {
-  scratchpad: NotePencilIcon,
   inbox: TrayIcon,
   pinned: PushPinIcon,
   recent: ClockCounterClockwiseIcon,
@@ -37,7 +35,7 @@ export const viewIcons = {
   archive: ArchiveIcon,
   trash: TrashIcon,
 } satisfies Record<View, typeof TrashIcon>;
-const views = (['scratchpad', 'inbox', 'pinned', 'recent', 'all'] as const).map(
+const views = (['inbox', 'pinned', 'recent', 'all'] as const).map(
   (view) => [view, viewIcons[view]] as const,
 );
 

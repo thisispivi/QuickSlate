@@ -1242,11 +1242,6 @@
   .note-title:focus-visible {
     box-shadow: 0 2px 0 var(--line);
   }
-  .scratchpad-hint {
-    color: var(--muted);
-    font-size: var(--text-sm);
-    margin-bottom: 24px;
-  }
   .note-metadata {
     display: flex;
     align-items: center;
@@ -2040,18 +2035,6 @@
     margin-top: 18px;
     font-size: var(--text-xs);
   }
-  .scratchpad-view {
-    grid-template-columns: 224px minmax(0, 1fr);
-  }
-  .scratchpad-view .note-list-panel {
-    display: none;
-  }
-  .scratchpad-view .editor-panel {
-    border-radius: 12px;
-  }
-  .scratchpad-view .editor-scroll {
-    padding-top: 42px;
-  }
   .sidebar-hidden {
     grid-template-columns: 0 300px minmax(0, 1fr);
     padding-left: 12px;
@@ -2063,17 +2046,11 @@
   .sidebar-hidden .list-heading {
     padding-left: 46px;
   }
-  .sidebar-hidden.scratchpad-view {
-    grid-template-columns: 0 minmax(0, 1fr);
-  }
   .show-sidebar {
     position: fixed;
     left: 19px;
     top: 34px;
     z-index: 10;
-  }
-  .sidebar-hidden.scratchpad-view .editor-heading {
-    padding-left: 52px;
   }
   .mobile-menu,
   .mobile-back,
@@ -2718,14 +2695,8 @@
     .workspace {
       grid-template-columns: 244px 330px minmax(0, 1fr);
     }
-    .scratchpad-view {
-      grid-template-columns: 244px minmax(0, 1fr);
-    }
     .sidebar-hidden {
       grid-template-columns: 0 330px minmax(0, 1fr);
-    }
-    .sidebar-hidden.scratchpad-view {
-      grid-template-columns: 0 minmax(0, 1fr);
     }
     .editor-scroll {
       padding-top: 50px;
@@ -2755,14 +2726,8 @@
     .editor-date {
       display: none;
     }
-    .scratchpad-view {
-      grid-template-columns: 190px minmax(0, 1fr);
-    }
     .sidebar-hidden {
       grid-template-columns: 0 255px minmax(0, 1fr);
-    }
-    .sidebar-hidden.scratchpad-view {
-      grid-template-columns: 0 minmax(0, 1fr);
     }
     .new-note kbd {
       display: none;
@@ -2813,9 +2778,7 @@
       min-height: 32px;
     }
     .workspace,
-    .scratchpad-view,
-    .sidebar-hidden,
-    .sidebar-hidden.scratchpad-view {
+    .sidebar-hidden {
       display: block;
       padding: 0;
       height: 100dvh;
@@ -2880,8 +2843,7 @@
       width: auto;
       font-size: var(--text-xs);
     }
-    .note-list-panel,
-    .scratchpad-view .note-list-panel {
+    .note-list-panel {
       display: flex;
       border: 0;
       border-radius: 0;
@@ -3038,8 +3000,7 @@
     .editor-mode-bar > .text-button svg {
       width: 13px;
     }
-    .editor-scroll,
-    .scratchpad-view .editor-scroll {
+    .editor-scroll {
       padding: 20px 23px 60px;
     }
     .note-title-area {
@@ -3051,10 +3012,6 @@
     }
     .note-title-area h1 {
       font-size: var(--text-2xl);
-    }
-    .scratchpad-hint {
-      font-size: var(--text-sm);
-      max-width: 240px;
     }
     .note-metadata {
       gap: 8px;
@@ -3371,9 +3328,6 @@
       width: 300px;
       border-radius: 12px;
       box-shadow: var(--shadow);
-    }
-    .sidebar-hidden.scratchpad-view .note-list-panel {
-      display: none;
     }
     .sidebar-hidden .list-heading {
       padding-left: 18px;

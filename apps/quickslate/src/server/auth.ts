@@ -88,10 +88,6 @@ export async function authRoutes(app: FastifyInstance, db: Database, config: Con
         input.username,
         passwordHash,
       ]);
-      await client.query("INSERT INTO notes(id,user_id,kind) VALUES($1,$2,'scratchpad')", [
-        randomUUID(),
-        id,
-      ]);
       return id;
     });
     return createSession(userId, request, reply);
