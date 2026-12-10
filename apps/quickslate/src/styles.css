@@ -1806,6 +1806,18 @@
     color: var(--muted);
     margin-bottom: 17px;
   }
+  .settings-content .error {
+    color: var(--danger);
+  }
+  .load-error {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 12px;
+  }
+  .load-error .error {
+    margin: 0;
+  }
   .settings-content small {
     color: var(--muted);
     font-size: 11px;
