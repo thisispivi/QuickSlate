@@ -1,11 +1,10 @@
 import { useState } from 'react';
-import { FolderIcon, FoldersIcon, TrashIcon, WarningIcon } from '@phosphor-icons/react';
+import { FolderIcon, FoldersIcon } from '@phosphor-icons/react';
 import { Dialog } from '../../components/dialog';
 import { Select } from '../../components/select';
 import { folderOptions } from './folder-options';
 import type { Folder } from '../../shared/contracts';
 import { useI18n, errorKey } from '../../i18n/context';
-import { api, okSchema } from '../sync/api';
 
 export function MoveFolderDialog({
   folder,
@@ -71,76 +70,6 @@ export function MoveFolderDialog({
           </button>
         </div>
       </form>
-    </Dialog>
-  );
-}
-
-export function TagDialog({
-  tag,
-  onClose,
-  onChanged,
-}: {
-  tag: string | null;
-  onClose: () => void;
-  onChanged: () => void;
-}) {
-  const { t } = useI18n();
-  const [error, setError] = useState('');
-  const [confirm, setConfirm] = useState(false);
-  const submit = (name: string | null) => {
-    void api('/tags', okSchema, {
-      method: tag ? 'PATCH' : 'POST',
-      body: JSON.stringify(tag ? { name: tag, replacement: name } : { name }),
-    })
-      .then(() => {
-        onChanged();
-        onClose();
-      })
-      .catch((error: unknown) => setError(t(errorKey(error))));
-  };
-  return (
-    <Dialog title={t(tag ? 'manageTags' : 'newTag')} onClose={onClose}>
-      <form
-        onSubmit={(event) => {
-          event.preventDefault();
-          const name = new FormData(event.currentTarget).get('name');
-          submit(typeof name === 'string' ? name : '');
-        }}
-      >
-        <label>
-          {t('tagName')}
-          <input name="name" defaultValue={tag ?? ''} required maxLength={60} data-autofocus />
-        </label>
-        {error && (
-          <p className="error" role="alert">
-            {error}
-          </p>
-        )}
-        <div className="dialog-actions">
-          <button type="button" data-dialog-close>
-            {t('cancel')}
-          </button>
-          <button className="primary">{t(tag ? 'saveChanges' : 'create')}</button>
-        </div>
-      </form>
-      {tag && (
-        <div className="dialog-danger">
-          {confirm ? (
-            <>
-              <p>{t('tagDeleteHint')}</p>
-              <button className="danger-button" onClick={() => submit(null)}>
-                <WarningIcon aria-hidden />
-                {t('confirm')}
-              </button>
-            </>
-          ) : (
-            <button className="text-button danger" onClick={() => setConfirm(true)}>
-              <TrashIcon aria-hidden />
-              {t('deleteTag')}
-            </button>
-          )}
-        </div>
-      )}
     </Dialog>
   );
 }

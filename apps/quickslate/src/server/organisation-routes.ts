@@ -17,9 +17,10 @@ export function organisationRoutes(app: FastifyInstance, db: Database) {
         `SELECT ${folderColumns} FROM folders WHERE user_id=$1 ORDER BY position,name`,
         [request.userId],
       ),
-      db.query<{ name: string }>('SELECT name FROM tags WHERE user_id=$1 ORDER BY name', [
-        request.userId,
-      ]),
+      db.query<{ name: string; colour: string | null }>(
+        'SELECT name,colour FROM tags WHERE user_id=$1 ORDER BY name',
+        [request.userId],
+      ),
       db.query<{ id: string; count: number }>(
         'SELECT folder_id AS id,count(*)::int AS count FROM notes WHERE user_id=$1 AND folder_id IS NOT NULL AND deleted_at IS NULL AND archived_at IS NULL GROUP BY folder_id',
         [request.userId],
@@ -33,6 +34,9 @@ export function organisationRoutes(app: FastifyInstance, db: Database) {
       user: users.rows[0],
       folders: folders.rows,
       tags: tags.rows.map((tag) => tag.name),
+      tagColours: Object.fromEntries(
+        tags.rows.flatMap((tag) => (tag.colour ? [[tag.name, tag.colour]] : [])),
+      ),
       noteCounts: Object.fromEntries(counts.rows.map((row) => [row.id, row.count])),
       tagCounts: Object.fromEntries(tagCounts.rows.map((row) => [row.name, row.count])),
     };
@@ -112,41 +116,6 @@ export function organisationRoutes(app: FastifyInstance, db: Database) {
         'WITH RECURSIVE children AS(SELECT id FROM folders WHERE id=$1 AND user_id=$2 UNION ALL SELECT f.id FROM folders f JOIN children c ON f.parent_id=c.id WHERE f.user_id=$2) UPDATE folders SET deleted_at=NULL WHERE id IN(SELECT id FROM children) AND deleted_at=$3',
         [id, request.userId, folder.deleted_at],
       );
-      return { ok: true };
-    });
-  });
-
-  app.post('/api/tags', async (request) => {
-    const { name } = z.object({ name: z.string().trim().min(1).max(60) }).parse(request.body);
-    await db.query('INSERT INTO tags(user_id,name) VALUES($1,$2) ON CONFLICT DO NOTHING', [
-      request.userId,
-      name,
-    ]);
-    return { ok: true };
-  });
-
-  app.patch('/api/tags', async (request) => {
-    const input = z
-      .object({
-        name: z.string().max(60),
-        replacement: z.string().trim().min(1).max(60).nullable(),
-      })
-      .parse(request.body);
-    return transaction(db, async (client) => {
-      if (input.replacement)
-        await client.query('INSERT INTO tags(user_id,name) VALUES($1,$2) ON CONFLICT DO NOTHING', [
-          request.userId,
-          input.replacement,
-        ]);
-      await client.query(
-        'UPDATE notes SET tags=ARRAY(SELECT DISTINCT unnest(CASE WHEN $3::text IS NULL THEN array_remove(tags,$2) ELSE array_replace(tags,$2,$3) END)),version=version+1,updated_at=now() WHERE user_id=$1 AND $2=ANY(tags)',
-        [request.userId, input.name, input.replacement],
-      );
-      if (input.replacement !== input.name)
-        await client.query('DELETE FROM tags WHERE user_id=$1 AND name=$2', [
-          request.userId,
-          input.name,
-        ]);
       return { ok: true };
     });
   });

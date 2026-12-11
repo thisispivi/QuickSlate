@@ -639,6 +639,95 @@ describe.skipIf(!databaseUrl)('real PostgreSQL API', () => {
     expect(linked.rows.map((row) => row.title)).toEqual(['Linked import']);
   });
 
+  it('renames, colours, deletes and restores a tag across notes', async () => {
+    const userId = "(SELECT id FROM users WHERE username='tester')";
+    const word = `t${randomUUID().slice(0, 8)}`;
+    const [first, second, other] = [randomUUID(), randomUUID(), randomUUID()];
+    await db.query(
+      `INSERT INTO notes(id,user_id,content,tags) VALUES($1,${userId},$4,$5),($2,${userId},$6,$7),($3,${userId},'plain','{}')`,
+      [
+        first,
+        second,
+        other,
+        `Plan #${word} and #${word}/child`,
+        [word, `${word}/child`],
+        'No inline tag',
+        [word],
+      ],
+    );
+    await db.query(`INSERT INTO tags(user_id,name) VALUES(${userId},$1),(${userId},$2)`, [
+      word,
+      `${word}/child`,
+    ]);
+    const send = (method: 'PATCH' | 'DELETE' | 'POST' | 'PUT', url: string, payload: object) =>
+      app.inject({ method, url, headers: headers(), payload });
+    const notes = async () =>
+      (
+        await db.query<{ id: string; tags: string[]; content: string; version: number }>(
+          'SELECT id,tags,content,version FROM notes WHERE id=ANY($1) ORDER BY content',
+          [[first, second]],
+        )
+      ).rows;
+
+    expect((await send('PUT', '/api/tags/colour', { name: word, colour: 'teal' })).statusCode).toBe(
+      200,
+    );
+    const renamed = await send('PATCH', '/api/tags', { name: word, replacement: `${word}x` });
+    expect(renamed.statusCode).toBe(200);
+    expect(renamed.json<{ ids: string[] }>().ids.sort()).toEqual([first, second].sort());
+    expect(await notes()).toEqual([
+      { id: second, tags: [`${word}x`], content: 'No inline tag', version: 2 },
+      {
+        id: first,
+        tags: [`${word}x`, `${word}x/child`],
+        content: `Plan #${word}x and #${word}x/child`,
+        version: 2,
+      },
+    ]);
+    const revisions = await db.query('SELECT content FROM revisions WHERE note_id=$1', [first]);
+    expect(revisions.rows).toEqual([{ content: `Plan #${word} and #${word}/child` }]);
+    const bootstrap = await app.inject({ url: '/api/bootstrap', headers: headers() });
+    const organisation = bootstrap.json<{ tags: string[]; tagColours: Record<string, string> }>();
+    expect(organisation.tags).toEqual(expect.arrayContaining([`${word}x`, `${word}x/child`]));
+    expect(organisation.tags).not.toContain(word);
+    expect(organisation.tagColours[`${word}x`]).toBe('teal');
+
+    const deleted = await send('DELETE', '/api/tags', { name: `${word}x` });
+    expect(deleted.statusCode).toBe(200);
+    const undo = deleted.json<{
+      name: string;
+      colour: string | null;
+      notes: { id: string; version: number }[];
+    }>();
+    expect(undo.colour).toBe('teal');
+    expect(await notes()).toEqual([
+      { id: second, tags: [], content: 'No inline tag', version: 3 },
+      {
+        id: first,
+        tags: [`${word}x/child`],
+        content: `Plan ${word}x and #${word}x/child`,
+        version: 3,
+      },
+    ]);
+    await db.query('UPDATE notes SET version=version+1 WHERE id=$1', [second]);
+    const restored = await send('POST', '/api/tags/restore', undo);
+    expect(restored.json<{ ids: string[] }>().ids).toEqual([first]);
+    expect(await notes()).toEqual([
+      { id: second, tags: [], content: 'No inline tag', version: 4 },
+      {
+        id: first,
+        tags: [`${word}x`, `${word}x/child`],
+        content: `Plan #${word}x and #${word}x/child`,
+        version: 4,
+      },
+    ]);
+    const colour = await db.query(`SELECT colour FROM tags WHERE user_id=${userId} AND name=$1`, [
+      `${word}x`,
+    ]);
+    expect(colour.rows).toEqual([{ colour: 'teal' }]);
+    expect((await send('PATCH', '/api/tags', { name: word, extra: 1 })).statusCode).toBe(400);
+  });
+
   it('sorts the note list by modified, created or name', async () => {
     const userId = "(SELECT id FROM users WHERE username='tester')";
     const folder = randomUUID();

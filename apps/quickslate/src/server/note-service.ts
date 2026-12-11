@@ -12,7 +12,7 @@ export async function getNote(client: PoolClient, userId: string, id: string, lo
   return result.rows[0];
 }
 
-async function recordRevision(client: PoolClient, note: Note) {
+export async function recordRevision(client: PoolClient, note: Note) {
   await client.query(
     'INSERT INTO revisions(id,note_id,title,content,version) VALUES($1,$2,$3,$4,$5)',
     [randomUUID(), note.id, note.title, note.content, note.version],

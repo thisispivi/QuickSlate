@@ -8,18 +8,16 @@ import {
   FilesIcon,
   ArchiveIcon,
   TrashIcon,
-  DotsThreeIcon,
-  HashIcon,
   GearSixIcon,
   SidebarSimpleIcon,
   CommandIcon,
 } from '@phosphor-icons/react';
 import type { Folder } from '../../shared/contracts';
 import { useI18n } from '../../i18n/context';
-import type { KeyboardEvent } from 'react';
-import { moveFocus } from '../../components/roving';
 import { FolderTree } from './folder-tree';
 import type { TreeNotes } from './folder-tree';
+import { TagTree } from './tag-tree';
+import type { TagTreeProps } from './tag-tree';
 
 export type View = 'inbox' | 'pinned' | 'recent' | 'all' | 'archive' | 'trash';
 export interface Location {
@@ -44,7 +42,7 @@ export function Sidebar({
   location,
   folders,
   noteCounts,
-  tags,
+  tagTree,
   collapsed,
   onCollapse,
   onNavigate,
@@ -58,14 +56,13 @@ export function Sidebar({
   onDrop,
   onSettings,
   onCommands,
-  onTag,
   onHide,
 }: {
   inert: boolean;
   location: Location;
   folders: Folder[];
   noteCounts: Record<string, number>;
-  tags: string[];
+  tagTree: TagTreeProps;
   collapsed: string[];
   onCollapse: (id: string) => void;
   onNavigate: (location: Location) => void;
@@ -79,7 +76,6 @@ export function Sidebar({
   onDrop: (kind: string, id: string, folderId: string | null) => void;
   onSettings: () => void;
   onCommands: () => void;
-  onTag: (tag: string | null) => void;
   onHide: () => void;
 }) {
   const { t } = useI18n();
@@ -90,18 +86,6 @@ export function Sidebar({
     const payload = event.dataTransfer.getData('application/quickslate');
     const [kind, id] = payload.split(':');
     if (kind && id) onDrop(kind, id, folderId);
-  };
-  const tabbableTag = location.tag && tags.includes(location.tag) ? location.tag : tags[0];
-  const labels = (event: KeyboardEvent<HTMLElement>, selector: string) => [
-    ...(event.currentTarget.closest('.sidebar')?.querySelectorAll<HTMLElement>(selector) ?? []),
-  ];
-  const opensActions = (event: KeyboardEvent) =>
-    event.key === 'ContextMenu' || (event.shiftKey && event.key === 'F10');
-  const tagKeyDown = (event: KeyboardEvent<HTMLButtonElement>, tag: string) => {
-    if (moveFocus(event, labels(event, '.tag-navigation .nav-item'), 'vertical')) return;
-    if (!opensActions(event)) return;
-    event.preventDefault();
-    onTag(tag);
   };
   return (
     <aside className="sidebar" inert={inert}>
@@ -152,38 +136,7 @@ export function Sidebar({
           onReorder={onReorderFolder}
           {...noteTree}
         />
-        <div className="section-label">
-          <button onClick={() => onTag(null)}>{t('tags')}</button>
-          <button className="icon-button" aria-label={t('newTag')} onClick={() => onTag(null)}>
-            <PlusIcon />
-          </button>
-        </div>
-        <div className="tag-navigation">
-          {tags.map((tag) => (
-            <div className="tag-row" key={tag}>
-              <button
-                className={`nav-item ${location.tag === tag ? 'active' : ''}`}
-                aria-current={location.tag === tag ? 'page' : undefined}
-                tabIndex={tag === tabbableTag ? 0 : -1}
-                aria-description={t('tagKeys')}
-                aria-keyshortcuts="Shift+F10"
-                onClick={() => onNavigate({ view: 'all', tag })}
-                onKeyDown={(event) => tagKeyDown(event, tag)}
-              >
-                <HashIcon />
-                <span>{tag}</span>
-              </button>
-              <button
-                className="icon-button row-action"
-                aria-label={`${t('rename')}: ${tag}`}
-                tabIndex={-1}
-                onClick={() => onTag(tag)}
-              >
-                <DotsThreeIcon />
-              </button>
-            </div>
-          ))}
-        </div>
+        <TagTree {...tagTree} location={location} onNavigate={onNavigate} />
       </div>
       <div className="sidebar-bottom">
         {(['archive', 'trash'] as const)
