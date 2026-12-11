@@ -21,7 +21,7 @@ import {
   TextAaIcon,
 } from '@phosphor-icons/react';
 import { useEffect, useRef, useState } from 'react';
-import type { KeyboardEvent } from 'react';
+import type { KeyboardEvent, ReactNode } from 'react';
 import type { NoteSort, NoteSummary, Preferences } from '../../shared/contracts';
 import type { Folder } from '../../shared/contracts';
 import { noteExcerpt, noteTitle } from '../../shared/contracts';
@@ -65,6 +65,7 @@ export function NoteList({
   subfolders,
   noteCounts,
   onNavigate,
+  tabStrip,
 }: {
   title: string;
   view: View;
@@ -98,6 +99,7 @@ export function NoteList({
   subfolders: Folder[];
   noteCounts: Record<string, number>;
   onNavigate: (location: Location) => void;
+  tabStrip?: ReactNode;
 }) {
   const { t, locale } = useI18n();
   const list = useRef<HTMLDivElement>(null);
@@ -215,6 +217,7 @@ export function NoteList({
   };
   return (
     <section className="note-list-panel" aria-label={title}>
+      {tabStrip}
       <header className="list-heading">
         <button
           className="icon-button mobile-menu"

@@ -223,7 +223,7 @@ function Workspace({
   const [commandsOpen, setCommandsOpen] = useState(false);
   const [shortcuts, setShortcuts] = useState(false);
   const [mobileNav, setMobileNav] = useState(false);
-  const [mobileEditor, setMobileEditor] = useState(false);
+  const [editing, setEditing] = useState(false);
   const [movingFolder, setMovingFolder] = useState<Folder | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [shared, setShared] = useState<string | null>(null);
@@ -421,7 +421,7 @@ function Workspace({
         setTabs((tabs) => openTab(tabs, id, permanent, selectedRef.current));
         setSelectedId(id);
         setOpenCount((count) => count + 1);
-        setMobileEditor(true);
+        setEditing(true);
         remember(id);
         void store.refresh(id);
       } catch (error) {
@@ -437,7 +437,7 @@ function Workspace({
       setQuery('');
       setTabs((tabs) => openTab(tabs, note.id, true, selectedRef.current));
       setSelectedId(note.id);
-      setMobileEditor(true);
+      setEditing(true);
       setMobileNav(false);
       remember(note.id);
       historyMode.current = 'push';
@@ -477,7 +477,7 @@ function Workspace({
     setQuery('');
     setSelected(new Set());
     setMobileNav(false);
-    setMobileEditor(false);
+    setEditing(false);
   }, []);
   const startup = useRef({ lastNote: preferences.lastNote, openNote, notify, t });
   useEffect(() => {
@@ -541,7 +541,7 @@ function Workspace({
       if (note) void openNote(note, false);
       else {
         setSelectedId(null);
-        setMobileEditor(false);
+        setEditing(false);
       }
     };
     window.addEventListener('popstate', restore);
@@ -801,7 +801,7 @@ function Workspace({
     else {
       historyMode.current = 'push';
       setSelectedId(null);
-      setMobileEditor(false);
+      setEditing(false);
     }
   };
   const tabShortcut = (command: 'closeTab' | 'nextTab' | 'previousTab' | number) => {
@@ -919,16 +919,25 @@ function Workspace({
     : location.tags?.length
       ? location.tags.map((tag) => `# ${tag}`).join(', ')
       : t(location.view);
+  const listTab = {
+    label: viewTitle,
+    icon: location.folder
+      ? FolderIcon
+      : location.tags?.length
+        ? HashIcon
+        : viewIcons[location.view],
+    onShow: () => setEditing(false),
+  };
   return (
     <div
-      className={`workspace ${mobileNav ? 'nav-open' : ''} ${mobileEditor ? 'editing-mobile' : ''} ${preferences.sidebarHidden ? 'sidebar-hidden' : ''} ${compact && peek ? 'peek' : ''}`}
+      className={`workspace ${mobileNav ? 'nav-open' : ''} ${editing ? 'editing-note' : ''} ${preferences.sidebarHidden ? 'sidebar-hidden' : ''} ${compact && peek ? 'peek' : ''}`}
     >
       <div className="skip-links">
         <a
           href="#note-search"
           onClick={(event) => {
             event.preventDefault();
-            setMobileEditor(false);
+            setEditing(false);
             setTimeout(() =>
               document
                 .querySelector<HTMLElement>('[role="option"][tabindex="0"], #note-search')
@@ -942,7 +951,7 @@ function Workspace({
           href="#editor"
           onClick={(event) => {
             event.preventDefault();
-            if (selectedId) setMobileEditor(true);
+            if (selectedId) setEditing(true);
             setTimeout(() =>
               document
                 .querySelector<HTMLElement>(
@@ -1153,6 +1162,7 @@ function Workspace({
         }
         noteCounts={data.noteCounts}
         onNavigate={navigate}
+        tabStrip={<TabStrip {...tabProps} activeId={null} list={{ ...listTab, active: true }} />}
       />
       <div className={`editor-split ${splitNote ? 'split' : ''}`}>
         <NotePanel
@@ -1164,7 +1174,7 @@ function Workspace({
           preferences={preferences}
           dark={dark}
           onPreferences={onPreferences}
-          tabStrip={<TabStrip {...tabProps} />}
+          tabStrip={<TabStrip {...tabProps} list={{ ...listTab, active: false }} />}
           tabsButton={<OpenTabsButton {...tabProps} />}
           overlay={
             wide && draggingTab ? (
@@ -1184,7 +1194,7 @@ function Workspace({
               </div>
             ) : undefined
           }
-          onBack={() => setMobileEditor(false)}
+          onBack={() => setEditing(false)}
           onAction={(action) => {
             void perform(action);
           }}
@@ -1346,7 +1356,7 @@ function Workspace({
                 setShared(null);
                 historyMode.current = 'push';
                 setSelectedId(note.id);
-                setMobileEditor(true);
+                setEditing(true);
               }}
             >
               {t('sharedCreate')}
@@ -1370,7 +1380,7 @@ function Workspace({
                 await store.remove(note.id);
                 setSelectedId(null);
                 setDeleting(false);
-                setMobileEditor(false);
+                setEditing(false);
                 refresh();
               })
               .catch((error: unknown) => notify(t(errorKey(error)), undefined, 'error'));
@@ -1395,7 +1405,7 @@ function Workspace({
                 for (const id of result.ids) await store.remove(id);
                 if (selectedId && result.ids.includes(selectedId)) {
                   setSelectedId(null);
-                  setMobileEditor(false);
+                  setEditing(false);
                 }
                 setSelected(new Set());
                 reset();

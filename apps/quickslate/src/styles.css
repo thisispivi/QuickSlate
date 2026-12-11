@@ -352,7 +352,7 @@
   .workspace {
     height: 100dvh;
     display: grid;
-    grid-template-columns: 224px 300px minmax(0, 1fr);
+    grid-template-columns: 224px minmax(0, 1fr);
     padding: 12px 12px 12px 0;
   }
   .sidebar {
@@ -738,9 +738,9 @@
   }
   .note-list-panel {
     background: var(--surface-subtle);
-    border-radius: 12px 0 0 12px;
+    border-radius: 12px;
     border: 1px solid var(--line);
-    border-right: 0;
+    overflow: hidden;
     display: flex;
     flex-direction: column;
     min-height: 0;
@@ -1100,7 +1100,7 @@
   }
   .layout-grid [role='listbox'] {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
     gap: 8px;
   }
   .layout-grid .note-row {
@@ -1194,7 +1194,7 @@
     display: flex;
     flex-direction: column;
     border: 1px solid var(--line);
-    border-radius: 0 12px 12px 0;
+    border-radius: 12px;
     background: var(--surface);
     position: relative;
   }
@@ -2223,9 +2223,46 @@
     height: 38px;
     min-height: 38px;
     border-bottom: 1px solid var(--line);
-    border-radius: 0 12px 0 0;
+    border-radius: 12px 12px 0 0;
     background: var(--surface-subtle);
     overflow: hidden;
+  }
+  .list-tab {
+    display: inline-flex;
+    flex: 0 1 auto;
+    align-items: center;
+    gap: 6px;
+    max-width: 200px;
+    padding: 0 12px;
+    border-right: 1px solid var(--line);
+    border-radius: 0;
+    color: var(--muted);
+    font-size: var(--text-xs);
+  }
+  .list-tab span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .list-tab svg {
+    flex: none;
+    width: 14px;
+    height: 14px;
+  }
+  .list-tab:hover {
+    background: var(--hover);
+  }
+  .list-tab[aria-pressed='true'] {
+    position: relative;
+    background: var(--canvas);
+    color: var(--text);
+  }
+  .list-tab[aria-pressed='true']::before {
+    content: '';
+    position: absolute;
+    inset: 0 0 auto;
+    height: 2px;
+    background: var(--accent);
   }
   .tab-list {
     display: flex;
@@ -2919,10 +2956,7 @@
   }
   @media (min-width: 1600px) {
     .workspace {
-      grid-template-columns: 244px 330px minmax(0, 1fr);
-    }
-    .sidebar-hidden {
-      grid-template-columns: 0 330px minmax(0, 1fr);
+      grid-template-columns: 244px minmax(0, 1fr);
     }
     .editor-scroll {
       padding-top: 50px;
@@ -2930,7 +2964,7 @@
   }
   @media (max-width: 1100px) and (min-width: 769px) {
     .workspace {
-      grid-template-columns: 190px 255px minmax(0, 1fr);
+      grid-template-columns: 190px minmax(0, 1fr);
     }
     .sidebar {
       padding: 16px 10px 8px;
@@ -2952,9 +2986,6 @@
     }
     .editor-date {
       display: none;
-    }
-    .sidebar-hidden {
-      grid-template-columns: 0 255px minmax(0, 1fr);
     }
     .new-note kbd {
       display: none;
@@ -3167,13 +3198,13 @@
       border: 0;
       height: 100dvh;
     }
-    .editing-mobile .editor-panel {
+    .editing-note .editor-panel {
       display: flex;
     }
-    .editing-mobile .note-list-panel {
+    .editing-note .note-list-panel {
       display: none;
     }
-    .editing-mobile .mobile-bottom {
+    .editing-note .mobile-bottom {
       display: none;
     }
     .editor-heading {
@@ -3435,7 +3466,7 @@
     .toast button {
       min-width: 34px;
     }
-    .editing-mobile .toast {
+    .editing-note .toast {
       bottom: 65px;
     }
     .sync-banner {
@@ -3582,6 +3613,10 @@
   .editor-split {
     display: contents;
   }
+  .workspace:not(.editing-note) .editor-split,
+  .editing-note .note-list-panel {
+    display: none;
+  }
   .edge-reveal {
     display: none;
   }
@@ -3631,8 +3666,7 @@
       grid-template-columns: minmax(0, 1fr);
       padding-left: 12px;
     }
-    .sidebar-hidden .sidebar,
-    .sidebar-hidden .note-list-panel {
+    .sidebar-hidden .sidebar {
       position: fixed;
       top: 0;
       bottom: 0;
@@ -3651,19 +3685,7 @@
       padding: 16px 16px 8px;
       background: var(--canvas);
     }
-    .sidebar-hidden .note-list-panel {
-      left: 224px;
-      top: 12px;
-      bottom: 12px;
-      width: 300px;
-      border-radius: 12px;
-      box-shadow: var(--shadow);
-    }
-    .sidebar-hidden .list-heading {
-      padding-left: 18px;
-    }
-    .sidebar-hidden.peek .sidebar,
-    .sidebar-hidden.peek .note-list-panel {
+    .sidebar-hidden.peek .sidebar {
       visibility: visible;
       opacity: 1;
       transform: none;
@@ -3687,7 +3709,8 @@
     .sidebar-hidden.peek .show-sidebar {
       visibility: hidden;
     }
-    .sidebar-hidden .editor-split > .editor-panel:not(.split-secondary) > :first-child {
+    .sidebar-hidden .editor-split > .editor-panel:not(.split-secondary) > :first-child,
+    .sidebar-hidden .note-list-panel > .tab-strip {
       padding-left: 44px;
     }
     .sidebar-hidden .editor-split > .editor-panel:not(.split-secondary) {
