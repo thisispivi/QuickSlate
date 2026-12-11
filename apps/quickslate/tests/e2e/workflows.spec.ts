@@ -1751,6 +1751,8 @@ test.describe('on a touch phone', () => {
     await expect(page.locator('.editor-panel')).toBeHidden();
     expect(page.url()).not.toContain('note=');
     expect(await tooSmall('.note-list-panel')).toEqual([]);
+    await page.locator('.mobile-bottom').getByRole('button', { name: 'Search' }).click();
+    await expect(page.locator('#note-search')).toBeFocused();
 
     await page.getByRole('button', { name: 'Open navigation' }).click();
     await expect(page.locator('.sidebar kbd:visible, .commands-button:visible')).toHaveCount(0);

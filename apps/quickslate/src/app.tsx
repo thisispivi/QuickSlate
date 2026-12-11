@@ -29,7 +29,7 @@ import {
   tagChangeSchema,
   tagRemovalSchema,
 } from './shared/contracts';
-import type { NoteFields, NoteSummary, Preferences, Folder, TagColour } from './shared/contracts';
+import type { NoteFields, Preferences, Folder, TagColour } from './shared/contracts';
 import { LocaleContext, useI18n, errorKey } from './i18n/context';
 import { api, ApiError, okSchema } from './features/sync/api';
 import { createDraftStore } from './features/sync/draft-store';
@@ -48,7 +48,8 @@ import { BulkDialog } from './features/notes/bulk-dialog';
 import { DeleteForeverDialog } from './features/notes/delete-forever-dialog';
 import { Dialog } from './components/dialog';
 import { ShortcutsDialog } from './features/notes/shortcuts-dialog';
-import { shortcutFor } from './features/notes/shortcuts';
+import { useGlobalShortcuts } from './features/notes/use-global-shortcuts';
+import { useNoteList } from './features/notes/use-note-list';
 import { visibleNotes } from './features/notes/visible-notes';
 import { hasTag } from './shared/inline-tags';
 import { readUrl, urlFor } from './features/notes/url-state';
@@ -203,12 +204,8 @@ function Workspace({
   const [ready, setReady] = useState(false);
   const [location, setLocation] = useState<Location>({ view: 'inbox' });
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [rows, setRows] = useState<NoteSummary[]>([]);
-  const [next, setNext] = useState<number | null>(null);
   const [query, setQuery] = useState('');
   const [scopedTo, setScopedTo] = useState<string | null>(null);
-  const [loading, setLoading] = useState(false);
-  const [refreshCount, setRefreshCount] = useState(0);
   const [settings, setSettings] = useState(false);
   const [commandsOpen, setCommandsOpen] = useState(false);
   const [shortcuts, setShortcuts] = useState(false);
@@ -227,7 +224,23 @@ function Workspace({
   } | null>(null);
   const [toastHeld, setToastHeld] = useState(false);
   const historyMode = useRef<'push' | 'replace'>('replace');
-  const refresh = useCallback(() => setRefreshCount((value) => value + 1), []);
+  const locationKey = `${location.view}:${location.folder ?? ''}`;
+  const scopeName = location.folder
+    ? data.folders.find((folder) => folder.id === location.folder)?.name
+    : undefined;
+  const scoped = Boolean(scopeName) && scopedTo === locationKey;
+  const { rows, next, loading, refreshCount, refresh, reset, loadMore } = useNoteList({
+    ready,
+    store,
+    location,
+    query,
+    scoped,
+    sort: preferences.sort,
+    onPoll: () => {
+      void loadOrganisation().catch(() => undefined);
+      if (selectedId) void store.refresh(selectedId);
+    },
+  });
   const notify = useCallback(
     (message: string, undo?: () => void, tone: 'success' | 'error' = 'success') => {
       setToastHeld(false);
@@ -528,66 +541,9 @@ function Workspace({
       refresh();
     }
   }, [snapshot.conflicts, notify, refresh, t]);
-  const locationKey = `${location.view}:${location.folder ?? ''}`;
-  const scopeName = location.folder
-    ? data.folders.find((folder) => folder.id === location.folder)?.name
-    : undefined;
-  const scoped = Boolean(scopeName) && scopedTo === locationKey;
-  const listedParams = useRef('');
-  useEffect(() => {
-    if (!ready) return;
-    let cancelled = false;
-    const params = new URLSearchParams({
-      view: location.view,
-      q: query,
-      scope: scoped ? 'view' : 'all',
-      sort: preferences.sort,
-    });
-    if (location.folder) params.set('folder', location.folder);
-    for (const tag of location.tags ?? []) params.append('tag', tag);
-    const changed = listedParams.current !== String(params);
-    listedParams.current = String(params);
-    if (changed) setLoading(true);
-    const timeout = setTimeout(
-      () => {
-        void api(`/notes?${params}`, listSchema)
-          .then((result) => {
-            if (!cancelled) {
-              setRows(result.notes);
-              setNext(result.next);
-              void store.setMetadata(`list:${params}`, result);
-            }
-          })
-          .catch(() => {
-            if (!cancelled && changed) {
-              setRows([]);
-              setNext(null);
-            }
-          })
-          .finally(() => {
-            if (!cancelled) setLoading(false);
-          });
-      },
-      query ? 200 : 0,
-    );
-    return () => {
-      cancelled = true;
-      clearTimeout(timeout);
-    };
-  }, [ready, location, query, scoped, refreshCount, store, preferences.sort]);
   useEffect(() => {
     if (snapshot.status === 'saved') void loadOrganisation().catch(() => undefined);
   }, [snapshot.status, loadOrganisation]);
-  useEffect(() => {
-    const timer = setInterval(() => {
-      if (document.visibilityState === 'visible') {
-        refresh();
-        void loadOrganisation().catch(() => undefined);
-        if (selectedId) void store.refresh(selectedId);
-      }
-    }, 20_000);
-    return () => clearInterval(timer);
-  }, [refresh, loadOrganisation, selectedId, store]);
   const visible = useMemo(
     () =>
       visibleNotes(
@@ -825,26 +781,6 @@ function Workspace({
       ...commandList.map((command) => ({ ...command, kind: 'action' as const })),
     ];
   };
-  const createRef = useRef(create);
-  createRef.current = create;
-  useEffect(() => {
-    const listener = (event: KeyboardEvent) => {
-      const shortcut = shortcutFor(event);
-      if (!shortcut) return;
-      if (shortcut !== 'commands' && document.querySelector('dialog[open]')) return;
-      event.preventDefault();
-      event.stopPropagation();
-      if (shortcut === 'commands') setCommandsOpen((open) => !open);
-      if (shortcut === 'newNote') createRef.current();
-      if (shortcut === 'search') focusSearch();
-      if (shortcut === 'closeTab' || shortcut === 'nextTab' || shortcut === 'previousTab')
-        tabShortcutRef.current(shortcut);
-      if (shortcut === 'jumpTab') tabShortcutRef.current(Number(event.code.slice(5)));
-      if (shortcut === 'shortcuts') setShortcuts(true);
-    };
-    window.addEventListener('keydown', listener, { capture: true });
-    return () => window.removeEventListener('keydown', listener, { capture: true });
-  }, []);
   const tabs = preferences.tabs;
   const closeTab = (ids: string[]) => {
     const result = closeTabs(tabs, ids, selectedRef.current);
@@ -857,10 +793,7 @@ function Workspace({
       setMobileEditor(false);
     }
   };
-  const tabShortcutRef = useRef<(command: 'closeTab' | 'nextTab' | 'previousTab' | number) => void>(
-    () => undefined,
-  );
-  tabShortcutRef.current = (command) => {
+  const tabShortcut = (command: 'closeTab' | 'nextTab' | 'previousTab' | number) => {
     const active = selectedRef.current;
     const index = active ? tabs.open.indexOf(active) : -1;
     if (command === 'closeTab') {
@@ -875,6 +808,16 @@ function Workspace({
         : tabs.open[(index + (command === 'nextTab' ? 1 : -1) + count) % count];
     if (target) void openNote(target);
   };
+  useGlobalShortcuts({
+    commands: () => setCommandsOpen((open) => !open),
+    newNote: () => create(),
+    search: focusSearch,
+    closeTab: () => tabShortcut('closeTab'),
+    nextTab: () => tabShortcut('nextTab'),
+    previousTab: () => tabShortcut('previousTab'),
+    jumpTab: (event) => tabShortcut(Number(event.code.slice(5))),
+    shortcuts: () => setShortcuts(true),
+  });
   useEffect(() => {
     if (!ready) return;
     const missing = tabs.open.filter((id) => !snapshot.notes.has(id));
@@ -1156,21 +1099,7 @@ function Workspace({
         loading={loading}
         more={next !== null}
         onMore={() => {
-          const params = new URLSearchParams({
-            view: location.view,
-            q: query,
-            scope: scoped ? 'view' : 'all',
-            sort: preferences.sort,
-            offset: String(next ?? 0),
-          });
-          if (location.folder) params.set('folder', location.folder);
-          for (const tag of location.tags ?? []) params.append('tag', tag);
-          void api(`/notes?${params}`, listSchema)
-            .then((result) => {
-              setRows([...rows, ...result.notes]);
-              setNext(result.next);
-            })
-            .catch((error: unknown) => notify(t(errorKey(error)), undefined, 'error'));
+          void loadMore().catch((error: unknown) => notify(t(errorKey(error)), undefined, 'error'));
         }}
         selected={selected}
         onSelectAll={(ids) => setSelected(new Set(ids))}
@@ -1289,12 +1218,7 @@ function Workspace({
           <FolderIcon />
           {t('folders')}
         </button>
-        <button
-          onClick={() => {
-            setMobileEditor(false);
-            document.getElementById('note-search')?.focus();
-          }}
-        >
+        <button onClick={focusSearch}>
           <MagnifyingGlassIcon />
           {t('search')}
         </button>
@@ -1462,8 +1386,7 @@ function Workspace({
                   setMobileEditor(false);
                 }
                 setSelected(new Set());
-                setRows([]);
-                setNext(null);
+                reset();
                 reloadOrganisation();
                 refresh();
                 notify(t('trashCleared'));
