@@ -1,5 +1,5 @@
 import { Shortcut } from './shortcut';
-import { shortcutKeys } from './shortcuts';
+import { useShortcutKeys } from './shortcuts';
 import {
   PlusIcon,
   TrayIcon,
@@ -81,6 +81,7 @@ export function Sidebar({
   onFilter: (tags: string[]) => void;
 }) {
   const { t } = useI18n();
+  const shortcutKeys = useShortcutKeys();
   const active = (view: View) =>
     location.view === view && !location.folder && !location.tags?.length;
   const drop = (event: React.DragEvent, folderId: string | null) => {

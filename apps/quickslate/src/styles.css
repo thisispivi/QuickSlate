@@ -2639,6 +2639,43 @@
   .shortcut-list dd {
     margin: 0;
   }
+  ul.shortcut-list {
+    list-style: none;
+    margin: 0 0 8px;
+    padding: 0;
+  }
+  ul.shortcut-list li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px 12px;
+    min-height: 40px;
+    font-size: var(--text-sm);
+  }
+  .shortcut-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+  }
+  .shortcut-key {
+    padding: 6px 8px;
+    color: var(--muted);
+    font-size: var(--text-xs);
+  }
+  .shortcut-key:hover {
+    background: var(--hover);
+  }
+  .shortcut-key[data-recording] {
+    background: var(--selected);
+    color: var(--text);
+  }
+  .shortcut-error {
+    flex-basis: 100%;
+    margin: 0 0 6px;
+    color: var(--danger);
+    font-size: var(--text-xs);
+  }
   .history-layout {
     display: grid;
     grid-template-columns: 180px minmax(0, 1fr);

@@ -14,13 +14,13 @@ import {
   UserCircleIcon,
   KeyIcon,
   DevicesIcon,
-  KeyboardIcon,
 } from '@phosphor-icons/react';
 import britain from 'circle-flags/flags/gb.svg';
 import italy from 'circle-flags/flags/it.svg';
 import { Dialog } from '../../components/dialog';
 import { LoadError } from '../../components/load-error';
 import { Select } from '../../components/select';
+import { ShortcutEditor } from '../notes/shortcut-editor';
 import { deviceName } from './device-name';
 import type { Preferences } from '../../shared/contracts';
 import { useI18n, errorKey } from '../../i18n/context';
@@ -56,13 +56,11 @@ export function SettingsDialog({
   onClose,
   onLogout,
   onImported,
-  onShortcuts,
   notify,
 }: {
   preferences: Preferences;
   onPreferences: (changes: Partial<Preferences>) => void;
   onClose: () => void;
-  onShortcuts: () => void;
   onLogout: () => void;
   onImported: () => void;
   notify: (message: string) => void;
@@ -227,10 +225,10 @@ export function SettingsDialog({
               </label>
               <section className="settings-section shortcuts-section">
                 <h3>{t('shortcuts')}</h3>
-                <button type="button" className="button" onClick={onShortcuts}>
-                  <KeyboardIcon aria-hidden />
-                  {t('showShortcuts')}
-                </button>
+                <ShortcutEditor
+                  custom={preferences.shortcuts}
+                  onChange={(shortcuts) => onPreferences({ shortcuts })}
+                />
               </section>
               <section className="settings-section">
                 <h3>{t('install')}</h3>

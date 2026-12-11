@@ -1,4 +1,12 @@
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import {
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react';
 import { z } from 'zod';
 import {
   PlusIcon,
@@ -49,6 +57,7 @@ import { DeleteForeverDialog } from './features/notes/delete-forever-dialog';
 import { Dialog } from './components/dialog';
 import { ShortcutsDialog } from './features/notes/shortcuts-dialog';
 import { useGlobalShortcuts } from './features/notes/use-global-shortcuts';
+import { ShortcutContext, resolveBindings } from './features/notes/shortcuts';
 import { useNoteList } from './features/notes/use-note-list';
 import { visibleNotes } from './features/notes/visible-notes';
 import { hasTag } from './shared/inline-tags';
@@ -136,36 +145,39 @@ export default function App() {
     document.documentElement.dataset.theme = theme;
     document.documentElement.lang = preferences.locale;
   }, [theme, preferences.locale]);
+  const bindings = useMemo(() => resolveBindings(preferences.shortcuts), [preferences.shortcuts]);
   return (
     <LocaleContext.Provider value={preferences.locale}>
-      <Tooltip />
-      {bootstrap ? (
-        <Workspace
-          key={bootstrap.user.id}
-          initial={bootstrap}
-          preferences={preferences}
-          dark={theme === 'dark'}
-          onPreferences={onPreferences}
-          onLoggedOut={() => {
-            setBootstrap(null);
-            setAuth('login');
-          }}
-        />
-      ) : auth === 'setup' || auth === 'login' ? (
-        <Login
-          setup={auth === 'setup'}
-          onLogin={() => {
-            void load();
-          }}
-        />
-      ) : (
-        <ConnectionScreen
-          offline={auth === 'offline'}
-          retry={() => {
-            void load();
-          }}
-        />
-      )}
+      <ShortcutContext.Provider value={bindings}>
+        <Tooltip />
+        {bootstrap ? (
+          <Workspace
+            key={bootstrap.user.id}
+            initial={bootstrap}
+            preferences={preferences}
+            dark={theme === 'dark'}
+            onPreferences={onPreferences}
+            onLoggedOut={() => {
+              setBootstrap(null);
+              setAuth('login');
+            }}
+          />
+        ) : auth === 'setup' || auth === 'login' ? (
+          <Login
+            setup={auth === 'setup'}
+            onLogin={() => {
+              void load();
+            }}
+          />
+        ) : (
+          <ConnectionScreen
+            offline={auth === 'offline'}
+            retry={() => {
+              void load();
+            }}
+          />
+        )}
+      </ShortcutContext.Provider>
     </LocaleContext.Provider>
   );
 }
@@ -198,6 +210,7 @@ function Workspace({
   onLoggedOut: () => void;
 }) {
   const { t } = useI18n();
+  const bindings = useContext(ShortcutContext);
   const [store] = useState(() => createDraftStore(initial.user.id));
   const snapshot = useSyncExternalStore(store.subscribe, store.getSnapshot);
   const [data, setData] = useState(initial);
@@ -662,6 +675,7 @@ function Workspace({
       id: 'mode',
       icon: PencilSimpleIcon,
       label: t('toggleEditor'),
+      shortcut: 'toggleEditor',
       run: () => onPreferences({ mode: preferences.mode === 'visual' ? 'markdown' : 'visual' }),
     },
     {
@@ -673,7 +687,13 @@ function Workspace({
           theme: dark ? 'light' : 'dark',
         }),
     },
-    { id: 'settings', label: t('settings'), icon: GearSixIcon, run: () => setSettings(true) },
+    {
+      id: 'settings',
+      label: t('settings'),
+      icon: GearSixIcon,
+      shortcut: 'settings',
+      run: () => setSettings(true),
+    },
     {
       id: 'shortcuts',
       icon: KeyboardIcon,
@@ -687,6 +707,7 @@ function Workspace({
             id: 'pin',
             icon: PushPinIcon,
             label: t(selectedNote.pinnedAt ? 'unpin' : 'pin'),
+            shortcut: 'pinNote' as const,
             run: () => {
               void perform('pin');
             },
@@ -798,7 +819,8 @@ function Workspace({
         : tabs.open[(index + (command === 'nextTab' ? 1 : -1) + count) % count];
     if (target) void openNote(target);
   };
-  useGlobalShortcuts({
+  const command = (id: string) => () => commandList.find((item) => item.id === id)?.run();
+  useGlobalShortcuts(bindings, {
     commands: () => setCommandsOpen((open) => !open),
     newNote: () => create(),
     search: () => setCommandsOpen(true),
@@ -807,6 +829,10 @@ function Workspace({
     previousTab: () => tabShortcut('previousTab'),
     jumpTab: (event) => tabShortcut(Number(event.code.slice(5))),
     shortcuts: () => setShortcuts(true),
+    toggleEditor: command('mode'),
+    pinNote: command('pin'),
+    settings: command('settings'),
+    compact: () => onPreferences({ sidebarHidden: !preferences.sidebarHidden }),
   });
   useEffect(() => {
     if (!ready) return;
@@ -1271,10 +1297,6 @@ function Workspace({
           preferences={preferences}
           onPreferences={onPreferences}
           onClose={() => setSettings(false)}
-          onShortcuts={() => {
-            setSettings(false);
-            setShortcuts(true);
-          }}
           notify={notify}
           onImported={reloadOrganisation}
           onLogout={() => {
@@ -1398,7 +1420,13 @@ function Workspace({
           }}
         />
       )}
-      {shortcuts && <ShortcutsDialog onClose={() => setShortcuts(false)} />}
+      {shortcuts && (
+        <ShortcutsDialog
+          custom={preferences.shortcuts}
+          onChange={(custom) => onPreferences({ shortcuts: custom })}
+          onClose={() => setShortcuts(false)}
+        />
+      )}
     </div>
   );
 }
