@@ -97,7 +97,12 @@ export function TagTree({
   onRename,
   onDelete,
   onColour,
-}: TagTreeProps & { location: Location; onNavigate: (location: Location) => void }) {
+  onFilter,
+}: TagTreeProps & {
+  location: Location;
+  onNavigate: (location: Location) => void;
+  onFilter: (tags: string[]) => void;
+}) {
   const { t, locale } = useI18n();
   const list = useRef<HTMLDivElement>(null);
   const [editing, setEditing] = useState<string | null>(null);
@@ -110,7 +115,7 @@ export function TagTree({
     y: number;
     opener: HTMLElement;
   } | null>(null);
-  const shown = tags.filter((name) => (counts[name] ?? 0) > 0 || name === location.tag);
+  const shown = tags.filter((name) => (counts[name] ?? 0) > 0 || location.tags?.includes(name));
   const rows: { node: TagNode; depth: number }[] = [];
   const walk = (nodes: TagNode[], depth: number) =>
     nodes.forEach((node) => {
@@ -119,11 +124,15 @@ export function TagTree({
     });
   walk(tagTree(shown, counts, sort, locale), 0);
   const tabbable =
-    rows.find(({ node }) => node.path === location.tag)?.node.path ?? rows[0]?.node.path;
+    rows.find(({ node }) => location.tags?.includes(node.path))?.node.path ?? rows[0]?.node.path;
   const focusTag = (path: string) =>
     requestAnimationFrame(() =>
       list.current?.querySelector<HTMLElement>(`[data-tag="${CSS.escape(path)}"]`)?.focus(),
     );
+  const toggle = (path: string) => {
+    const current = location.tags ?? [];
+    onFilter(current.includes(path) ? current.filter((tag) => tag !== path) : [...current, path]);
+  };
   const startRename = (path: string) => {
     settled.current = false;
     setError('');
@@ -199,7 +208,8 @@ export function TagTree({
     if (event.key === 'ContextMenu' || (event.shiftKey && event.key === 'F10')) {
       const rect = event.currentTarget.getBoundingClientRect();
       openMenu(node, rect.left + 24, rect.top + 30, event.currentTarget);
-    } else if (event.key === 'F2') startRename(node.path);
+    } else if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) toggle(node.path);
+    else if (event.key === 'F2') startRename(node.path);
     else if (event.key === 'Delete' && node.isTag) onDelete(node.path);
     else return;
     event.preventDefault();
@@ -229,7 +239,7 @@ export function TagTree({
           {!rows.length && <p className="tag-empty">{t('tagsEmpty')}</p>}
           {rows.map(({ node, depth }) => {
             const colour = colours[node.path];
-            const active = location.tag === node.path;
+            const active = location.tags?.includes(node.path) ?? false;
             return (
               <div className="tag-row" key={node.path} style={{ paddingLeft: depth * 14 }}>
                 {editing === node.path ? (
@@ -274,7 +284,11 @@ export function TagTree({
                     ].join('. ')}
                     aria-keyshortcuts="Shift+F10 F2 Delete"
                     tabIndex={node.path === tabbable ? 0 : -1}
-                    onClick={() => onNavigate({ view: 'all', tag: node.path })}
+                    onClick={(event) =>
+                      event.ctrlKey || event.metaKey
+                        ? toggle(node.path)
+                        : onNavigate({ view: 'all', tags: [node.path] })
+                    }
                     onKeyDown={(event) => keyDown(event, node)}
                     onContextMenu={(event) => {
                       event.preventDefault();

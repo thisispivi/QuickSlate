@@ -67,7 +67,7 @@ describe('visibleNotes', () => {
     expect(result.map(({ id }) => id)).toEqual([newer.id, older.id]);
   });
 
-  it('searches every note unless the search is limited to the folder or tag', () => {
+  it('searches every note unless limited to the folder, and always applies tag filters', () => {
     const folder = (name: string, parentId: string | null) => ({
       id: crypto.randomUUID(),
       name,
@@ -93,8 +93,10 @@ describe('visibleNotes', () => {
     expect(ids(visibleNotes([], drafts, inWork, 'plan', folders))).toHaveLength(3);
     expect(ids(visibleNotes([], drafts, inWork, 'plan', folders, true))).toEqual(ids([inProjects]));
     expect(visibleNotes([], drafts, inWork, '', folders)).toEqual([]);
-    const meeting = { view: 'all' as const, tag: 'meeting' };
-    expect(ids(visibleNotes([], drafts, meeting, 'plan', folders, true))).toEqual(ids([inInbox]));
+    const meeting = { view: 'all' as const, tags: ['meeting'] };
+    expect(ids(visibleNotes([], drafts, meeting, 'plan', folders))).toEqual(ids([inInbox]));
+    const both = { view: 'all' as const, tags: ['meeting', 'other'] };
+    expect(visibleNotes([], drafts, both, '', folders)).toEqual([]);
     const rows = drafts.map(summarise);
     expect(ids(visibleNotes(rows, [], { view: 'all' }, 'plan', folders))).toHaveLength(3);
     expect(ids(visibleNotes(rows, [], { view: 'all' }, 'is:archived plan', folders))).toEqual(

@@ -1578,3 +1578,63 @@ test('tags nest in the sidebar and rename, colour and delete with undo', async (
   await expect(chips).toHaveText([`${word}r/notes`, `${word}r`]);
   await expect(renamed.locator('.tag-dot.tag-colour-teal')).toBeVisible();
 });
+
+test('several tags filter the list as removable chips, with search and rows showing three tags', async ({
+  page,
+}) => {
+  await login(page);
+  const word = `mf${Date.now()}`;
+  const source = page.getByRole('textbox', { name: 'Markdown', exact: true });
+  for (const [title, body] of [
+    [`Both ${word}`, `#${word}a #${word}b #${word}c #${word}d`],
+    [`Only ${word}`, `#${word}a`],
+  ] as const) {
+    await page.locator('.new-note').click();
+    await page.getByLabel('Give it a title, if you like').fill(title);
+    await page.getByRole('button', { name: 'Markdown', exact: true }).click();
+    await source.fill(body);
+    await expect(page.locator('.sync-state').first()).toContainText('Saved');
+  }
+  const rows = page.locator('.note-row');
+  await page.getByRole('button', { name: 'All notes' }).click();
+  const bothRow = rows.filter({ hasText: `Both ${word}` });
+  await expect(bothRow.locator('.note-tags > span')).toHaveText([
+    `${word}a`,
+    `${word}b`,
+    `${word}c`,
+    '+1',
+  ]);
+
+  const tagA = page.locator(`.tag-navigation [data-tag="${word}a"]`);
+  const tagB = page.locator(`.tag-navigation [data-tag="${word}b"]`);
+  await tagA.click();
+  await expect(rows).toHaveCount(2);
+  await tagB.click({ modifiers: ['ControlOrMeta'] });
+  await expect(rows).toHaveCount(1);
+  await expect(rows.first()).toContainText(`Both ${word}`);
+  const filters = page.getByRole('group', { name: 'Tag filters' });
+  await expect(filters.getByRole('button')).toHaveText([`${word}a`, `${word}b`]);
+  await expect(tagB).toHaveAttribute('aria-current', 'page');
+
+  await page.getByRole('searchbox', { name: 'Search notes' }).fill('Only');
+  await expect(rows).toHaveCount(0);
+  await filters.getByRole('button', { name: `Remove filter #${word}b` }).click();
+  await expect(rows).toHaveCount(1);
+  await expect(rows.first()).toContainText(`Only ${word}`);
+  await page.getByRole('searchbox', { name: 'Search notes' }).fill('');
+
+  await tagB.focus();
+  await page.keyboard.press('ControlOrMeta+Enter');
+  await expect(filters.getByRole('button')).toHaveText([`${word}a`, `${word}b`]);
+  await expect(page).toHaveURL(new RegExp(`tag=${word}a&tag=${word}b`));
+  await page.reload();
+  await expect(filters.getByRole('button')).toHaveCount(2);
+  await expect(rows).toHaveCount(1);
+  await filters.getByRole('button', { name: `Remove filter #${word}a` }).click();
+  await filters.getByRole('button', { name: `Remove filter #${word}b` }).click();
+  await expect(filters).toHaveCount(0);
+
+  await page.getByRole('searchbox', { name: 'Search notes' }).fill(`tag:${word}d`);
+  await expect(rows).toHaveCount(1);
+  await expect(rows.first()).toContainText(`Both ${word}`);
+});

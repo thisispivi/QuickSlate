@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { inlineTags, renameTag, syncInlineTags } from '../../src/shared/inline-tags';
+import { hasTag, inlineTags, renameTag, syncInlineTags } from '../../src/shared/inline-tags';
 
 describe('inlineTags', () => {
   it('finds tags in text, including nested ones and before punctuation', () => {
@@ -72,5 +72,14 @@ describe('renameTag', () => {
       content:
         'Plan Work and #work/meetings, not `#work` or [#work](x) or #workshop\n## #work\n```\n#work\n```',
     });
+  });
+});
+
+describe('hasTag', () => {
+  it('matches the tag and its nested tags, ignoring case', () => {
+    expect(hasTag(['Work/Meetings'], 'work')).toBe(true);
+    expect(hasTag(['work'], 'Work')).toBe(true);
+    expect(hasTag(['workshop'], 'work')).toBe(false);
+    expect(hasTag(['home'], 'work')).toBe(false);
   });
 });

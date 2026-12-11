@@ -65,13 +65,15 @@ export function noteRoutes(app: FastifyInstance, db: Database, config: Config) {
     });
   });
 
+  const tagSql =
+    "EXISTS(SELECT 1 FROM unnest(n.tags) t WHERE lower(t)=lower(?) OR left(lower(t),length(?)+1)=lower(?)||'/')";
   app.get('/api/notes', async (request) => {
     const input = z
       .object({
         view: z.enum(['inbox', 'all', 'pinned', 'recent', 'archive', 'trash']).default('all'),
         q: z.string().max(500).default(''),
         folder: uuid.optional(),
-        tag: z.string().max(60).optional(),
+        tag: z.union([z.string().max(60), z.array(z.string().max(60)).max(10)]).optional(),
         scope: z.enum(['all', 'view']).default('all'),
         sort: noteSortSchema.default('modified'),
         offset: z.coerce.number().int().min(0).max(1_000_000).default(0),
@@ -83,7 +85,7 @@ export function noteRoutes(app: FastifyInstance, db: Database, config: Config) {
     const clauses = ['n.user_id=$1'];
     const add = (sql: string, value: unknown) => {
       params.push(value);
-      clauses.push(sql.replace('?', `$${params.length}`));
+      clauses.push(sql.replaceAll('?', `$${params.length}`));
     };
     const isTrash = input.view === 'trash' || input.q.includes('is:trash');
     clauses.push(isTrash ? 'n.deleted_at IS NOT NULL' : 'n.deleted_at IS NULL');
@@ -100,7 +102,7 @@ export function noteRoutes(app: FastifyInstance, db: Database, config: Config) {
           : 'n.folder_id=?',
         input.folder,
       );
-    if (scoped && input.tag) add('?=ANY(n.tags)', input.tag);
+    for (const tag of [input.tag ?? []].flat()) add(tagSql, tag);
     const terms = input.q
       .replace(
         /(?:^|\s)(folder|tag|before|after):("[^"]+"|\S+)/g,
@@ -108,7 +110,7 @@ export function noteRoutes(app: FastifyInstance, db: Database, config: Config) {
           const clean = value.replace(/^"|"$/g, '');
           if (key === 'folder')
             add('n.folder_id IN (SELECT id FROM folders WHERE user_id=$1 AND name ILIKE ?)', clean);
-          if (key === 'tag') add('?=ANY(n.tags)', clean);
+          if (key === 'tag') add(tagSql, clean);
           if (
             (key === 'before' || key === 'after') &&
             /^\d{4}-\d{2}-\d{2}$/.test(clean) &&

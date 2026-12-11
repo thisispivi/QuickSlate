@@ -128,7 +128,8 @@ export const en = {
   folderNameRequired: 'Give the folder a name.',
   folderNameTaken: 'A folder with this name is already here.',
   folderTrashed: 'Folder moved to Trash',
-  tagKeys: 'Arrow keys move between tags. F2 renames, Delete deletes, Shift F10 opens actions.',
+  tagKeys:
+    'Arrow keys move between tags. Ctrl Enter adds or removes the tag filter, F2 renames, Delete deletes, Shift F10 opens actions.',
   notes_other: '{count} notes',
   words_one: '{count} word',
   words_other: '{count} words',
@@ -154,6 +155,8 @@ export const en = {
   deleteFolder: 'Move folder to Trash',
   tagName: 'Tag name',
   deleteTag: 'Delete tag',
+  tagFilters: 'Tag filters',
+  removeTagFilter: 'Remove filter #{name}',
   tagActions: 'Tag actions',
   changeColour: 'Change colour',
   colourNone: 'No colour',
@@ -440,7 +443,8 @@ export const it: Record<MessageKey, string> = {
   noteArchived: 'Nota archiviata',
   folderKeys:
     'Le frecce spostano tra le cartelle e le aprono o chiudono. F2 rinomina, Canc sposta nel Cestino, Alt con freccia su o giù riordina, Maiusc F10 apre le azioni della cartella.',
-  tagKeys: 'Le frecce spostano tra i tag. F2 rinomina, Canc elimina, Maiusc F10 apre le azioni.',
+  tagKeys:
+    'Le frecce spostano tra i tag. Ctrl Invio aggiunge o toglie il filtro del tag, F2 rinomina, Canc elimina, Maiusc F10 apre le azioni.',
   notes_other: '{count} note',
   words_one: '{count} parola',
   words_other: '{count} parole',
@@ -466,6 +470,8 @@ export const it: Record<MessageKey, string> = {
   deleteFolder: 'Sposta cartella nel Cestino',
   tagName: 'Nome del tag',
   deleteTag: 'Elimina tag',
+  tagFilters: 'Filtri per tag',
+  removeTagFilter: 'Rimuovi il filtro #{name}',
   tagActions: 'Azioni del tag',
   changeColour: 'Cambia colore',
   colourNone: 'Nessun colore',
