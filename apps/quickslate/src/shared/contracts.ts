@@ -52,6 +52,17 @@ export const revisionSchema = z.object({
   version: z.number(),
   createdAt: timestamp,
 });
+export const tagColourSchema = z.enum([
+  'red',
+  'orange',
+  'yellow',
+  'green',
+  'teal',
+  'blue',
+  'purple',
+  'pink',
+]);
+export type TagColour = z.infer<typeof tagColourSchema>;
 const userSchema = z.object({ id: uuid, username: z.string() });
 export const bootstrapSchema = z.object({
   user: userSchema,
@@ -59,6 +70,7 @@ export const bootstrapSchema = z.object({
   tags: z.array(z.string()),
   noteCounts: z.record(uuid, z.number().int().nonnegative()).default({}),
   tagCounts: z.record(z.string(), z.number().int().nonnegative()).default({}),
+  tagColours: z.record(z.string(), tagColourSchema).default({}),
 });
 export const noteSortSchema = z.enum(['modified', 'created', 'name']);
 export type NoteSort = z.infer<typeof noteSortSchema>;
@@ -73,6 +85,8 @@ export const preferencesSchema = z.object({
   listLayout: z.enum(['list', 'details', 'grid']).catch('list').default('list'),
   sort: noteSortSchema.catch('modified').default('modified'),
   treeNotes: z.boolean().catch(true).default(true),
+  tagSort: z.enum(['name', 'count']).catch('name').default('name'),
+  tagsCollapsed: z.boolean().catch(false).default(false),
   tabs: z
     .object({
       open: z.array(uuid).max(50),
@@ -81,6 +95,14 @@ export const preferencesSchema = z.object({
     })
     .catch({ open: [], pinned: [], preview: null })
     .default({ open: [], pinned: [], preview: null }),
+});
+export const tagChangeSchema = z.object({ ids: z.array(uuid) });
+export const tagRemovalSchema = z.object({
+  name: z.string(),
+  colour: tagColourSchema.nullable(),
+  notes: z.array(
+    z.object({ id: uuid, version: z.number(), tags: z.array(z.string()), content: z.string() }),
+  ),
 });
 export const listSchema = z.object({
   notes: z.array(noteSummarySchema),

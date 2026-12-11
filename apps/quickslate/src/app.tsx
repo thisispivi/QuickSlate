@@ -26,8 +26,10 @@ import {
   listSchema,
   noteTitle,
   preferencesSchema,
+  tagChangeSchema,
+  tagRemovalSchema,
 } from './shared/contracts';
-import type { NoteFields, NoteSummary, Preferences, Folder } from './shared/contracts';
+import type { NoteFields, NoteSummary, Preferences, Folder, TagColour } from './shared/contracts';
 import { LocaleContext, useI18n, errorKey } from './i18n/context';
 import { api, ApiError, okSchema } from './features/sync/api';
 import { createDraftStore } from './features/sync/draft-store';
@@ -35,7 +37,7 @@ import { Login } from './features/auth/login';
 import { Sidebar, viewIcons } from './features/notes/sidebar';
 import type { Location } from './features/notes/sidebar';
 import { NoteList } from './features/notes/note-list';
-import { MoveFolderDialog, TagDialog } from './features/notes/organisation-dialogs';
+import { MoveFolderDialog } from './features/notes/organisation-dialogs';
 import { NotePanel } from './features/editor/note-panel';
 import { SettingsDialog } from './features/settings/settings-dialog';
 import { CommandPalette } from './features/notes/command-palette';
@@ -209,7 +211,6 @@ function Workspace({
   const [mobileNav, setMobileNav] = useState(false);
   const [mobileEditor, setMobileEditor] = useState(false);
   const [movingFolder, setMovingFolder] = useState<Folder | null>(null);
-  const [tagDialog, setTagDialog] = useState<string | null | undefined>(undefined);
   const [deleting, setDeleting] = useState(false);
   const [shared, setShared] = useState<string | null>(null);
   const [clearingTrash, setClearingTrash] = useState(false);
@@ -315,6 +316,51 @@ function Workspace({
       .then(refresh)
       .catch(() => undefined);
   }, [loadOrganisation, refresh]);
+  const afterTagChange = async (ids: string[]) => {
+    await Promise.all(ids.map((id) => store.refresh(id)));
+    await loadOrganisation().catch(() => undefined);
+    refresh();
+  };
+  const renameTag = async (name: string, replacement: string) => {
+    await store.flush();
+    try {
+      const result = await api('/tags', tagChangeSchema, {
+        method: 'PATCH',
+        body: JSON.stringify({ name, replacement }),
+      });
+      await afterTagChange(result.ids);
+      if (location.tag === name || location.tag?.startsWith(`${name}/`))
+        setLocation({ ...location, tag: `${replacement}${location.tag.slice(name.length)}` });
+      notify(t('tagRenamed_other', { count: result.ids.length }));
+    } catch (error) {
+      notify(t(errorKey(error)), undefined, 'error');
+      throw error;
+    }
+  };
+  const deleteTag = (name: string) => {
+    void (async () => {
+      await store.flush();
+      const removed = await api('/tags', tagRemovalSchema, {
+        method: 'DELETE',
+        body: JSON.stringify({ name }),
+      });
+      await afterTagChange(removed.notes.map((note) => note.id));
+      if (location.tag === name) setLocation({ view: 'all' });
+      notify(t('tagDeleted', { name }), () => {
+        void api('/tags/restore', tagChangeSchema, {
+          method: 'POST',
+          body: JSON.stringify(removed),
+        })
+          .then((result) => afterTagChange(result.ids))
+          .catch((error: unknown) => notify(t(errorKey(error)), undefined, 'error'));
+      });
+    })().catch((error: unknown) => notify(t(errorKey(error)), undefined, 'error'));
+  };
+  const colourTag = (name: string, colour: TagColour | null) => {
+    void api('/tags/colour', okSchema, { method: 'PUT', body: JSON.stringify({ name, colour }) })
+      .then(reloadOrganisation)
+      .catch((error: unknown) => notify(t(errorKey(error)), undefined, 'error'));
+  };
   const remember = useCallback(
     (id: string) =>
       onPreferences((previous) => ({
@@ -939,7 +985,19 @@ function Workspace({
         location={location}
         folders={data.folders}
         noteCounts={data.noteCounts}
-        tags={data.tags}
+        tagTree={{
+          tags: Object.keys(tagCounts),
+          counts: tagCounts,
+          colours: data.tagColours,
+          collapsed: preferences.tagsCollapsed,
+          sort: preferences.tagSort,
+          onToggle: () => onPreferences({ tagsCollapsed: !preferences.tagsCollapsed }),
+          onSort: () =>
+            onPreferences({ tagSort: preferences.tagSort === 'count' ? 'name' : 'count' }),
+          onRename: renameTag,
+          onDelete: deleteTag,
+          onColour: colourTag,
+        }}
         collapsed={preferences.collapsedFolders}
         onCollapse={(id) =>
           onPreferences({
@@ -998,7 +1056,6 @@ function Workspace({
             .then(refresh)
             .catch((error: unknown) => notify(t(errorKey(error)), undefined, 'error'))
         }
-        onTag={setTagDialog}
         onSettings={() => setSettings(true)}
         onCommands={() => setCommandsOpen(true)}
         onHide={() => {
@@ -1299,13 +1356,6 @@ function Workspace({
           folders={data.folders}
           onClose={() => setMovingFolder(null)}
           onMove={saveFolder}
-        />
-      )}
-      {tagDialog !== undefined && (
-        <TagDialog
-          tag={tagDialog}
-          onClose={() => setTagDialog(undefined)}
-          onChanged={reloadOrganisation}
         />
       )}
       {shared !== null && (

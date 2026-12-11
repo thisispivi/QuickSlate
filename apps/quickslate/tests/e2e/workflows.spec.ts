@@ -1520,3 +1520,61 @@ test('tags are picked from a combobox and typed inline with # autocomplete', asy
   await page.getByRole('button', { name: 'Markdown', exact: true }).click();
   await expect(source).toHaveValue(new RegExp(`^Plan without tags #${word}alpha #${word}$`));
 });
+
+test('tags nest in the sidebar and rename, colour and delete with undo', async ({ page }) => {
+  await login(page);
+  const word = `sb${Date.now()}`;
+  const chips = page.locator('.note-metadata .tag-chip');
+  await page.locator('.new-note').click();
+  await page.getByLabel('Give it a title, if you like').fill(`Sidebar ${word}`);
+  await page.getByRole('button', { name: 'Markdown', exact: true }).click();
+  const source = page.getByRole('textbox', { name: 'Markdown', exact: true });
+  await source.fill(`Meet #${word}/notes about #${word}`);
+  await expect(chips).toHaveText([`${word}/notes`, word]);
+  await expect(page.locator('.sync-state').first()).toContainText('Saved');
+  await page.reload();
+  const parent = page.locator(`.tag-navigation [data-tag="${word}"]`);
+  const child = page.locator(`.tag-navigation [data-tag="${word}/notes"]`);
+  await expect(parent).toContainText(word);
+  await expect(child).toHaveText(/^notes/);
+  await expect(page.getByRole('button', { name: 'New tag' })).toHaveCount(0);
+
+  await parent.focus();
+  await page.keyboard.press('F2');
+  const input = page.getByRole('textbox', { name: 'Tag name' });
+  await input.fill(`${word} x`);
+  await input.press('Enter');
+  await expect(page.getByRole('alert')).toHaveText('Tag names cannot contain spaces.');
+  await input.fill(`${word}r`);
+  await input.press('Enter');
+  await expect(page.getByText('Tag renamed in 1 note.')).toBeVisible();
+  const renamed = page.locator(`.tag-navigation [data-tag="${word}r"]`);
+  await expect(renamed).toBeFocused();
+  await expect(page.locator(`.tag-navigation [data-tag="${word}r/notes"]`)).toBeVisible();
+  await expect(parent).toHaveCount(0);
+
+  await renamed.click({ button: 'right' });
+  await page.getByRole('menuitem', { name: 'Change colour' }).click();
+  await page.getByRole('menuitemradio', { name: 'Teal' }).click();
+  await expect(renamed.locator('.tag-dot.tag-colour-teal')).toBeVisible();
+
+  await renamed.click();
+  await page
+    .locator('.note-row')
+    .filter({ hasText: `Sidebar ${word}` })
+    .locator('.note-row-content')
+    .click();
+  await page.getByRole('button', { name: 'Markdown', exact: true }).click();
+  await expect(source).toHaveValue(`Meet #${word}r/notes about #${word}r`);
+  await expect(chips).toHaveText([`${word}r/notes`, `${word}r`]);
+
+  await renamed.focus();
+  await page.keyboard.press('Delete');
+  await expect(page.getByText(`Tag “${word}r” deleted.`)).toBeVisible();
+  await expect(source).toHaveValue(`Meet #${word}r/notes about ${word}r`);
+  await expect(chips).toHaveText([`${word}r/notes`]);
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect(source).toHaveValue(`Meet #${word}r/notes about #${word}r`);
+  await expect(chips).toHaveText([`${word}r/notes`, `${word}r`]);
+  await expect(renamed.locator('.tag-dot.tag-colour-teal')).toBeVisible();
+});

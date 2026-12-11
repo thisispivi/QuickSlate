@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { inlineTags, syncInlineTags } from '../../src/shared/inline-tags';
+import { inlineTags, renameTag, syncInlineTags } from '../../src/shared/inline-tags';
 
 describe('inlineTags', () => {
   it('finds tags in text, including nested ones and before punctuation', () => {
@@ -41,5 +41,36 @@ describe('syncInlineTags', () => {
     const tags = ['Work'];
     expect(syncInlineTags('', 'about #work', tags)).toBe(tags);
     expect(syncInlineTags('', 'nothing', tags)).toBe(tags);
+  });
+});
+
+describe('renameTag', () => {
+  const note = {
+    tags: ['Work', 'work/meetings', 'home'],
+    content:
+      'Plan #Work and #work/meetings, not `#work` or [#work](x) or #workshop\n## #work\n```\n#work\n```',
+  };
+
+  it('renames a tag and its nested tags in the tags and the text', () => {
+    expect(renameTag(note, 'work', 'job')).toEqual({
+      tags: ['job', 'job/meetings', 'home'],
+      content:
+        'Plan #job and #job/meetings, not `#work` or [#work](x) or #workshop\n## #work\n```\n#work\n```',
+    });
+  });
+
+  it('merges into an existing tag without duplicates', () => {
+    expect(renameTag({ tags: ['a', 'b'], content: '#a #b' }, 'a', 'B')).toEqual({
+      tags: ['B'],
+      content: '#B #b',
+    });
+  });
+
+  it('deletes only the exact tag and keeps its word in the text', () => {
+    expect(renameTag(note, 'work', null)).toEqual({
+      tags: ['work/meetings', 'home'],
+      content:
+        'Plan Work and #work/meetings, not `#work` or [#work](x) or #workshop\n## #work\n```\n#work\n```',
+    });
   });
 });

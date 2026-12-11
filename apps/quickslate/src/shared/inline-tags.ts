@@ -55,3 +55,60 @@ export function syncInlineTags(before: string, after: string, tags: string[]): s
     ? tags
     : result;
 }
+
+const under = (name: string, parent: string) =>
+  name.toLowerCase() === parent.toLowerCase() ||
+  name.toLowerCase().startsWith(`${parent.toLowerCase()}/`);
+
+/**
+ * Renames tag `from` to `to` in a note's tags and in its `#tag` text, nested tags included
+ * (`#work/x` becomes `#job/x`). With `to` null the tag is deleted: it leaves the tags and its
+ * `#` is dropped from the text so the word stays, while nested tags are kept. Skips the same
+ * code, links and headings as `inlineTags`.
+ */
+export function renameTag(
+  note: { tags: string[]; content: string },
+  from: string,
+  to: string | null,
+): { tags: string[]; content: string } {
+  const matches = (name: string) =>
+    to === null ? name.toLowerCase() === from.toLowerCase() : under(name, from);
+  const rename = (name: string) => (to === null ? null : `${to}${name.slice(from.length)}`);
+  const tags: string[] = [];
+  for (const name of note.tags) {
+    const next = matches(name) ? rename(name) : name;
+    if (next && !tags.some((tag) => tag.toLowerCase() === next.toLowerCase())) tags.push(next);
+  }
+  const split = new RegExp(`(${ignored.source})`, ignored.flags);
+  let open: string | null = null;
+  const content = note.content
+    .split('\n')
+    .map((line) => {
+      const marker = fence.exec(line)?.[1];
+      if (open) {
+        if (marker && marker[0] === open[0] && marker.length >= open.length) open = null;
+        return line;
+      }
+      if (marker) {
+        open = marker;
+        return line;
+      }
+      if (heading.test(line)) return line;
+      return line
+        .split(split)
+        .map((part, index) =>
+          index % 2
+            ? part
+            : part.replace(tag, (match, before: string, raw: string) => {
+                const name = clean(raw);
+                if (!name || !matches(name)) return match;
+                const rest = raw.slice(name.length);
+                const next = rename(name);
+                return next === null ? `${before}${name}${rest}` : `${before}#${next}${rest}`;
+              }),
+        )
+        .join('');
+    })
+    .join('\n');
+  return { tags, content };
+}

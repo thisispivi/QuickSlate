@@ -12,6 +12,7 @@ import type { Database } from './db.js';
 import { authRoutes } from './auth.js';
 import { noteRoutes } from './note-routes.js';
 import { organisationRoutes } from './organisation-routes.js';
+import { tagRoutes } from './tag-routes.js';
 import { attachmentRoutes } from './attachment-routes.js';
 import { transferRoutes } from './transfer-routes.js';
 import { HttpError } from './rows.js';
@@ -98,6 +99,7 @@ export async function buildApp(config: Config, db: Database, serveStatic = true)
   });
   noteRoutes(app, db, config);
   organisationRoutes(app, db);
+  tagRoutes(app, db);
   attachmentRoutes(app, db, config);
   transferRoutes(app, db, config);
   app.get('/api/backup-status', async () => {
