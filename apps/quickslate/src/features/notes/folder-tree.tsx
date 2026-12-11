@@ -32,6 +32,13 @@ type Editing =
   | { mode: 'create'; parentId: string | null }
   | { mode: 'rename'; id: string }
   | { mode: 'renameNote'; id: string };
+export type DragKind = 'note' | 'folder';
+
+export function readDrag(transfer: DataTransfer): { kind: DragKind; id: string } | null {
+  const [kind, id] = transfer.getData('application/quickslate').split(':');
+  return (kind === 'note' || kind === 'folder') && id ? { kind, id } : null;
+}
+
 type TreeNoteAction = 'move' | 'pin' | 'duplicate' | 'archiveNote' | 'deleteNote';
 export interface TreeNotes {
   showNotes: boolean;
@@ -84,7 +91,7 @@ export function FolderTree({
   onTrash: (folder: Folder) => void;
   onMove: (folder: Folder) => void;
   onNewNote: (folderId: string) => void;
-  onDrop: (kind: string, id: string, folderId: string | null) => void;
+  onDrop: (kind: DragKind, id: string, folderId: string | null) => void;
   onReorder: (id: string, parentId: string | null, index: number) => Promise<void>;
 } & TreeNotes) {
   const { t, locale } = useI18n();
@@ -540,8 +547,8 @@ export function FolderTree({
     const zone = dropAt?.id === folder.id ? dropAt.zone : 'inside';
     endDrag();
     if (!dragged) {
-      const [kind, id] = event.dataTransfer.getData('application/quickslate').split(':');
-      if (kind && id) onDrop(kind, id, folder.id);
+      const drag = readDrag(event.dataTransfer);
+      if (drag) onDrop(drag.kind, drag.id, folder.id);
       return;
     }
     if (within(folder.id, dragged)) return;

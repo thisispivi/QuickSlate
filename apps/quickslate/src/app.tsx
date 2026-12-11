@@ -39,6 +39,7 @@ import type { Location } from './features/notes/sidebar';
 import { NoteList } from './features/notes/note-list';
 import { MoveFolderDialog } from './features/notes/organisation-dialogs';
 import { NotePanel } from './features/editor/note-panel';
+import type { NoteAction } from './features/editor/note-panel';
 import { SettingsDialog } from './features/settings/settings-dialog';
 import { CommandPalette } from './features/notes/command-palette';
 import { folderPath } from './features/notes/switcher';
@@ -609,28 +610,32 @@ function Workspace({
       if (current) store.edit(current, { deletedAt: null });
     });
   }
-  async function perform(action: string, id = selectedId) {
+  async function perform(action: NoteAction, id = selectedId) {
     const note = id
       ? (store.getSnapshot().notes.get(id) ?? (await store.open(id).catch(() => null)))
       : null;
     if (!note) return;
     const now = new Date().toISOString();
-    try {
-      if (action === 'deleteNote') await trash(note.id);
-      if (action === 'restore') {
+    const handlers: Record<NoteAction, () => Promise<void> | void> = {
+      deleteNote: () => trash(note.id),
+      restore: () => {
         store.edit(note, { deletedAt: null });
         notify(t('restored'));
-      }
-      if (action === 'archiveNote') {
+      },
+      archiveNote: () => {
         store.edit(note, { archivedAt: now });
         notify(t('noteArchived'), () => {
           const current = store.getSnapshot().notes.get(note.id);
           if (current) store.edit(current, { archivedAt: null });
         });
-      }
-      if (action === 'unarchive') store.edit(note, { archivedAt: null });
-      if (action === 'pin') store.edit(note, { pinnedAt: note.pinnedAt ? null : now });
-      if (action === 'duplicate') {
+      },
+      unarchive: () => {
+        store.edit(note, { archivedAt: null });
+      },
+      pin: () => {
+        store.edit(note, { pinnedAt: note.pinnedAt ? null : now });
+      },
+      duplicate: async () => {
         const copy = store.create();
         store.edit(copy, {
           title: note.title,
@@ -640,16 +645,19 @@ function Workspace({
         });
         await openNote(copy.id);
         notify(t('duplicated'));
-      }
-      if (action === 'copyMarkdown') {
+      },
+      copyMarkdown: async () => {
         await navigator.clipboard.writeText(note.content);
         notify(t('copied'));
-      }
-      if (action === 'copyLink') {
+      },
+      copyLink: async () => {
         await navigator.clipboard.writeText(`${window.location.origin}/?note=${note.id}`);
         notify(t('copied'));
-      }
-      if (action === 'deleteForever') setDeleting(true);
+      },
+      deleteForever: () => setDeleting(true),
+    };
+    try {
+      await handlers[action]();
     } catch (error) {
       notify(t(errorKey(error)), undefined, 'error');
     }

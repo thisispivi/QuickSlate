@@ -64,6 +64,17 @@ const menuIcons = {
   restore: ArrowUUpLeftIcon,
   deleteForever: TrashIcon,
 };
+export type NoteAction =
+  | 'deleteNote'
+  | 'restore'
+  | 'archiveNote'
+  | 'unarchive'
+  | 'pin'
+  | 'duplicate'
+  | 'copyMarkdown'
+  | 'copyLink'
+  | 'deleteForever';
+
 function MenuIcon({ action }: { action: keyof typeof menuIcons }) {
   const Icon = menuIcons[action];
   return <Icon aria-hidden />;
@@ -94,7 +105,7 @@ export function NotePanel({
   dark: boolean;
   onPreferences: (changes: Partial<Preferences>) => void;
   onBack: () => void;
-  onAction: (action: string) => void;
+  onAction: (action: NoteAction) => void;
   onNew: () => void;
   notify: (message: string, undo?: () => void, tone?: 'success' | 'error') => void;
   tabStrip?: ReactNode;
@@ -439,7 +450,7 @@ export function NotePanel({
                     }}
                   >
                     <MenuIcon action={action} />
-                    {t(action as 'duplicate')}
+                    {t(action)}
                   </button>
                 ))}
               </div>
