@@ -1037,7 +1037,10 @@ function Workspace({
             )
             .catch((error: unknown) => notify(t(errorKey(error)), undefined, 'error'));
         }}
-        onMoveFolder={setMovingFolder}
+        onMoveFolder={(folder) => {
+          setMobileNav(false);
+          setMovingFolder(folder);
+        }}
         onNewNoteIn={createIn}
         noteTree={{
           showNotes: preferences.treeNotes,
@@ -1070,8 +1073,14 @@ function Workspace({
             .then(refresh)
             .catch((error: unknown) => notify(t(errorKey(error)), undefined, 'error'))
         }
-        onSettings={() => setSettings(true)}
-        onCommands={() => setCommandsOpen(true)}
+        onSettings={() => {
+          setMobileNav(false);
+          setSettings(true);
+        }}
+        onCommands={() => {
+          setMobileNav(false);
+          setCommandsOpen(true);
+        }}
         onFilter={filterTags}
         onHide={() => {
           setMobileNav(false);

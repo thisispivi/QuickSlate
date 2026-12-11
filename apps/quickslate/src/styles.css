@@ -2863,7 +2863,9 @@
 
 @layer responsive {
   @media (hover: none) and (pointer: coarse) {
-    .shortcut-hint {
+    .shortcut-hint,
+    .commands-button,
+    .shortcuts-section {
       display: none;
     }
     .touch-only {
@@ -2994,7 +2996,7 @@
       margin-bottom: 25px;
     }
     .brand .sidebar-hide {
-      opacity: 1;
+      display: none;
     }
     .new-note {
       min-height: 44px;
@@ -3335,11 +3337,6 @@
     .empty-editor {
       display: none;
     }
-    .dialog {
-      padding: 22px;
-      max-height: 88dvh;
-      border-radius: 14px;
-    }
     .dialog-heading {
       margin-bottom: 20px;
     }
@@ -3437,6 +3434,60 @@
     }
     .auth-card label {
       font-size: var(--text-base);
+    }
+    .nav-item,
+    .tag-navigation .nav-item,
+    .editor-mode-bar button,
+    .metadata-select,
+    .tag-input,
+    .editor-panel .mdxeditor-toolbar button {
+      min-height: 44px;
+    }
+    .note-metadata .select-trigger,
+    .search-field input {
+      min-height: 44px;
+    }
+    .section-toggle,
+    .tag-chip button,
+    .editor-panel .mdxeditor-toolbar button {
+      min-width: 44px;
+      min-height: 44px;
+    }
+    .tag-chip {
+      height: 32px;
+      padding-right: 0;
+    }
+    .note-metadata {
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 6px;
+    }
+    .note-checkbox {
+      width: 20px;
+      height: 20px;
+    }
+    .dialog {
+      width: 100%;
+      max-width: 100%;
+      max-height: 92dvh;
+      margin: auto 0 0;
+      padding: 28px 20px calc(20px + env(safe-area-inset-bottom));
+      border-width: 1px 0 0;
+      border-radius: 18px 18px 0 0;
+    }
+    .dialog::before {
+      content: '';
+      position: absolute;
+      top: 8px;
+      left: 50%;
+      width: 36px;
+      height: 4px;
+      border-radius: 2px;
+      background: var(--line);
+      translate: -50% 0;
+    }
+    .dialog:has(.settings-layout) {
+      height: 92dvh;
     }
   }
   .tag-menu {
