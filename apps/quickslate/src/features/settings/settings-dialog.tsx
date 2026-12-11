@@ -225,7 +225,7 @@ export function SettingsDialog({
                   ]}
                 />
               </label>
-              <section className="settings-section">
+              <section className="settings-section shortcuts-section">
                 <h3>{t('shortcuts')}</h3>
                 <button type="button" className="button" onClick={onShortcuts}>
                   <KeyboardIcon aria-hidden />

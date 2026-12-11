@@ -422,7 +422,7 @@ test('desktop and mobile visual review, dark theme, Italian and commands', async
   await page.getByRole('option', { name: 'English (UK)' }).click();
   await page.getByRole('button', { name: 'Light', exact: true }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Close', exact: true }).click();
-  await page.getByRole('button', { name: 'Compact mode', exact: true }).click();
+  await expect(page.locator('.workspace.nav-open')).toHaveCount(0);
   await page.screenshot({ path: 'test-results/mobile-list.png', fullPage: true });
   await expect(page.locator('body')).toHaveJSProperty('scrollWidth', 390);
   await page.locator('.mobile-capture').click();
@@ -1696,4 +1696,75 @@ test('settings keep their size across tabs, the toolbar stays on one row and an 
   await page.getByRole('combobox', { name: 'Lingua' }).click();
   await page.getByRole('option', { name: 'English' }).click();
   await page.keyboard.press('Escape');
+});
+
+test.describe('on a touch phone', () => {
+  test.use({ viewport: { width: 375, height: 812 }, isMobile: true, hasTouch: true });
+
+  test('targets are 44px, keyboard hints are hidden, dialogs are bottom sheets and back returns to the list', async ({
+    page,
+  }) => {
+    const tooSmall = (scope: string) =>
+      page.evaluate((selector) => {
+        const visible = (element: Element) => {
+          const box = element.getBoundingClientRect();
+          return (
+            box.width > 0 &&
+            box.height > 0 &&
+            box.right > 0 &&
+            box.left < innerWidth &&
+            getComputedStyle(element).visibility !== 'hidden' &&
+            !element.closest('[aria-hidden="true"], [inert]')
+          );
+        };
+        return [
+          ...document.querySelectorAll(
+            `${selector} :is(button, a[href], input:not([type="checkbox"]), [role="option"], [role="tab"])`,
+          ),
+        ]
+          .filter(visible)
+          .filter((element) => {
+            const box = (element.closest('.note-row') ?? element).getBoundingClientRect();
+            return box.width < 44 || box.height < 44;
+          })
+          .map(
+            (element) =>
+              `${element.getAttribute('aria-label') ?? element.textContent?.trim()} ${Math.round(element.getBoundingClientRect().width)}x${Math.round(element.getBoundingClientRect().height)}`,
+          );
+      }, scope);
+    await login(page);
+    await page.locator('.mobile-capture').click();
+    await page.getByLabel('Give it a title, if you like').fill(`Phone ${Date.now()}`);
+    const picker = page.getByRole('combobox', { name: 'Add a tag' });
+    for (const tag of ['alpha', 'beta']) {
+      await picker.fill(tag);
+      await picker.press('Enter');
+    }
+    await page.locator('.prose-editor[contenteditable]').click();
+    await page.keyboard.type('First line');
+    await expect(page.locator('.sync-state').first()).toContainText('Saved');
+    const line = await page.locator('.prose-editor p').first().boundingBox();
+    expect((line?.y ?? 900) + (line?.height ?? 0)).toBeLessThan(812);
+    expect(await tooSmall('.editor-panel')).toEqual([]);
+    expect(page.url()).toContain('note=');
+    await page.goBack();
+    await expect(page.locator('.editor-panel')).toBeHidden();
+    expect(page.url()).not.toContain('note=');
+    expect(await tooSmall('.note-list-panel')).toEqual([]);
+
+    await page.getByRole('button', { name: 'Open navigation' }).click();
+    await expect(page.locator('.sidebar kbd:visible, .commands-button:visible')).toHaveCount(0);
+    expect(await tooSmall('.sidebar')).toEqual([]);
+    await page.getByRole('button', { name: 'Settings' }).click();
+    const sheet = page.locator('dialog[open]');
+    await expect(sheet).toBeVisible();
+    await expect(page.locator('.workspace.nav-open')).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Show keyboard shortcuts' })).toBeHidden();
+    await expect
+      .poll(async () => {
+        const box = await sheet.boundingBox();
+        return [Math.round(box?.width ?? 0), Math.round((box?.y ?? 0) + (box?.height ?? 0))];
+      })
+      .toEqual([375, 812]);
+  });
 });
