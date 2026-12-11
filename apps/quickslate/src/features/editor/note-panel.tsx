@@ -493,7 +493,13 @@ export function NotePanel({
           <input
             className="note-title"
             aria-label={t('titlePlaceholder')}
-            placeholder={title === t('untitled') ? t('untitled') : title}
+            placeholder={
+              /^#{1,6}\s+\S/m.test(note.content)
+                ? t('titlePlaceholder')
+                : title === t('untitled')
+                  ? t('untitled')
+                  : title
+            }
             value={note.title}
             onChange={(event) => change({ title: event.target.value })}
             readOnly={Boolean(note.deletedAt)}

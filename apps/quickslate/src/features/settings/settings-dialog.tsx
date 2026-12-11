@@ -137,7 +137,7 @@ export function SettingsDialog({
     }
   }
   return (
-    <Dialog title={t('settings')} onClose={onClose} wide>
+    <Dialog title={t('settings')} onClose={onClose} size="lg">
       <div className="settings-layout">
         <div className="settings-tabs" role="tablist" aria-label={t('settings')}>
           {(

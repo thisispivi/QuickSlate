@@ -16,7 +16,7 @@ export function DeleteForeverDialog({
 }) {
   const { t } = useI18n();
   return (
-    <Dialog title={title ?? t('confirmDelete')} onClose={onCancel}>
+    <Dialog title={title ?? t('confirmDelete')} onClose={onCancel} size="sm">
       <p>{body ?? t('confirmDeleteBody')}</p>
       <div className="dialog-actions">
         <button data-autofocus data-dialog-close>

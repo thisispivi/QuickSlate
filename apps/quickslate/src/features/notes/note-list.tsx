@@ -3,6 +3,7 @@ import {
   PlusIcon,
   PushPinIcon,
   CheckSquareIcon,
+  ChecksIcon,
   ArchiveIcon,
   TrashIcon,
   FolderIcon,
@@ -19,7 +20,7 @@ import {
   CalendarBlankIcon,
   TextAaIcon,
 } from '@phosphor-icons/react';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { KeyboardEvent } from 'react';
 import type { NoteSort, NoteSummary, Preferences } from '../../shared/contracts';
 import type { Folder } from '../../shared/contracts';
@@ -50,6 +51,7 @@ export function NoteList({
   onMore,
   selected,
   onSelect,
+  onSelectAll,
   onBulk,
   offline,
   folders,
@@ -82,6 +84,7 @@ export function NoteList({
   onMore: () => void;
   selected: Set<string>;
   onSelect: (id: string) => void;
+  onSelectAll: (ids: string[]) => void;
   onBulk: (action: 'move' | 'tag' | 'archive' | 'trash') => void;
   offline: boolean;
   folders: Folder[];
@@ -153,7 +156,17 @@ export function NoteList({
     );
   };
   const typed = useRef({ text: '', at: 0 });
-  const selecting = selected.size > 0;
+  const [selectMode, setSelectMode] = useState(false);
+  const hadSelection = useRef(false);
+  useEffect(() => {
+    if (hadSelection.current && !selected.size) setSelectMode(false);
+    hadSelection.current = selected.size > 0;
+  }, [selected.size]);
+  const selecting = selectMode || selected.size > 0;
+  const stopSelecting = () => {
+    setSelectMode(false);
+    onSelectAll([]);
+  };
   const [focused, setFocused] = useState<string | null>(null);
   const tabbable =
     [focused, selectedId].find((id) => notes.some((note) => note.id === id)) ?? notes[0]?.id;
@@ -348,9 +361,8 @@ export function NoteList({
           <button
             className="icon-button"
             aria-label={t('selectNotes')}
-            onClick={() => {
-              if (notes[0]) onSelect(notes[0].id);
-            }}
+            aria-pressed={selecting}
+            onClick={() => (selecting ? stopSelecting() : setSelectMode(true))}
           >
             <CheckSquareIcon />
           </button>
@@ -369,27 +381,47 @@ export function NoteList({
           </button>
         </div>
       )}
-      {selected.size > 0 && (
-        <div className="bulk-toolbar">
-          {(
-            [
-              ['move', FolderIcon, 'bulkMove', 'bulkMoveShort'],
-              ['tag', HashIcon, 'bulkTag', 'bulkTagShort'],
-              ['archive', ArchiveIcon, 'bulkArchive', 'bulkArchiveShort'],
-              ['trash', TrashIcon, 'bulkTrash', 'bulkTrashShort'],
-            ] as const
-          ).map(([action, Icon, label, short]) => (
+      {selecting && (
+        <div className="bulk-toolbar" role="toolbar" aria-label={t('selectNotes')}>
+          <div className="bulk-selection">
             <button
-              key={action}
               className="bulk-action"
-              aria-label={t(label)}
-              data-tooltip={t(label)}
-              onClick={() => onBulk(action)}
+              onClick={() =>
+                onSelectAll(selected.size === notes.length ? [] : notes.map((note) => note.id))
+              }
             >
-              <Icon aria-hidden />
-              <span className="bulk-label">{t(short)}</span>
+              <ChecksIcon aria-hidden />
+              <span>
+                {t(selected.size === notes.length && notes.length ? 'selectNone' : 'selectAll')}
+              </span>
             </button>
-          ))}
+            <button className="bulk-action" onClick={stopSelecting}>
+              <XIcon aria-hidden />
+              <span>{t('cancel')}</span>
+            </button>
+          </div>
+          <div className="bulk-actions">
+            {(
+              [
+                ['move', FolderIcon, 'bulkMove', 'bulkMoveShort'],
+                ['tag', HashIcon, 'bulkTag', 'bulkTagShort'],
+                ['archive', ArchiveIcon, 'bulkArchive', 'bulkArchiveShort'],
+                ['trash', TrashIcon, 'bulkTrash', 'bulkTrashShort'],
+              ] as const
+            ).map(([action, Icon, label, short]) => (
+              <button
+                key={action}
+                className="bulk-action"
+                aria-label={t(label)}
+                data-tooltip={t(label)}
+                disabled={!selected.size}
+                onClick={() => onBulk(action)}
+              >
+                <Icon aria-hidden />
+                <span className="bulk-label">{t(short)}</span>
+              </button>
+            ))}
+          </div>
         </div>
       )}
       {offline && <p className="list-offline">{t('localSearch')}</p>}
@@ -464,7 +496,7 @@ export function NoteList({
                   tabIndex={note.id === tabbable ? 0 : -1}
                   aria-selected={selecting ? selected.has(note.id) : selectedId === note.id}
                   aria-describedby={`note-${note.id}-excerpt note-${note.id}-meta`}
-                  onClick={() => onOpen(note.id)}
+                  onClick={() => (selecting ? onSelect(note.id) : onOpen(note.id))}
                   onDoubleClick={() => onOpen(note.id, true)}
                   onFocus={() => setFocused(note.id)}
                   onKeyDown={(event) => keyDown(event, note.id)}

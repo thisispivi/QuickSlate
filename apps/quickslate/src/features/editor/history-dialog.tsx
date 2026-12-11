@@ -38,7 +38,7 @@ export function HistoryDialog({
     };
   }, [noteId, offset, t]);
   return (
-    <Dialog title={t('revisions')} onClose={onClose} wide>
+    <Dialog title={t('revisions')} onClose={onClose} size="lg">
       {error && (
         <p role="alert" className="error">
           {error}
