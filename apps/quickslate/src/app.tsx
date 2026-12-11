@@ -58,6 +58,8 @@ import { closeTabs, keepTab, moveTab, openTab, togglePin } from './features/edit
 import type { Tabs } from './features/editor/tabs';
 
 type Bootstrap = z.infer<typeof bootstrapSchema>;
+const bootstrapKey = 'quickslate-bootstrap';
+const preferencesKey = 'quickslate-preferences';
 const colourScheme = matchMedia('(prefers-color-scheme: dark)');
 const narrowScreen = matchMedia('(max-width: 768px)');
 const isNarrow = () => narrowScreen.matches;
@@ -79,7 +81,7 @@ function subscribeToColourScheme(onChange: () => void) {
 function loadPreferences(): Preferences {
   try {
     return preferencesSchema.parse(
-      JSON.parse(localStorage.getItem('quickslate-preferences') ?? '{}') as unknown,
+      JSON.parse(localStorage.getItem(preferencesKey) ?? '{}') as unknown,
     );
   } catch {
     return preferencesSchema.parse({
@@ -99,7 +101,7 @@ export default function App() {
           ...previous,
           ...(typeof changes === 'function' ? changes(previous) : changes),
         };
-        localStorage.setItem('quickslate-preferences', JSON.stringify(next));
+        localStorage.setItem(preferencesKey, JSON.stringify(next));
         return next;
       }),
     [],
@@ -107,7 +109,7 @@ export default function App() {
   const load = useCallback(async () => {
     try {
       const data = await api('/bootstrap', bootstrapSchema);
-      localStorage.setItem('quickslate-bootstrap', JSON.stringify(data));
+      localStorage.setItem(bootstrapKey, JSON.stringify(data));
       setBootstrap(data);
     } catch (error) {
       if (error instanceof ApiError && error.status === 401) {
@@ -116,7 +118,7 @@ export default function App() {
         return;
       }
       const cached = bootstrapSchema.safeParse(
-        JSON.parse(localStorage.getItem('quickslate-bootstrap') ?? 'null') as unknown,
+        JSON.parse(localStorage.getItem(bootstrapKey) ?? 'null') as unknown,
       );
       if (cached.success) setBootstrap(cached.data);
       else setAuth('offline');
@@ -283,7 +285,7 @@ function Workspace({
     () =>
       api('/bootstrap', bootstrapSchema).then((value) => {
         setData(value);
-        localStorage.setItem('quickslate-bootstrap', JSON.stringify(value));
+        localStorage.setItem(bootstrapKey, JSON.stringify(value));
       }),
     [],
   );
@@ -1363,7 +1365,7 @@ function Workspace({
                 }
                 await api('/auth/logout', okSchema, { method: 'POST', body: '{}' });
                 await store.erase();
-                localStorage.removeItem('quickslate-bootstrap');
+                localStorage.removeItem(bootstrapKey);
                 onLoggedOut();
               })
               .catch((error: unknown) => notify(t(errorKey(error)), undefined, 'error'));
@@ -1413,9 +1415,8 @@ function Workspace({
           onCancel={() => setDeleting(false)}
           onConfirm={() => {
             void store
-              .flush()
-              .then(async (saved) => {
-                if (!saved) throw new Error('pendingChanges');
+              .flushOrThrow()
+              .then(async () => {
                 const note = store.getSnapshot().notes.get(selectedNote.id);
                 if (!note) return;
                 await api(`/notes/${note.id}`, okSchema, {
@@ -1440,9 +1441,8 @@ function Workspace({
           onCancel={() => setClearingTrash(false)}
           onConfirm={() => {
             void store
-              .flush()
-              .then(async (saved) => {
-                if (!saved) throw new Error('pendingChanges');
+              .flushOrThrow()
+              .then(async () => {
                 const result = await api('/trash', z.object({ ids: z.array(z.string().uuid()) }), {
                   method: 'DELETE',
                   body: JSON.stringify({ confirmation: 'DELETE' }),

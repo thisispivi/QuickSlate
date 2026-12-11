@@ -9,7 +9,7 @@ import {
   SortAscendingIcon,
   TrashIcon,
 } from '@phosphor-icons/react';
-import { tagColourSchema } from '../../shared/contracts';
+import { limits, tagColourSchema } from '../../shared/contracts';
 import type { TagColour } from '../../shared/contracts';
 import { useI18n } from '../../i18n/context';
 import { moveFocus } from '../../components/roving';
@@ -247,7 +247,7 @@ export function TagTree({
                     <input
                       autoFocus
                       defaultValue={node.path}
-                      maxLength={60}
+                      maxLength={limits.tag}
                       aria-label={t('tagName')}
                       aria-invalid={error ? true : undefined}
                       aria-describedby={error ? 'tag-edit-error' : undefined}

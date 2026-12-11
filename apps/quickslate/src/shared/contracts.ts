@@ -1,12 +1,22 @@
 import { z } from 'zod';
 
+/** Field limits shared by the client, the server, imports and the database excerpt. */
+export const limits = {
+  title: 300,
+  tag: 60,
+  tags: 50,
+  folderName: 100,
+  username: 100,
+  excerpt: 220,
+} as const;
+
 export const uuid = z.uuid();
 const timestamp = z.iso.datetime();
 const noteFields = z.object({
-  title: z.string().max(300),
+  title: z.string().max(limits.title),
   content: z.string().max(2_000_000),
   folderId: uuid.nullable(),
-  tags: z.array(z.string().trim().min(1).max(60)).max(50),
+  tags: z.array(z.string().trim().min(1).max(limits.tag)).max(limits.tags),
   pinnedAt: timestamp.nullable(),
   archivedAt: timestamp.nullable(),
   deletedAt: timestamp.nullable(),
@@ -30,7 +40,7 @@ export const saveResultSchema = z.object({
 });
 export const folderSchema = z.object({
   id: uuid,
-  name: z.string().trim().min(1).max(100),
+  name: z.string().trim().min(1).max(limits.folderName),
   parentId: uuid.nullable(),
   position: z.number().int(),
   deletedAt: timestamp.nullable(),
@@ -196,5 +206,5 @@ export function replaceAttachmentReferences(
 
 export function summarise(note: Note): NoteSummary {
   const { content, ...rest } = note;
-  return { ...rest, excerpt: content.slice(0, 220) };
+  return { ...rest, excerpt: content.slice(0, limits.excerpt) };
 }

@@ -2,6 +2,7 @@ import { useId, useState } from 'react';
 import { ArrowRightIcon } from '@phosphor-icons/react';
 import { api, okSchema } from '../sync/api';
 import { useI18n, errorKey } from '../../i18n/context';
+import { limits } from '../../shared/contracts';
 
 export function Login({ setup, onLogin }: { setup: boolean; onLogin: () => void }) {
   const { t } = useI18n();
@@ -39,7 +40,13 @@ export function Login({ setup, onLogin }: { setup: boolean; onLogin: () => void 
         >
           <label>
             {t('username')}
-            <input name="username" autoComplete="username" autoFocus required maxLength={100} />
+            <input
+              name="username"
+              autoComplete="username"
+              autoFocus
+              required
+              maxLength={limits.username}
+            />
           </label>
           <label>
             {t('password')}

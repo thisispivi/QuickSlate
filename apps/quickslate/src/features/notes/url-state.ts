@@ -1,10 +1,11 @@
 import { z } from 'zod';
 import type { Location } from './sidebar';
+import { limits } from '../../shared/contracts';
 
 const urlSchema = z.object({
   view: z.enum(['inbox', 'pinned', 'recent', 'all', 'archive', 'trash']).catch('inbox'),
   folder: z.uuid().optional().catch(undefined),
-  tags: z.array(z.string().min(1).max(60)).max(10).catch([]),
+  tags: z.array(z.string().min(1).max(limits.tag)).max(10).catch([]),
   note: z.uuid().optional().catch(undefined),
 });
 

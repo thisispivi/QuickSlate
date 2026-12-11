@@ -26,7 +26,13 @@ import {
   ArrowUUpLeftIcon,
 } from '@phosphor-icons/react';
 import type { Attachment, Folder, Note, NoteFields, Preferences } from '../../shared/contracts';
-import { attachmentPath, attachmentSchema, noteTitle, listSchema } from '../../shared/contracts';
+import {
+  attachmentPath,
+  attachmentSchema,
+  limits,
+  noteTitle,
+  listSchema,
+} from '../../shared/contracts';
 import type { VisualEditorHandle } from './visual-editor';
 import { attachmentBlock, countLinkMarkers, insertBlock, insertInline } from './insert';
 import { useI18n, errorKey } from '../../i18n/context';
@@ -221,7 +227,7 @@ export function NotePanel({
     if (!navigator.onLine) throw new Error('uploadOffline');
     const fresh = currentNote.current;
     if (fresh?.version === 0 && !store.getSnapshot().queued.has(fresh.id)) store.edit(fresh, {});
-    if (!(await store.flush())) throw new Error('pendingChanges');
+    await store.flushOrThrow();
     const current = currentNote.current;
     if (!current) throw new Error('notFound');
     setUploading(true);
@@ -503,7 +509,7 @@ export function NotePanel({
             value={note.title}
             onChange={(event) => change({ title: event.target.value })}
             readOnly={Boolean(note.deletedAt)}
-            maxLength={300}
+            maxLength={limits.title}
           />
           <div className="note-metadata">
             <Select
@@ -738,9 +744,8 @@ export function NotePanel({
             const file = removing;
             setRemoving(null);
             void store
-              .flush()
-              .then(async (saved) => {
-                if (!saved) throw new Error('pendingChanges');
+              .flushOrThrow()
+              .then(async () => {
                 await api(`/attachments/${file.id}`, okSchema, { method: 'DELETE', body: '{}' });
                 setAttachmentList((files) => files.filter((item) => item.id !== file.id));
                 notify(t('attachmentDeleted'));

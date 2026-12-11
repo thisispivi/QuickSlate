@@ -1,3 +1,4 @@
+import { limits } from './contracts.js';
 const fence = /^ {0,3}(`{3,}|~{3,})/;
 const heading = /^ {0,3}#{1,6}(?:[ \t]|$)/;
 const tag = /(^|[^\p{L}\p{N}_&/\\#])#([\p{L}\p{N}_][\p{L}\p{N}_/-]*)/gu;
@@ -5,7 +6,7 @@ const ignored =
   /`[^`\n]*`|!?\[[^\]\n]*\]\([^)\n]*\)|<[a-z][\w+.-]*:[^>\s]*>|\b[a-z][\w+.-]*:\/\/\S+/giu;
 
 function clean(name: string) {
-  const trimmed = name.replace(/[/-]+$/u, '').slice(0, 60);
+  const trimmed = name.replace(/[/-]+$/u, '').slice(0, limits.tag);
   return /\p{L}/u.test(trimmed) ? trimmed : '';
 }
 
@@ -50,7 +51,7 @@ export function syncInlineTags(before: string, after: string, tags: string[]): s
   );
   for (const name of current)
     if (!next.some((existing) => existing.toLowerCase() === name.toLowerCase())) next.push(name);
-  const result = next.slice(0, 50);
+  const result = next.slice(0, limits.tags);
   return result.length === tags.length && result.every((name, index) => name === tags[index])
     ? tags
     : result;

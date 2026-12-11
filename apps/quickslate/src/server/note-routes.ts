@@ -7,7 +7,7 @@ import type { Config } from './config.js';
 import type { Database } from './db.js';
 import { transaction, withBackupLock } from './db.js';
 import { noteColumns, summaryColumns, HttpError } from './rows.js';
-import { saveNoteSchema, uuid, noteSortSchema } from '../shared/contracts.js';
+import { limits, saveNoteSchema, uuid, noteSortSchema } from '../shared/contracts.js';
 import type { Revision } from '../shared/contracts.js';
 import { getNote, saveNote } from './note-service.js';
 
@@ -73,7 +73,9 @@ export function noteRoutes(app: FastifyInstance, db: Database, config: Config) {
         view: z.enum(['inbox', 'all', 'pinned', 'recent', 'archive', 'trash']).default('all'),
         q: z.string().max(500).default(''),
         folder: uuid.optional(),
-        tag: z.union([z.string().max(60), z.array(z.string().max(60)).max(10)]).optional(),
+        tag: z
+          .union([z.string().max(limits.tag), z.array(z.string().max(limits.tag)).max(10)])
+          .optional(),
         scope: z.enum(['all', 'view']).default('all'),
         sort: noteSortSchema.default('modified'),
         offset: z.coerce.number().int().min(0).max(1_000_000).default(0),

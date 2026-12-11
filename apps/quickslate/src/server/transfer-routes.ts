@@ -19,6 +19,7 @@ import {
 import { transaction } from './db.js';
 import { keepNotes } from './keep-import.js';
 import { noteColumns, folderColumns, attachmentColumns, HttpError } from './rows.js';
+import { limits } from '../shared/contracts.js';
 
 const MAX_ARCHIVE_BYTES = 250 * 1024 * 1024;
 const safeName = (name: string) =>
@@ -322,7 +323,7 @@ export function transferRoutes(app: FastifyInstance, db: Database, config: Confi
               id = randomUUID();
               await client.query(
                 'INSERT INTO folders(id,user_id,name,parent_id) VALUES($1,$2,$3,$4)',
-                [id, request.userId, part.slice(0, 100), parent],
+                [id, request.userId, part.slice(0, limits.folderName), parent],
               );
               folderIds.set(prefix, id);
             }
@@ -333,7 +334,7 @@ export function transferRoutes(app: FastifyInstance, db: Database, config: Confi
             [
               randomUUID(),
               request.userId,
-              filename.replace(/\.md$/i, '').slice(0, 300),
+              filename.replace(/\.md$/i, '').slice(0, limits.title),
               strFromU8(bytes),
               parent,
             ],
