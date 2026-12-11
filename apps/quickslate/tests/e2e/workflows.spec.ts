@@ -902,13 +902,27 @@ test('back and forward move between notes and views, and changes can be undone',
   await page.locator('#note-search').fill(word);
   const list = page.getByRole('listbox', { name: 'Inbox' });
   await expect(list.getByRole('option')).toHaveCount(2);
-  await page.getByRole('button', { name: 'Select notes', exact: true }).click();
+  const selectNotes = page.getByRole('button', { name: 'Select notes', exact: true });
+  await selectNotes.click();
+  await expect(selectNotes).toHaveAttribute('aria-pressed', 'true');
+  await expect(
+    page.getByRole('button', { name: 'Move selected notes to Trash', exact: true }),
+  ).toBeDisabled();
+  await page.getByRole('button', { name: 'Select all', exact: true }).click();
+  await expect(page.locator('.list-caption > span').first()).toHaveText('2 selected');
+  await page.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await expect(selectNotes).toHaveAttribute('aria-pressed', 'false');
+  await expect(page.locator('.note-checkbox')).toHaveCount(0);
+  await selectNotes.click();
+  await list.getByRole('option').first().click();
   await page.getByRole('button', { name: 'Move selected notes to Trash', exact: true }).click();
   await expect(toast).toContainText('1 note moved to Trash');
   await expect(list.getByRole('option')).toHaveCount(1);
   await toast.getByRole('button', { name: 'Undo', exact: true }).click();
   await expect(list.getByRole('option')).toHaveCount(2);
-  await page.getByRole('button', { name: 'Select notes', exact: true }).click();
+  await expect(selectNotes).toHaveAttribute('aria-pressed', 'false');
+  await selectNotes.click();
+  await list.getByRole('option').first().click();
   await page.getByRole('button', { name: 'Archive selected notes', exact: true }).click();
   await expect(toast).toContainText('1 note archived');
   await toast.getByRole('button', { name: 'Undo', exact: true }).click();
@@ -1637,4 +1651,49 @@ test('several tags filter the list as removable chips, with search and rows show
   await page.getByRole('searchbox', { name: 'Search notes' }).fill(`tag:${word}d`);
   await expect(rows).toHaveCount(1);
   await expect(rows.first()).toContainText(`Both ${word}`);
+});
+
+test('settings keep their size across tabs, the toolbar stays on one row and an H1 is not repeated as the title', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1024, height: 700 });
+  await login(page);
+  await newMarkdownNote(page, '', `# Meeting ${Date.now()}\n\nBody`);
+  await expect(page.getByLabel('Give it a title, if you like')).toHaveAttribute(
+    'placeholder',
+    'Give it a title, if you like',
+  );
+  await page.getByRole('button', { name: 'Visual', exact: true }).click();
+  const toolbar = page.locator('.editor-panel [role="toolbar"]').first();
+  for (const width of [1024, 800]) {
+    await page.setViewportSize({ width, height: 700 });
+    const height = (await toolbar.boundingBox())?.height ?? 0;
+    expect(height).toBeGreaterThan(30);
+    expect(height).toBeLessThan(50);
+  }
+  await page.setViewportSize({ width: 1024, height: 700 });
+  await page.getByRole('button', { name: 'Settings' }).click();
+  const dialog = page.locator('dialog[open]');
+  const boxes = [];
+  for (const tab of ['Appearance', 'Your data', 'Account']) {
+    await page.getByRole('tab', { name: tab }).click();
+    await expect(page.getByRole('tab', { name: tab })).toHaveAttribute('aria-selected', 'true');
+    boxes.push(await dialog.boundingBox());
+  }
+  expect(new Set(boxes.map((box) => JSON.stringify(box))).size).toBe(1);
+  await page.getByRole('tab', { name: 'Appearance' }).click();
+  await page.getByRole('combobox', { name: 'Language' }).click();
+  await page.getByRole('option', { name: 'Italiano' }).click();
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Seleziona note', exact: true }).click();
+  const actions = page.locator('.bulk-actions > button');
+  const tops = await actions.evaluateAll((items) =>
+    items.map((item) => Math.round(item.getBoundingClientRect().top)),
+  );
+  expect(new Set(tops).size).toBe(1);
+  await page.getByRole('button', { name: 'Annulla', exact: true }).click();
+  await page.getByRole('button', { name: 'Impostazioni' }).click();
+  await page.getByRole('combobox', { name: 'Lingua' }).click();
+  await page.getByRole('option', { name: 'English' }).click();
+  await page.keyboard.press('Escape');
 });

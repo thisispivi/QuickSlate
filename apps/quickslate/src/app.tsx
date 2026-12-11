@@ -1154,6 +1154,7 @@ function Workspace({
             .catch((error: unknown) => notify(t(errorKey(error)), undefined, 'error'));
         }}
         selected={selected}
+        onSelectAll={(ids) => setSelected(new Set(ids))}
         onSelect={(id) =>
           setSelected((previous) => {
             const next = new Set(previous);

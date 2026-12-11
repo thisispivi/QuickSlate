@@ -12,12 +12,12 @@ export function Dialog({
   title,
   children,
   onClose,
-  wide = false,
+  size = 'md',
 }: {
   title: string;
   children: ReactNode;
   onClose: () => void;
-  wide?: boolean;
+  size?: 'sm' | 'md' | 'lg';
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
@@ -53,7 +53,7 @@ export function Dialog({
     <dialog
       ref={ref}
       aria-labelledby={titleId}
-      className={wide ? 'dialog dialog-wide' : 'dialog'}
+      className={`dialog dialog-${size}`}
       onClick={(event) => {
         const box = event.currentTarget.getBoundingClientRect();
         const outside =

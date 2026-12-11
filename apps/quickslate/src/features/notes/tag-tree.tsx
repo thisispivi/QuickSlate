@@ -300,7 +300,9 @@ export function TagTree({
                     ) : (
                       <HashIcon />
                     )}
-                    <span className="tag-label">{node.label}</span>
+                    <span className="tag-label" title={node.path}>
+                      {node.label}
+                    </span>
                     <span className="tag-count" aria-hidden>
                       {new Intl.NumberFormat(locale).format(node.total)}
                     </span>
