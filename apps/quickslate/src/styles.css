@@ -804,6 +804,11 @@
     background: var(--accent-soft);
     border: 1px solid transparent;
   }
+  .tag-filters {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
   .scope-chip svg {
     flex: none;
     width: 12px;
@@ -929,10 +934,24 @@
     width: 11px;
     height: 11px;
   }
-  .note-tags {
+  .note-row-meta time {
+    flex: none;
+    white-space: nowrap;
+  }
+  .note-row-meta .note-tags {
     display: flex;
+    flex-wrap: nowrap;
     gap: 10px;
     min-width: 0;
+    overflow: hidden;
+  }
+  .note-row-meta .note-tags > span {
+    flex: 0 1 auto;
+    min-width: 0;
+    white-space: nowrap;
+  }
+  .note-row-meta .note-tags > .note-tags-more {
+    flex: none;
   }
   .breadcrumb {
     flex: 1;
@@ -1097,6 +1116,10 @@
   .layout-grid .note-row-meta {
     flex-wrap: wrap;
     row-gap: 6px;
+  }
+  .layout-grid .note-row-meta .note-tags {
+    flex-wrap: wrap;
+    row-gap: 4px;
   }
   .note-checkbox {
     margin-left: 10px;

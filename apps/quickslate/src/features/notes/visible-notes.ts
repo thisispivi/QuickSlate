@@ -1,6 +1,7 @@
 import { noteTitle, summarise } from '../../shared/contracts';
 import type { Folder, Note, NoteSort, NoteSummary } from '../../shared/contracts';
 import type { Location } from './sidebar';
+import { hasTag } from '../../shared/inline-tags';
 
 const nameOf = (note: NoteSummary) =>
   noteTitle({ ...note, content: note.excerpt }, '').toLocaleLowerCase();
@@ -47,7 +48,7 @@ function belongsTo(
     (!limited || location.view !== 'inbox' || !note.folderId) &&
     (!pinned || Boolean(note.pinnedAt)) &&
     folderMatch &&
-    (!limited || !location.tag || note.tags.includes(location.tag))
+    (location.tags ?? []).every((tag) => hasTag(note.tags, tag))
   );
 }
 

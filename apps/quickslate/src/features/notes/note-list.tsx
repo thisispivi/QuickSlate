@@ -38,6 +38,8 @@ export function NoteList({
   selectedId,
   query,
   onQuery,
+  tags,
+  onTags,
   scope,
   onOpen,
   onTrash,
@@ -68,6 +70,8 @@ export function NoteList({
   selectedId: string | null;
   query: string;
   onQuery: (value: string) => void;
+  tags: string[];
+  onTags: (tags: string[]) => void;
   scope?: { name: string; active: boolean; onChange: (active: boolean) => void };
   onOpen: (id: string, permanent?: boolean) => void;
   onTrash: (id: string) => void;
@@ -261,6 +265,22 @@ export function NoteList({
           onChange={(event) => onQuery(event.target.value)}
         />
       </div>
+      {tags.length > 0 && (
+        <div className="search-scope tag-filters" role="group" aria-label={t('tagFilters')}>
+          {tags.map((tag) => (
+            <button
+              key={tag}
+              className="scope-chip"
+              aria-label={t('removeTagFilter', { name: tag })}
+              onClick={() => onTags(tags.filter((item) => item !== tag))}
+            >
+              <HashIcon aria-hidden />
+              <span>{tag}</span>
+              <XIcon aria-hidden />
+            </button>
+          ))}
+        </div>
+      )}
       {scope && (
         <div className="search-scope">
           {scope.active ? (
@@ -466,12 +486,17 @@ export function NoteList({
                     )}
                   </time>
                   <span className="note-tags">
-                    {(layout === 'list' ? note.tags.slice(0, 1) : note.tags).map((tag) => (
+                    {note.tags.slice(0, 3).map((tag) => (
                       <span key={tag}>
                         <HashIcon />
                         {tag}
                       </span>
                     ))}
+                    {note.tags.length > 3 && (
+                      <span className="note-tags-more" title={note.tags.slice(3).join(', ')}>
+                        +{note.tags.length - 3}
+                      </span>
+                    )}
                   </span>
                 </div>
               </div>

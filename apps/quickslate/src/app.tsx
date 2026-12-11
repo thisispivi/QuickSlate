@@ -49,6 +49,7 @@ import { Dialog } from './components/dialog';
 import { ShortcutsDialog } from './features/notes/shortcuts-dialog';
 import { shortcutFor } from './features/notes/shortcuts';
 import { visibleNotes } from './features/notes/visible-notes';
+import { hasTag } from './shared/inline-tags';
 import { readUrl, urlFor } from './features/notes/url-state';
 import { Tooltip } from './components/tooltip';
 import { OpenTabsButton, TabStrip } from './features/editor/tab-strip';
@@ -329,8 +330,13 @@ function Workspace({
         body: JSON.stringify({ name, replacement }),
       });
       await afterTagChange(result.ids);
-      if (location.tag === name || location.tag?.startsWith(`${name}/`))
-        setLocation({ ...location, tag: `${replacement}${location.tag.slice(name.length)}` });
+      if (location.tags)
+        setLocation({
+          ...location,
+          tags: location.tags.map((tag) =>
+            hasTag([tag], name) ? `${replacement}${tag.slice(name.length)}` : tag,
+          ),
+        });
       notify(t('tagRenamed_other', { count: result.ids.length }));
     } catch (error) {
       notify(t(errorKey(error)), undefined, 'error');
@@ -345,7 +351,8 @@ function Workspace({
         body: JSON.stringify({ name }),
       });
       await afterTagChange(removed.notes.map((note) => note.id));
-      if (location.tag === name) setLocation({ view: 'all' });
+      if (location.tags?.includes(name))
+        setLocation({ ...location, tags: location.tags.filter((tag) => tag !== name) });
       notify(t('tagDeleted', { name }), () => {
         void api('/tags/restore', tagChangeSchema, {
           method: 'POST',
@@ -425,6 +432,15 @@ function Workspace({
     },
     [openNote, t],
   );
+  const filterTags = useCallback((tags: string[]) => {
+    historyMode.current = 'push';
+    setLocation((current) => {
+      const next = { ...current };
+      delete next.tags;
+      return tags.length ? { ...next, tags } : next;
+    });
+    setSelected(new Set());
+  }, []);
   const navigate = useCallback((value: Location) => {
     historyMode.current = 'push';
     setLocation(value);
@@ -509,12 +525,10 @@ function Workspace({
       refresh();
     }
   }, [snapshot.conflicts, notify, refresh, t]);
-  const locationKey = `${location.view}:${location.folder ?? ''}:${location.tag ?? ''}`;
+  const locationKey = `${location.view}:${location.folder ?? ''}`;
   const scopeName = location.folder
     ? data.folders.find((folder) => folder.id === location.folder)?.name
-    : location.tag
-      ? `#${location.tag}`
-      : undefined;
+    : undefined;
   const scoped = Boolean(scopeName) && scopedTo === locationKey;
   const listedParams = useRef('');
   useEffect(() => {
@@ -527,7 +541,7 @@ function Workspace({
       sort: preferences.sort,
     });
     if (location.folder) params.set('folder', location.folder);
-    if (location.tag) params.set('tag', location.tag);
+    for (const tag of location.tags ?? []) params.append('tag', tag);
     const changed = listedParams.current !== String(params);
     listedParams.current = String(params);
     if (changed) setLoading(true);
@@ -789,7 +803,7 @@ function Workspace({
         id: `tag-${tag}`,
         kind: 'tag' as const,
         label: `#${tag}`,
-        run: () => navigate({ view: 'all', tag }),
+        run: () => navigate({ view: 'all', tags: [tag] }),
       })),
       ...(['inbox', 'pinned', 'recent', 'all', 'archive', 'trash'] as const).map((view) => ({
         id: `view-${view}`,
@@ -933,8 +947,8 @@ function Workspace({
     folderTrail.unshift(folder);
   const viewTitle = location.folder
     ? (data.folders.find((folder) => folder.id === location.folder)?.name ?? t('folders'))
-    : location.tag
-      ? `# ${location.tag}`
+    : location.tags?.length
+      ? location.tags.map((tag) => `# ${tag}`).join(', ')
       : t(location.view);
   return (
     <div
@@ -1058,6 +1072,7 @@ function Workspace({
         }
         onSettings={() => setSettings(true)}
         onCommands={() => setCommandsOpen(true)}
+        onFilter={filterTags}
         onHide={() => {
           setMobileNav(false);
           onPreferences({ sidebarHidden: true });
@@ -1100,6 +1115,8 @@ function Workspace({
         selectedId={selectedId}
         query={query}
         onQuery={setQuery}
+        tags={location.tags ?? []}
+        onTags={filterTags}
         scope={
           scopeName && query.trim()
             ? {
@@ -1128,7 +1145,7 @@ function Workspace({
             offset: String(next ?? 0),
           });
           if (location.folder) params.set('folder', location.folder);
-          if (location.tag) params.set('tag', location.tag);
+          for (const tag of location.tags ?? []) params.append('tag', tag);
           void api(`/notes?${params}`, listSchema)
             .then((result) => {
               setRows([...rows, ...result.notes]);

@@ -4,32 +4,33 @@ import type { Location } from './sidebar';
 const urlSchema = z.object({
   view: z.enum(['inbox', 'pinned', 'recent', 'all', 'archive', 'trash']).catch('inbox'),
   folder: z.uuid().optional().catch(undefined),
-  tag: z.string().min(1).max(60).optional().catch(undefined),
+  tags: z.array(z.string().min(1).max(60)).max(10).catch([]),
   note: z.uuid().optional().catch(undefined),
 });
 
-/** Reads the view, folder, tag and open note from a query string, ignoring invalid values. */
+/** Reads the view, folder, tags and open note from a query string, ignoring invalid values. */
 export function readUrl(search: string): { location: Location; note: string | null } {
   const params = new URLSearchParams(search);
-  const { view, folder, tag, note } = urlSchema.parse({
-    view: params.get('view') ?? undefined,
+  const { view, folder, tags, note } = urlSchema.parse({
+    view: params.get('view') ?? (params.has('folder') || params.has('tag') ? 'all' : undefined),
     folder: params.get('folder') ?? undefined,
-    tag: params.get('tag') ?? undefined,
+    tags: params.getAll('tag'),
     note: params.get('note') ?? undefined,
   });
-  const location: Location = folder
-    ? { view: 'all', folder }
-    : tag
-      ? { view: 'all', tag }
-      : { view };
+  const location: Location = {
+    view: folder ? 'all' : view,
+    ...(folder && { folder }),
+    ...(tags.length && { tags }),
+  };
   return { location, note: note ?? null };
 }
 
 export function urlFor(location: Location, note: string | null): string {
   const params = new URLSearchParams();
   if (location.folder) params.set('folder', location.folder);
-  else if (location.tag) params.set('tag', location.tag);
-  else if (location.view !== 'inbox') params.set('view', location.view);
+  for (const tag of location.tags ?? []) params.append('tag', tag);
+  if (location.view !== (location.folder || location.tags?.length ? 'all' : 'inbox'))
+    params.set('view', location.view);
   if (note) params.set('note', note);
   const search = String(params);
   return search ? `/?${search}` : '/';

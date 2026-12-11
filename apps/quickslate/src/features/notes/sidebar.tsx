@@ -23,7 +23,7 @@ export type View = 'inbox' | 'pinned' | 'recent' | 'all' | 'archive' | 'trash';
 export interface Location {
   view: View;
   folder?: string;
-  tag?: string;
+  tags?: string[];
 }
 export const viewIcons = {
   inbox: TrayIcon,
@@ -57,6 +57,7 @@ export function Sidebar({
   onSettings,
   onCommands,
   onHide,
+  onFilter,
 }: {
   inert: boolean;
   location: Location;
@@ -77,9 +78,11 @@ export function Sidebar({
   onSettings: () => void;
   onCommands: () => void;
   onHide: () => void;
+  onFilter: (tags: string[]) => void;
 }) {
   const { t } = useI18n();
-  const active = (view: View) => location.view === view && !location.folder && !location.tag;
+  const active = (view: View) =>
+    location.view === view && !location.folder && !location.tags?.length;
   const drop = (event: React.DragEvent, folderId: string | null) => {
     event.preventDefault();
     event.currentTarget.classList.remove('drop-target');
@@ -136,7 +139,7 @@ export function Sidebar({
           onReorder={onReorderFolder}
           {...noteTree}
         />
-        <TagTree {...tagTree} location={location} onNavigate={onNavigate} />
+        <TagTree {...tagTree} location={location} onNavigate={onNavigate} onFilter={onFilter} />
       </div>
       <div className="sidebar-bottom">
         {(['archive', 'trash'] as const)

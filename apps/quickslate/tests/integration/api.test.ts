@@ -639,6 +639,29 @@ describe.skipIf(!databaseUrl)('real PostgreSQL API', () => {
     expect(linked.rows.map((row) => row.title)).toEqual(['Linked import']);
   });
 
+  it('filters notes by several tags, nested tags included, with folder and search', async () => {
+    const userId = "(SELECT id FROM users WHERE username='tester')";
+    const word = `f${randomUUID().slice(0, 8)}`;
+    const [both, nested, one] = [randomUUID(), randomUUID(), randomUUID()];
+    await db.query(
+      `INSERT INTO notes(id,user_id,content,tags) VALUES($1,${userId},'alpha',$4),($2,${userId},'beta',$5),($3,${userId},'alpha',$6)`,
+      [both, nested, one, [`${word}a`, `${word}b`], [`${word}a/sub`, `${word}b`], [`${word}a`]],
+    );
+    const list = async (query: string) =>
+      (await app.inject({ url: `/api/notes?view=all&${query}`, headers: headers() }))
+        .json<{ notes: { id: string }[] }>()
+        .notes.map((note) => note.id)
+        .sort();
+    expect(await list(`tag=${word}a`)).toEqual([both, nested, one].sort());
+    expect(await list(`tag=${word}a&tag=${word}b`)).toEqual([both, nested].sort());
+    expect(await list(`tag=${word}A&tag=${word}b&q=alpha`)).toEqual([both]);
+    expect(await list(`q=${encodeURIComponent(`tag:${word}a/sub`)}`)).toEqual([nested]);
+    const tooMany = new URLSearchParams(Array.from({ length: 11 }, () => ['tag', 'x']));
+    expect(
+      (await app.inject({ url: `/api/notes?${tooMany}`, headers: headers() })).statusCode,
+    ).toBe(400);
+  });
+
   it('renames, colours, deletes and restores a tag across notes', async () => {
     const userId = "(SELECT id FROM users WHERE username='tester')";
     const word = `t${randomUUID().slice(0, 8)}`;

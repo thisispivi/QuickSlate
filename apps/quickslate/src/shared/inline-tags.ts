@@ -112,3 +112,8 @@ export function renameTag(
     .join('\n');
   return { tags, content };
 }
+
+/** Whether `tags` holds `name` or a tag nested under it, ignoring case. */
+export function hasTag(tags: string[], name: string) {
+  return tags.some((tag) => under(tag, name));
+}
