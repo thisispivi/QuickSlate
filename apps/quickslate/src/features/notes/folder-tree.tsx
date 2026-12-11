@@ -18,7 +18,7 @@ import {
   ArchiveIcon,
   ArrowSquareOutIcon,
 } from '@phosphor-icons/react';
-import { noteTitle } from '../../shared/contracts';
+import { limits, noteTitle } from '../../shared/contracts';
 import { folderNotes } from './tree-notes';
 import type { Folder, Note, NoteSummary } from '../../shared/contracts';
 import { useI18n, errorKey } from '../../i18n/context';
@@ -342,7 +342,7 @@ export function FolderTree({
       <input
         autoFocus
         defaultValue={initial}
-        maxLength={100}
+        maxLength={limits.folderName}
         aria-label={label}
         aria-invalid={error ? true : undefined}
         aria-describedby={error ? 'folder-edit-error' : undefined}

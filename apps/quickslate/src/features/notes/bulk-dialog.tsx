@@ -5,6 +5,7 @@ import { Select } from '../../components/select';
 import { folderOptions } from './folder-options';
 import { useI18n } from '../../i18n/context';
 import type { Folder, NoteFields } from '../../shared/contracts';
+import { limits } from '../../shared/contracts';
 
 export function BulkDialog({
   kind,
@@ -54,7 +55,7 @@ export function BulkDialog({
               ]}
             />
           ) : (
-            <input name="value" required maxLength={60} list="bulk-tags" />
+            <input name="value" required maxLength={limits.tag} list="bulk-tags" />
           )}
         </label>
         <datalist id="bulk-tags">

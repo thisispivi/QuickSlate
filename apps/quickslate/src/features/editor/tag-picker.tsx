@@ -3,9 +3,10 @@ import { HashIcon, XIcon } from '@phosphor-icons/react';
 import { useI18n } from '../../i18n/context';
 import { rankTags, TagMenu } from './tag-menu';
 import type { TagOption } from './tag-menu';
+import { limits } from '../../shared/contracts';
 
 function clean(value: string) {
-  return value.trim().replace(/^#+/, '').trim().slice(0, 60);
+  return value.trim().replace(/^#+/, '').trim().slice(0, limits.tag);
 }
 
 export function TagPicker({
@@ -43,7 +44,7 @@ export function TagPicker({
       const known = Object.keys(counts).find((tag) => tag.toLowerCase() === name.toLowerCase());
       if (!next.some((tag) => tag.toLowerCase() === name.toLowerCase())) next.push(known ?? name);
     }
-    if (next.length !== tags.length) onChange(next.slice(0, 50));
+    if (next.length !== tags.length) onChange(next.slice(0, limits.tags));
     setValue('');
     setActive(-1);
   };

@@ -1,10 +1,10 @@
 import { deleteDB, openDB } from 'idb';
 import type { DBSchema } from 'idb';
 import { z } from 'zod';
-import { noteSchema, saveResultSchema, blankNote } from '../../shared/contracts.js';
-import type { Note, NoteFields, SaveResult } from '../../shared/contracts.js';
-import { api, ApiError } from './api.js';
-import { syncInlineTags } from '../../shared/inline-tags.js';
+import { noteSchema, saveResultSchema, blankNote } from '../../shared/contracts';
+import type { Note, NoteFields, SaveResult } from '../../shared/contracts';
+import { api, ApiError } from './api';
+import { syncInlineTags } from '../../shared/inline-tags';
 
 const draftSchema = z.object({
   key: z.string(),
@@ -340,6 +340,12 @@ export function createDraftStore(userId: string) {
       clearTimeout(timer);
       await sync();
       return drafts.size === 0;
+    },
+    /** Sends every queued draft and throws `pendingChanges` if any is still unsent afterwards. */
+    async flushOrThrow() {
+      clearTimeout(timer);
+      await sync();
+      if (drafts.size) throw new Error('pendingChanges');
     },
     async metadata(key: string) {
       return (await database).get('metadata', key);

@@ -6,6 +6,7 @@ import type { Database } from './db.js';
 import type { Config } from './config.js';
 import { transaction } from './db.js';
 import { HttpError } from './rows.js';
+import { limits } from '../shared/contracts.js';
 
 declare module 'fastify' {
   interface FastifyRequest {
@@ -15,7 +16,7 @@ declare module 'fastify' {
 }
 
 const credentials = z.object({
-  username: z.string().trim().min(1).max(100),
+  username: z.string().trim().min(1).max(limits.username),
   password: z.string().min(12).max(200),
 });
 const passwordOptions = { memoryCost: 19456, timeCost: 2, parallelism: 1 };

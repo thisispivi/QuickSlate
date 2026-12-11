@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import type { FastifyInstance } from 'fastify';
 import type { Database } from './db.js';
 import { transaction } from './db.js';
-import { folderSchema, uuid } from '../shared/contracts.js';
+import { folderSchema, limits, uuid } from '../shared/contracts.js';
 import type { Folder } from '../shared/contracts.js';
 import { folderColumns, HttpError } from './rows.js';
 
@@ -121,7 +121,9 @@ export function organisationRoutes(app: FastifyInstance, db: Database) {
   });
 
   app.post('/api/folders', async (request) => {
-    const { name } = z.object({ name: z.string().trim().min(1).max(100) }).parse(request.body);
+    const { name } = z
+      .object({ name: z.string().trim().min(1).max(limits.folderName) })
+      .parse(request.body);
     const result = await db.query<Folder>(
       `INSERT INTO folders(id,user_id,name) VALUES($1,$2,$3) RETURNING ${folderColumns}`,
       [randomUUID(), request.userId, name],

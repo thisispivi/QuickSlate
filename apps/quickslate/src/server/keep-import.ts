@@ -1,5 +1,6 @@
 import { strFromU8 } from 'fflate';
 import { z } from 'zod';
+import { limits } from '../shared/contracts.js';
 
 const timestamp = z.number().int().positive().optional();
 const keepNoteSchema = z.object({
@@ -69,12 +70,12 @@ export function keepNotes(files: Record<string, Uint8Array>): KeepNote[] {
       .map((attachment) => byName.get(attachment.filePath.split('/').pop()?.toLowerCase() ?? ''))
       .filter((value): value is string => Boolean(value));
     notes.push({
-      title: keep.title.slice(0, 300),
+      title: keep.title.slice(0, limits.title),
       content: [keep.textContent?.trim(), checklist.join('\n')].filter(Boolean).join('\n\n'),
       tags: (keep.labels ?? [])
-        .map((label) => label.name.trim().slice(0, 60))
+        .map((label) => label.name.trim().slice(0, limits.tag))
         .filter(Boolean)
-        .slice(0, 50),
+        .slice(0, limits.tags),
       pinnedAt: keep.isPinned ? updatedAt : null,
       archivedAt: keep.isArchived ? updatedAt : null,
       deletedAt: keep.isTrashed ? updatedAt : null,

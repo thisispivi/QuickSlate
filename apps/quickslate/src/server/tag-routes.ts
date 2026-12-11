@@ -6,10 +6,10 @@ import { transaction } from './db.js';
 import { noteColumns } from './rows.js';
 import { recordRevision } from './note-service.js';
 import { renameTag } from '../shared/inline-tags.js';
-import { tagColourSchema, uuid } from '../shared/contracts.js';
+import { limits, tagColourSchema, uuid } from '../shared/contracts.js';
 import type { Note } from '../shared/contracts.js';
 
-const tagName = z.string().trim().min(1).max(60);
+const tagName = z.string().trim().min(1).max(limits.tag);
 
 async function rewrite(client: PoolClient, userId: string, from: string, to: string | null) {
   const candidates = await client.query<Note>(
@@ -83,7 +83,7 @@ export function tagRoutes(app: FastifyInstance, db: Database) {
             z.strictObject({
               id: uuid,
               version: z.number().int().positive(),
-              tags: z.array(tagName).max(50),
+              tags: z.array(tagName).max(limits.tags),
               content: z.string().max(1_000_000),
             }),
           )
