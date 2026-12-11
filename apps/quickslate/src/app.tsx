@@ -442,6 +442,7 @@ function Workspace({
         id: `note-${note.id}`,
         kind: 'note',
         label: noteTitle({ ...note, content: note.excerpt }, t('untitled')),
+        text: note.excerpt,
         matched: true,
         run: () => void openNote(note.id),
       }));
@@ -655,20 +656,8 @@ function Workspace({
           : { deletedAt: new Date().toISOString() },
       ).catch((error: unknown) => notify(t(errorKey(error)), undefined, 'error'));
   };
-  function focusSearch() {
-    setMobileEditor(false);
-    setPeek(true);
-    setTimeout(() => document.getElementById('note-search')?.focus(), 0);
-  }
   const commandList: Omit<SwitcherItem, 'kind'>[] = [
     { id: 'new', label: t('newNote'), icon: PlusIcon, shortcut: 'newNote', run: create },
-    {
-      id: 'search',
-      icon: MagnifyingGlassIcon,
-      label: t('search'),
-      shortcut: 'search',
-      run: focusSearch,
-    },
     {
       id: 'mode',
       icon: PencilSimpleIcon,
@@ -748,6 +737,7 @@ function Workspace({
       kind,
       label: noteTitle(note, t('untitled')),
       detail: data.folders.find((folder) => folder.id === note.folderId)?.name,
+      text: note.content,
       run: () => void openNote(note.id),
     });
     return [
@@ -811,7 +801,7 @@ function Workspace({
   useGlobalShortcuts({
     commands: () => setCommandsOpen((open) => !open),
     newNote: () => create(),
-    search: focusSearch,
+    search: () => setCommandsOpen(true),
     closeTab: () => tabShortcut('closeTab'),
     nextTab: () => tabShortcut('nextTab'),
     previousTab: () => tabShortcut('previousTab'),
@@ -1218,7 +1208,7 @@ function Workspace({
           <FolderIcon />
           {t('folders')}
         </button>
-        <button onClick={focusSearch}>
+        <button onClick={() => setCommandsOpen(true)}>
           <MagnifyingGlassIcon />
           {t('search')}
         </button>

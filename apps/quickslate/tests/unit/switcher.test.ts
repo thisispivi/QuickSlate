@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { folderPath, rankItems, score } from '../../src/features/notes/switcher';
+import { folderPath, rankItems, score, snippet } from '../../src/features/notes/switcher';
 import type { SwitcherItem } from '../../src/features/notes/switcher';
 
 const item = (kind: SwitcherItem['kind'], label: string, detail?: string): SwitcherItem => ({
@@ -38,6 +38,19 @@ describe('quick switcher', () => {
       'Trash',
       'All notes',
     ]);
+  });
+
+  it('finds notes by their body and quotes the match', () => {
+    const body = {
+      ...item('note', 'Groceries'),
+      text: 'Buy milk.\nThen call the plumber about the sink.',
+    };
+    const results = rankItems('plumber', [body, item('note', 'Holidays')]);
+    expect(results[0]?.items.map((note) => note.label)).toEqual(['Groceries']);
+    expect(snippet('PLUMBER', body.text, 10)).toBe('…call the plumber about the…');
+    expect(snippet('plumber', 'plumber')).toBe('plumber');
+    expect(snippet('absent', body.text)).toBeNull();
+    expect(snippet(' ', body.text)).toBeNull();
   });
 
   it('builds folder paths from parents', () => {

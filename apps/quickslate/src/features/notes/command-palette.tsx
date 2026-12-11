@@ -13,7 +13,7 @@ import { Dialog } from '../../components/dialog';
 import { useI18n } from '../../i18n/context';
 import type { MessageKey } from '../../i18n/messages';
 import { Shortcut } from './shortcut';
-import { rankItems } from './switcher';
+import { rankItems, snippet } from './switcher';
 import type { SwitcherItem, SwitcherKind } from './switcher';
 
 const groups: Record<SwitcherKind, { label: MessageKey; Icon: typeof FileTextIcon }> = {
@@ -59,7 +59,12 @@ export function CommandPalette({
   }, [query, search]);
   const remote = found.query === query ? found.items : [];
   const matched = new Set(remote.map((item) => item.id));
-  const results = rankItems(query, [...items.filter((item) => !matched.has(item.id)), ...remote]);
+  const local = new Set(items.map((item) => item.id));
+  const results = rankItems(query, [
+    ...items.map((item) => (matched.has(item.id) ? { ...item, matched: true } : item)),
+    ...remote.filter((item) => !local.has(item.id)),
+  ]);
+  const text = query.trim();
   const flat = results.flatMap((group) => group.items);
   const current = flat[Math.min(active, flat.length - 1)];
   const run = (item: SwitcherItem) => {
@@ -108,28 +113,34 @@ export function CommandPalette({
               <div className="palette-group" id={`palette-${group.kind}`}>
                 {t(label)}
               </div>
-              {group.items.map(({ icon: Icon = GroupIcon, ...item }) => (
-                <button
-                  id={`command-${item.id}`}
-                  role="option"
-                  tabIndex={-1}
-                  aria-selected={item.id === current?.id}
-                  className={item.id === current?.id ? 'active' : ''}
-                  key={item.id}
-                  onClick={() => run({ ...item, icon: Icon })}
-                >
-                  <Icon className="palette-icon" aria-hidden />
-                  <span className="palette-label">
-                    {item.label}
-                    {item.detail && <small>{item.detail}</small>}
-                  </span>
-                  {item.shortcut ? (
-                    <Shortcut id={item.shortcut} />
-                  ) : (
-                    item.id === current?.id && <ArrowElbowDownLeftIcon />
-                  )}
-                </button>
-              ))}
+              {group.items.map(({ icon: Icon = GroupIcon, ...item }) => {
+                const excerpt = item.text && !/^[>#/]/.test(text) ? snippet(text, item.text) : null;
+                return (
+                  <button
+                    id={`command-${item.id}`}
+                    role="option"
+                    tabIndex={-1}
+                    aria-selected={item.id === current?.id}
+                    className={item.id === current?.id ? 'active' : ''}
+                    key={item.id}
+                    onClick={() => run({ ...item, icon: Icon })}
+                  >
+                    <Icon className="palette-icon" aria-hidden />
+                    <span className="palette-label">
+                      <span className="palette-title">
+                        {item.label}
+                        {item.detail && <small>{item.detail}</small>}
+                      </span>
+                      {excerpt && <small className="palette-snippet">{excerpt}</small>}
+                    </span>
+                    {item.shortcut ? (
+                      <Shortcut id={item.shortcut} />
+                    ) : (
+                      item.id === current?.id && <ArrowElbowDownLeftIcon />
+                    )}
+                  </button>
+                );
+              })}
             </div>
           );
         })}
