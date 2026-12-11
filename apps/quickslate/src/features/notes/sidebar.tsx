@@ -14,8 +14,8 @@ import {
 } from '@phosphor-icons/react';
 import type { Folder } from '../../shared/contracts';
 import { useI18n } from '../../i18n/context';
-import { FolderTree } from './folder-tree';
-import type { TreeNotes } from './folder-tree';
+import { FolderTree, readDrag } from './folder-tree';
+import type { DragKind, TreeNotes } from './folder-tree';
 import { TagTree } from './tag-tree';
 import type { TagTreeProps } from './tag-tree';
 
@@ -74,7 +74,7 @@ export function Sidebar({
   onNewNoteIn: (folderId: string) => void;
   onReorderFolder: (id: string, parentId: string | null, index: number) => Promise<void>;
   noteTree: TreeNotes;
-  onDrop: (kind: string, id: string, folderId: string | null) => void;
+  onDrop: (kind: DragKind, id: string, folderId: string | null) => void;
   onSettings: () => void;
   onCommands: () => void;
   onHide: () => void;
@@ -86,9 +86,8 @@ export function Sidebar({
   const drop = (event: React.DragEvent, folderId: string | null) => {
     event.preventDefault();
     event.currentTarget.classList.remove('drop-target');
-    const payload = event.dataTransfer.getData('application/quickslate');
-    const [kind, id] = payload.split(':');
-    if (kind && id) onDrop(kind, id, folderId);
+    const drag = readDrag(event.dataTransfer);
+    if (drag) onDrop(drag.kind, drag.id, folderId);
   };
   return (
     <aside className="sidebar" inert={inert}>
