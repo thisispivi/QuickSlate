@@ -10,7 +10,8 @@ import {
   preferencesSchema,
 } from '../../src/shared/contracts';
 import { acknowledgeDraft } from '../../src/features/sync/draft-store';
-import { expiredBackups } from '../../scripts/backup';
+import { applicationVersion, expiredBackups } from '../../scripts/backup';
+import pkg from '../../package.json' with { type: 'json' };
 import { unpackArchive } from '../../src/server/transfer-routes';
 import { zipSync, strToU8 } from 'fflate';
 import { translator } from '../../src/i18n/context';
@@ -95,6 +96,9 @@ describe('data safety contracts', () => {
     });
     expect(result.note.id).toBe(conflict.id);
     expect(result.note.content).toBe('local newer');
+  });
+  it('records the running application version in backups', async () => {
+    expect(await applicationVersion()).toBe(pkg.version);
   });
   it('retains unrelated files and recent backups', () => {
     const now = Date.now();

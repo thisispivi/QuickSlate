@@ -2,7 +2,6 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { listSchema } from '../../shared/contracts';
 import type { NoteSummary, Preferences } from '../../shared/contracts';
 import { api } from '../sync/api';
-import type { DraftStore } from '../sync/draft-store';
 import type { Location } from './sidebar';
 
 interface ListScope {
@@ -28,17 +27,16 @@ export function listParams({ location, query, scoped, sort }: ListScope, offset 
 /**
  * The server's note list for a location and search: reloads when either changes (debounced
  * while typing), on `refresh()`, and every 20 seconds while the page is visible, when it also
- * calls `onPoll`. Results are cached in the offline store's metadata.
+ * calls `onPoll`.
  */
 export function useNoteList({
   ready,
-  store,
   onPoll,
   location,
   query,
   scoped,
   sort,
-}: ListScope & { ready: boolean; store: DraftStore; onPoll: () => void }) {
+}: ListScope & { ready: boolean; onPoll: () => void }) {
   const [rows, setRows] = useState<NoteSummary[]>([]);
   const [next, setNext] = useState<number | null>(null);
   const [loading, setLoading] = useState(false);
@@ -63,7 +61,6 @@ export function useNoteList({
             if (!cancelled) {
               setRows(result.notes);
               setNext(result.next);
-              void store.setMetadata(`list:${params}`, result);
             }
           })
           .catch(() => {
@@ -82,7 +79,7 @@ export function useNoteList({
       cancelled = true;
       clearTimeout(timeout);
     };
-  }, [ready, location, query, scoped, sort, refreshCount, store]);
+  }, [ready, location, query, scoped, sort, refreshCount]);
   const poll = useRef(onPoll);
   poll.current = onPoll;
   useEffect(() => {
