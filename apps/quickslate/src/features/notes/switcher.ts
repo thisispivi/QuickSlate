@@ -9,6 +9,7 @@ export interface SwitcherItem {
   kind: SwitcherKind;
   label: string;
   detail?: string;
+  text?: string;
   icon?: ComponentType<{ className?: string }>;
   shortcut?: ShortcutId;
   matched?: boolean;
@@ -60,11 +61,26 @@ export function folderPath(folder: Folder, folders: Folder[]): string {
 }
 
 /**
+ * The part of `text` around the first case-insensitive occurrence of `query`, on one line,
+ * with an ellipsis where it was cut. Null when `query` is empty or absent from `text`.
+ */
+export function snippet(query: string, text: string, radius = 40): string | null {
+  const needle = query.trim().toLocaleLowerCase();
+  const flat = text.replace(/\s+/g, ' ');
+  const index = needle ? flat.toLocaleLowerCase().indexOf(needle) : -1;
+  if (index < 0) return null;
+  const start = Math.max(0, index - radius);
+  const end = Math.min(flat.length, index + needle.length + radius);
+  return `${start > 0 ? '…' : ''}${flat.slice(start, end).trim()}${end < flat.length ? '…' : ''}`;
+}
+
+/**
  * Filters and orders switcher items for a query. A leading `>`, `#` or `/` limits results to
  * actions, tags or folders. Without a query only recent notes, views and actions are listed;
  * with one, recent notes give way to note, folder and tag results. Each group is sorted by score and
  * `limit` caps every group. Items marked `matched` were found by the server, for example in
- * the note body, and stay listed after the items whose label matches.
+ * the note body, and items whose `text` contains the query, stay listed after the items whose
+ * label matches.
  */
 export function rankItems(query: string, items: SwitcherItem[], limit = 8): SwitcherGroup[] {
   const only = prefixes[query.charAt(0)];
@@ -83,7 +99,9 @@ export function rankItems(query: string, items: SwitcherItem[], limit = 8): Swit
         .filter((item) => item.kind === kind)
         .map((item) => ({
           item,
-          rank: score(text, `${item.label} ${item.detail ?? ''}`) ?? (item.matched ? -1 : null),
+          rank:
+            score(text, `${item.label} ${item.detail ?? ''}`) ??
+            (item.matched || (item.text !== undefined && snippet(text, item.text)) ? -1 : null),
         }))
         .filter((entry): entry is { item: SwitcherItem; rank: number } => entry.rank !== null)
         .sort((a, b) => b.rank - a.rank)

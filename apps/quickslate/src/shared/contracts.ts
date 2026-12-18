@@ -97,6 +97,7 @@ export const preferencesSchema = z.object({
   treeNotes: z.boolean().catch(true).default(true),
   tagSort: z.enum(['name', 'count']).catch('name').default('name'),
   tagsCollapsed: z.boolean().catch(false).default(false),
+  shortcuts: z.record(z.string().max(40), z.string().max(40)).catch({}).default({}),
   tabs: z
     .object({
       open: z.array(uuid).max(50),

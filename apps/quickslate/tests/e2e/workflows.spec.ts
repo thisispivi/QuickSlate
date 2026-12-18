@@ -35,6 +35,12 @@ async function login(page: Page) {
   cookies = await page.context().cookies();
 }
 
+async function showList(page: Page) {
+  const list = page.locator('.note-list-panel');
+  if (!(await list.isVisible())) await page.locator('.list-tab[aria-pressed="false"]').click();
+  await expect(list).toBeVisible();
+}
+
 async function newMarkdownNote(page: Page, title: string, content: string) {
   await page.locator('.new-note').click();
   await page.getByRole('button', { name: 'Markdown', exact: true }).click();
@@ -51,6 +57,7 @@ test('capture, reload, search, organise, revision, archive and Trash', async ({ 
   await expect(pin).not.toHaveAttribute('title');
   await pin.hover();
   await expect(page.getByRole('tooltip')).toHaveText('Pin note');
+  await showList(page);
   await page.locator('.search-field').hover();
   await expect(page.getByRole('tooltip')).toHaveText('Search words, folder:name or tag:name');
   await page.reload();
@@ -105,12 +112,14 @@ test('capture, reload, search, organise, revision, archive and Trash', async ({ 
     .getByRole('button', { name: 'Archive', exact: true })
     .click();
   await expect(page.locator('.note-row-title').filter({ hasText: title })).toBeVisible();
+  await page.locator('.note-row').filter({ hasText: title }).locator('.note-row-content').click();
   await page.getByRole('button', { name: 'Restore', exact: true }).click();
   await page.getByRole('button', { name: 'More actions' }).click();
   await page.getByRole('menuitem', { name: 'Move to Trash' }).click();
   await expect(page.locator('.sync-state')).toHaveText('Saved');
   await page.locator('.sidebar-bottom').getByRole('button', { name: 'Trash', exact: true }).click();
   await expect(page.locator('.note-row-title').filter({ hasText: title })).toBeVisible();
+  await page.locator('.note-row').filter({ hasText: title }).locator('.note-row-content').click();
   await page.getByRole('button', { name: 'More actions' }).click();
   await page.getByRole('menuitem', { name: 'Delete permanently' }).click();
   await expect(page.getByRole('dialog')).toBeVisible();
@@ -295,7 +304,7 @@ test('wide tables stay readable and scroll within the editor', async ({ page }) 
   await expect(columnMenu.locator("[class*='popoverArrow']")).toHaveCSS('display', 'none');
   await page.keyboard.press('Escape');
   await page.keyboard.press('Control+k');
-  await page.getByRole('combobox', { name: /^Find notes/ }).fill('>theme');
+  await page.getByRole('combobox', { name: /^Search notes/ }).fill('>theme');
   await page.keyboard.press('Enter');
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
   await wrapper.locator("thead button[class*='tableColumnEditorTrigger']").first().click();
@@ -402,7 +411,7 @@ test('desktop and mobile visual review, dark theme, Italian and commands', async
   await page.screenshot({ path: 'test-results/desktop-light.png', fullPage: true });
   await page.keyboard.press('Control+k');
   await expect(page.getByRole('dialog')).toBeVisible();
-  await page.getByRole('combobox', { name: /^Find notes/ }).fill('>theme');
+  await page.getByRole('combobox', { name: /^Search notes/ }).fill('>theme');
   await page.keyboard.press('Enter');
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
   await page.screenshot({ path: 'test-results/desktop-dark.png', fullPage: true });
@@ -432,9 +441,9 @@ test('desktop and mobile visual review, dark theme, Italian and commands', async
 test('dialogs focus their first field and return focus to the opener', async ({ page }) => {
   await login(page);
   await page.keyboard.press('Control+k');
-  await expect(page.getByRole('combobox', { name: /^Find notes/ })).toBeFocused();
+  await expect(page.getByRole('combobox', { name: /^Search notes/ })).toBeFocused();
   await page.keyboard.type('theme');
-  await expect(page.getByRole('combobox', { name: /^Find notes/ })).toHaveValue('theme');
+  await expect(page.getByRole('combobox', { name: /^Search notes/ })).toHaveValue('theme');
   await page.keyboard.press('Escape');
   await expect(page.getByRole('dialog')).toHaveCount(0);
   const newFolderButton = page.getByRole('button', { name: 'New folder', exact: true });
@@ -509,7 +518,7 @@ test('current views, toggles and messages are exposed to assistive technology', 
   await expect(region).toHaveRole('status');
   await expect(region).toBeEmpty();
   await page.keyboard.press('Control+k');
-  await page.getByRole('combobox', { name: /^Find notes/ }).fill('>Move to Trash');
+  await page.getByRole('combobox', { name: /^Search notes/ }).fill('>Move to Trash');
   await page.keyboard.press('Enter');
   await expect(region).toContainText('Note moved to Trash');
 });
@@ -621,7 +630,7 @@ test('shortcuts work from the editor, the list and the page, and hints match the
   const visual = page.locator('.mdxeditor [contenteditable="true"]');
   await visual.click();
   await page.keyboard.press('Control+k');
-  const palette = page.getByRole('combobox', { name: /^Find notes/ });
+  const palette = page.getByRole('combobox', { name: /^Search notes/ });
   await expect(palette).toBeVisible();
   await expect(page.getByRole('option', { name: /New note\s*Alt N/ })).toBeVisible();
   await page.keyboard.press('Escape');
@@ -640,9 +649,10 @@ test('shortcuts work from the editor, the list and the page, and hints match the
   await source.press('Alt+n');
   await expect(rows).toHaveCount(before + 1);
   await expect(source).toHaveValue('');
-  await page.locator('.note-list-panel').click({ position: { x: 5, y: 5 } });
+  await showList(page);
+  await page.locator('.note-list-panel .list-heading').click({ position: { x: 5, y: 5 } });
   await page.keyboard.press('/');
-  await expect(page.locator('#note-search')).toBeFocused();
+  await expect(palette).toBeFocused();
   await page.keyboard.press('Escape');
   await page.locator('body').click({ position: { x: 1, y: 1 } });
   await page.keyboard.press('Shift+?');
@@ -666,8 +676,8 @@ test('search finds filed notes from any view and can be limited to a folder', as
   await page.locator('.main-navigation').getByRole('button', { name: 'Inbox' }).click();
   const list = page.locator('.note-list-panel');
   await page.locator('#note-search').fill(word);
-  await expect(list.getByText(filed)).toBeVisible();
-  await expect(list.getByText(`Loose ${word}`)).toBeVisible();
+  await expect(list.getByRole('listbox').getByText(filed)).toBeVisible();
+  await expect(list.getByRole('listbox').getByText(`Loose ${word}`)).toBeVisible();
   await expect(list.locator('.search-scope')).toHaveCount(0);
   await page.locator('#note-search').fill('');
   await page
@@ -675,16 +685,16 @@ test('search finds filed notes from any view and can be limited to a folder', as
     .getByRole('treeitem', { name: folderName, exact: true })
     .click();
   await page.locator('#note-search').fill(word);
-  await expect(list.getByText(`Loose ${word}`)).toBeVisible();
+  await expect(list.getByRole('listbox').getByText(`Loose ${word}`)).toBeVisible();
   await list.getByRole('button', { name: `Only in ${folderName}` }).click();
-  await expect(list.getByText(`Loose ${word}`)).toBeHidden();
-  await expect(list.getByText(filed)).toBeVisible();
+  await expect(list.getByRole('listbox').getByText(`Loose ${word}`)).toBeHidden();
+  await expect(list.getByRole('listbox').getByText(filed)).toBeVisible();
   await page.locator('#note-search').fill(`${word} nothing-here`);
   await expect(list.getByText(`Nothing in ${folderName} matches.`)).toBeVisible();
   await list.getByRole('button', { name: 'Search all notes', exact: true }).click();
   await expect(list.getByRole('button', { name: `Only in ${folderName}` })).toBeVisible();
   await page.locator('#note-search').fill(word);
-  await expect(list.getByText(`Loose ${word}`)).toBeVisible();
+  await expect(list.getByRole('listbox').getByText(`Loose ${word}`)).toBeVisible();
 });
 
 test('visual typing never writes whitespace entities into the Markdown', async ({ page }) => {
@@ -813,6 +823,7 @@ test('keyboard users reach every area quickly and assistive technology hears nam
     page.locator('.markdown-editor, .prose-editor, .empty-editor .primary').first(),
   ).toBeFocused();
   expect(presses).toBeLessThanOrEqual(10);
+  await showList(page);
   await page.locator('#note-search').fill(word);
   await expect(list.getByRole('option')).toHaveCount(3);
   await list.getByRole('option').first().focus();
@@ -825,6 +836,7 @@ test('keyboard users reach every area quickly and assistive technology hears nam
   await expect(list.getByRole('option', { name: `Beta ${word}` })).toBeFocused();
   await page.keyboard.press('Enter');
   await expect(page.getByLabel('Give it a title, if you like')).toHaveValue(`Beta ${word}`);
+  await showList(page);
   await list.getByRole('option', { name: `Beta ${word}` }).focus();
   await page.keyboard.press('Delete');
   await expect(list.getByRole('option')).toHaveCount(2);
@@ -899,6 +911,7 @@ test('back and forward move between notes and views, and changes can be undone',
   await expect(toast).toBeVisible();
   await toast.getByRole('button', { name: 'Undo', exact: true }).click();
   await expect(toast).toBeHidden();
+  await showList(page);
   await page.locator('#note-search').fill(word);
   const list = page.getByRole('listbox', { name: 'Inbox' });
   await expect(list.getByRole('option')).toHaveCount(2);
@@ -992,6 +1005,7 @@ test('motion stays quiet: no list replay, delayed tooltips, an editor skeleton w
   await expect(page.locator('.list-heading h1')).toHaveText('All notes');
   await expect(page.locator('.note-row').first()).toBeVisible();
   expect(await rowAnimations()).toBe(0);
+  await page.locator('.note-list-panel').getByRole('tab').first().click();
   const history = page.getByRole('button', { name: 'Version history', exact: true });
   await page.mouse.move(0, 0);
   await page.waitForTimeout(500);
@@ -1008,7 +1022,7 @@ test('motion stays quiet: no list replay, delayed tooltips, an editor skeleton w
   await expect(page.locator('.list-heading h1')).toHaveText('Inbox');
   await expect(page.locator('.loading-state')).toHaveCount(0);
   await page.locator('.new-note').click();
-  await expect(page.locator('.note-row.is-new').first()).toBeVisible();
+  await expect(page.locator('.note-row.is-new')).toHaveCount(1);
   expect(await page.evaluate(() => document.getAnimations().length)).toBe(0);
 });
 
@@ -1018,7 +1032,7 @@ test('the quick switcher opens notes, folders, tags and views by name', async ({
 }) => {
   await login(page);
   const word = `switch${Date.now()}`;
-  const palette = page.getByRole('combobox', { name: /^Find notes/ });
+  const palette = page.getByRole('combobox', { name: /^Search notes/ });
   const open = async (query: string) => {
     await page.keyboard.press('Control+k');
     await palette.fill(query);
@@ -1086,7 +1100,7 @@ test('menus, commands and settings carry decorative icons next to their labels',
   await expect(page.getByRole('menuitem', { name: 'Duplicate note', exact: true })).toBeVisible();
   await page.keyboard.press('Escape');
   await page.keyboard.press('Control+k');
-  await page.getByRole('combobox', { name: /^Find notes/ }).fill('>');
+  await page.getByRole('combobox', { name: /^Search notes/ }).fill('>');
   await expect(page.getByRole('dialog').getByRole('option').first()).toBeVisible();
   for (const option of await page.getByRole('dialog').getByRole('option').all()) {
     await expect(option.locator('svg.palette-icon')).toHaveCount(1);
@@ -1098,6 +1112,7 @@ test('menus, commands and settings carry decorative icons next to their labels',
   }
   await expect(page.getByRole('tab', { name: 'Appearance', exact: true })).toBeVisible();
   await page.keyboard.press('Escape');
+  await showList(page);
   await page.getByRole('button', { name: 'Select notes' }).click();
   const move = page.getByRole('button', { name: 'Move selected notes', exact: true });
   await expect(move).toBeVisible();
@@ -1212,10 +1227,12 @@ test('folder contents show a breadcrumb, subfolders, layouts and sorting', async
   await page.getByLabel('Folder name').press('Enter');
   await tree.getByRole('treeitem', { name: parent }).click();
   for (const title of [`Beta ${word}`, `Alpha ${word}`]) {
+    await showList(page);
     await page.getByRole('button', { name: 'New note', exact: true }).first().click();
     await page.getByLabel('Give it a title, if you like').fill(title);
     await expect(page.locator('.sync-state')).toHaveText('Saved');
   }
+  await showList(page);
   const crumbs = page.getByRole('navigation', { name: 'Folder path' });
   await expect(crumbs.getByRole('heading', { name: parent })).toHaveAttribute(
     'aria-current',
@@ -1252,6 +1269,8 @@ test('folder contents show a breadcrumb, subfolders, layouts and sorting', async
   );
   await expect(page.locator('.details-header')).toBeVisible();
   await page.reload();
+  await expect(page.getByLabel('Give it a title, if you like')).toBeVisible();
+  await showList(page);
   await expect(page.locator('.details-header')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Sort: Name' })).toBeVisible();
   await page.getByRole('button', { name: 'Grid', exact: true }).click();
@@ -1318,7 +1337,7 @@ test('notes show inside the folder tree and open without changing the list', asy
   await page.keyboard.press('ArrowLeft');
   await expect(item(`Renamed ${word}`)).toHaveCount(0);
   await page.keyboard.press('Control+k');
-  await page.getByRole('combobox', { name: /^Find notes/ }).fill(`Renamed ${word}`);
+  await page.getByRole('combobox', { name: /^Search notes/ }).fill(`Renamed ${word}`);
   await page.keyboard.press('Enter');
   await expect(item(`Renamed ${word}`)).toHaveAttribute('aria-selected', 'true');
   await expect(item(`Shelf ${word}`)).toHaveAttribute('aria-expanded', 'true');
@@ -1354,13 +1373,16 @@ test('notes open in tabs with preview, pin, close and reload', async ({ page, co
 
   const row = (name: string) =>
     page.locator('.note-list-panel').getByRole('option', { name: new RegExp(`^${name} ${word}`) });
+  await showList(page);
   await row('Gamma').click();
   await expect(tab('Gamma')).toHaveClass(/\bpreview\b/);
+  await showList(page);
   await row('Delta').click();
   await expect(tab('Gamma')).toHaveCount(0);
   await expect(tab('Delta')).toHaveClass(/\bpreview\b/);
-  await row('Delta').dblclick();
+  await tab('Delta').dblclick();
   await expect(tab('Delta')).not.toHaveClass(/\bpreview\b/);
+  await showList(page);
   await row('Gamma').click();
   await title.fill(`Gamma ${word}`);
   await title.press('End');
@@ -1432,13 +1454,12 @@ test('compact mode reveals navigation from the edge and split view shows two not
   await page.mouse.move(700, 400);
   await page.mouse.move(3, 400);
   await expect(sidebar).toBeVisible();
-  await expect(page.locator('.note-list-panel')).toBeVisible();
   await page.mouse.move(1100, 400);
   await expect(sidebar).toBeHidden();
   await page.locator('main.editor-panel').click({ position: { x: 600, y: 400 } });
   await page.keyboard.press('Escape');
   await page.locator('body').press('/');
-  await expect(page.locator('#note-search')).toBeFocused();
+  await expect(page.getByRole('combobox', { name: /^Search notes/ })).toBeFocused();
   await page.keyboard.press('Escape');
   await page.getByRole('button', { name: 'Exit compact mode', exact: true }).click();
   await expect(sidebar).toBeVisible();
@@ -1642,6 +1663,8 @@ test('several tags filter the list as removable chips, with search and rows show
   await expect(filters.getByRole('button')).toHaveText([`${word}a`, `${word}b`]);
   await expect(page).toHaveURL(new RegExp(`tag=${word}a&tag=${word}b`));
   await page.reload();
+  await expect(page.getByLabel('Give it a title, if you like')).toHaveValue(`Only ${word}`);
+  await showList(page);
   await expect(filters.getByRole('button')).toHaveCount(2);
   await expect(rows).toHaveCount(1);
   await filters.getByRole('button', { name: `Remove filter #${word}a` }).click();
@@ -1685,6 +1708,7 @@ test('settings keep their size across tabs, the toolbar stays on one row and an 
   await page.getByRole('combobox', { name: 'Language' }).click();
   await page.getByRole('option', { name: 'Italiano' }).click();
   await page.keyboard.press('Escape');
+  await showList(page);
   await page.getByRole('button', { name: 'Seleziona note', exact: true }).click();
   const actions = page.locator('.bulk-actions > button');
   const tops = await actions.evaluateAll((items) =>
@@ -1752,7 +1776,8 @@ test.describe('on a touch phone', () => {
     expect(page.url()).not.toContain('note=');
     expect(await tooSmall('.note-list-panel')).toEqual([]);
     await page.locator('.mobile-bottom').getByRole('button', { name: 'Search' }).click();
-    await expect(page.locator('#note-search')).toBeFocused();
+    await expect(page.getByRole('combobox', { name: /^Search notes/ })).toBeFocused();
+    await page.keyboard.press('Escape');
 
     await page.getByRole('button', { name: 'Open navigation' }).click();
     await expect(page.locator('.sidebar kbd:visible, .commands-button:visible')).toHaveCount(0);

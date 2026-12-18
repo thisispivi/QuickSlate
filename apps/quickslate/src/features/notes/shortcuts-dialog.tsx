@@ -1,8 +1,7 @@
 import { Dialog } from '../../components/dialog';
 import { useI18n } from '../../i18n/context';
 import type { MessageKey } from '../../i18n/messages';
-import type { ShortcutId } from './shortcuts';
-import { shortcutKeys, shortcuts } from './shortcuts';
+import { ShortcutEditor } from './shortcut-editor';
 
 const operators: [string, MessageKey][] = [
   ['folder:', 'operatorFolder'],
@@ -14,21 +13,20 @@ const operators: [string, MessageKey][] = [
   ['is:trash', 'operatorTrash'],
 ];
 
-export function ShortcutsDialog({ onClose }: { onClose: () => void }) {
+export function ShortcutsDialog({
+  custom,
+  onChange,
+  onClose,
+}: {
+  custom: Record<string, string>;
+  onChange: (custom: Record<string, string>) => void;
+  onClose: () => void;
+}) {
   const { t } = useI18n();
   return (
     <Dialog title={t('shortcuts')} onClose={onClose}>
       <p>{t('shortcutHint')}</p>
-      <dl className="shortcut-list">
-        {(Object.keys(shortcuts) as ShortcutId[]).map((id) => (
-          <div key={id}>
-            <dt>{t(shortcuts[id].label)}</dt>
-            <dd>
-              <kbd>{shortcutKeys(id)}</kbd>
-            </dd>
-          </div>
-        ))}
-      </dl>
+      <ShortcutEditor custom={custom} onChange={onChange} />
       <h3>{t('searchOperators')}</h3>
       <dl className="shortcut-list">
         {operators.map(([operator, label]) => (

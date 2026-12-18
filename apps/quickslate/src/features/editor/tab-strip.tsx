@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import type { KeyboardEvent, MouseEvent } from 'react';
+import type { ComponentType, KeyboardEvent, MouseEvent } from 'react';
 import {
   CaretDownIcon,
   CopyIcon,
@@ -35,6 +35,12 @@ export interface TabStripProps {
   onReveal: (id: string) => void;
   onDragTab: (id: string | null) => void;
   onSplit?: (id: string) => void;
+  list?: {
+    label: string;
+    icon: ComponentType<{ className?: string; 'aria-hidden'?: boolean }>;
+    active: boolean;
+    onShow: () => void;
+  };
 }
 
 interface Menu {
@@ -160,8 +166,20 @@ export function TabStrip(props: TabStripProps) {
     event.stopPropagation();
     onClose([id]);
   };
+  const Icon = props.list?.icon;
   return (
     <div className="tab-strip">
+      {props.list && Icon && (
+        <button
+          className="list-tab"
+          aria-pressed={props.list.active}
+          title={props.list.label}
+          onClick={props.list.onShow}
+        >
+          <Icon aria-hidden />
+          <span>{props.list.label}</span>
+        </button>
+      )}
       <div
         ref={list}
         className="tab-list"

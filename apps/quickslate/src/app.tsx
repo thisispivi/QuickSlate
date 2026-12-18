@@ -1,4 +1,12 @@
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import {
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react';
 import { z } from 'zod';
 import {
   PlusIcon,
@@ -49,6 +57,7 @@ import { DeleteForeverDialog } from './features/notes/delete-forever-dialog';
 import { Dialog } from './components/dialog';
 import { ShortcutsDialog } from './features/notes/shortcuts-dialog';
 import { useGlobalShortcuts } from './features/notes/use-global-shortcuts';
+import { ShortcutContext, resolveBindings } from './features/notes/shortcuts';
 import { useNoteList } from './features/notes/use-note-list';
 import { visibleNotes } from './features/notes/visible-notes';
 import { hasTag } from './shared/inline-tags';
@@ -136,36 +145,39 @@ export default function App() {
     document.documentElement.dataset.theme = theme;
     document.documentElement.lang = preferences.locale;
   }, [theme, preferences.locale]);
+  const bindings = useMemo(() => resolveBindings(preferences.shortcuts), [preferences.shortcuts]);
   return (
     <LocaleContext.Provider value={preferences.locale}>
-      <Tooltip />
-      {bootstrap ? (
-        <Workspace
-          key={bootstrap.user.id}
-          initial={bootstrap}
-          preferences={preferences}
-          dark={theme === 'dark'}
-          onPreferences={onPreferences}
-          onLoggedOut={() => {
-            setBootstrap(null);
-            setAuth('login');
-          }}
-        />
-      ) : auth === 'setup' || auth === 'login' ? (
-        <Login
-          setup={auth === 'setup'}
-          onLogin={() => {
-            void load();
-          }}
-        />
-      ) : (
-        <ConnectionScreen
-          offline={auth === 'offline'}
-          retry={() => {
-            void load();
-          }}
-        />
-      )}
+      <ShortcutContext.Provider value={bindings}>
+        <Tooltip />
+        {bootstrap ? (
+          <Workspace
+            key={bootstrap.user.id}
+            initial={bootstrap}
+            preferences={preferences}
+            dark={theme === 'dark'}
+            onPreferences={onPreferences}
+            onLoggedOut={() => {
+              setBootstrap(null);
+              setAuth('login');
+            }}
+          />
+        ) : auth === 'setup' || auth === 'login' ? (
+          <Login
+            setup={auth === 'setup'}
+            onLogin={() => {
+              void load();
+            }}
+          />
+        ) : (
+          <ConnectionScreen
+            offline={auth === 'offline'}
+            retry={() => {
+              void load();
+            }}
+          />
+        )}
+      </ShortcutContext.Provider>
     </LocaleContext.Provider>
   );
 }
@@ -198,6 +210,7 @@ function Workspace({
   onLoggedOut: () => void;
 }) {
   const { t } = useI18n();
+  const bindings = useContext(ShortcutContext);
   const [store] = useState(() => createDraftStore(initial.user.id));
   const snapshot = useSyncExternalStore(store.subscribe, store.getSnapshot);
   const [data, setData] = useState(initial);
@@ -210,7 +223,7 @@ function Workspace({
   const [commandsOpen, setCommandsOpen] = useState(false);
   const [shortcuts, setShortcuts] = useState(false);
   const [mobileNav, setMobileNav] = useState(false);
-  const [mobileEditor, setMobileEditor] = useState(false);
+  const [editing, setEditing] = useState(false);
   const [movingFolder, setMovingFolder] = useState<Folder | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [shared, setShared] = useState<string | null>(null);
@@ -408,7 +421,7 @@ function Workspace({
         setTabs((tabs) => openTab(tabs, id, permanent, selectedRef.current));
         setSelectedId(id);
         setOpenCount((count) => count + 1);
-        setMobileEditor(true);
+        setEditing(true);
         remember(id);
         void store.refresh(id);
       } catch (error) {
@@ -424,7 +437,7 @@ function Workspace({
       setQuery('');
       setTabs((tabs) => openTab(tabs, note.id, true, selectedRef.current));
       setSelectedId(note.id);
-      setMobileEditor(true);
+      setEditing(true);
       setMobileNav(false);
       remember(note.id);
       historyMode.current = 'push';
@@ -442,6 +455,7 @@ function Workspace({
         id: `note-${note.id}`,
         kind: 'note',
         label: noteTitle({ ...note, content: note.excerpt }, t('untitled')),
+        text: note.excerpt,
         matched: true,
         run: () => void openNote(note.id),
       }));
@@ -463,7 +477,7 @@ function Workspace({
     setQuery('');
     setSelected(new Set());
     setMobileNav(false);
-    setMobileEditor(false);
+    setEditing(false);
   }, []);
   const startup = useRef({ lastNote: preferences.lastNote, openNote, notify, t });
   useEffect(() => {
@@ -527,7 +541,7 @@ function Workspace({
       if (note) void openNote(note, false);
       else {
         setSelectedId(null);
-        setMobileEditor(false);
+        setEditing(false);
       }
     };
     window.addEventListener('popstate', restore);
@@ -655,24 +669,13 @@ function Workspace({
           : { deletedAt: new Date().toISOString() },
       ).catch((error: unknown) => notify(t(errorKey(error)), undefined, 'error'));
   };
-  function focusSearch() {
-    setMobileEditor(false);
-    setPeek(true);
-    setTimeout(() => document.getElementById('note-search')?.focus(), 0);
-  }
   const commandList: Omit<SwitcherItem, 'kind'>[] = [
     { id: 'new', label: t('newNote'), icon: PlusIcon, shortcut: 'newNote', run: create },
-    {
-      id: 'search',
-      icon: MagnifyingGlassIcon,
-      label: t('search'),
-      shortcut: 'search',
-      run: focusSearch,
-    },
     {
       id: 'mode',
       icon: PencilSimpleIcon,
       label: t('toggleEditor'),
+      shortcut: 'toggleEditor',
       run: () => onPreferences({ mode: preferences.mode === 'visual' ? 'markdown' : 'visual' }),
     },
     {
@@ -684,7 +687,13 @@ function Workspace({
           theme: dark ? 'light' : 'dark',
         }),
     },
-    { id: 'settings', label: t('settings'), icon: GearSixIcon, run: () => setSettings(true) },
+    {
+      id: 'settings',
+      label: t('settings'),
+      icon: GearSixIcon,
+      shortcut: 'settings',
+      run: () => setSettings(true),
+    },
     {
       id: 'shortcuts',
       icon: KeyboardIcon,
@@ -698,6 +707,7 @@ function Workspace({
             id: 'pin',
             icon: PushPinIcon,
             label: t(selectedNote.pinnedAt ? 'unpin' : 'pin'),
+            shortcut: 'pinNote' as const,
             run: () => {
               void perform('pin');
             },
@@ -748,6 +758,7 @@ function Workspace({
       kind,
       label: noteTitle(note, t('untitled')),
       detail: data.folders.find((folder) => folder.id === note.folderId)?.name,
+      text: note.content,
       run: () => void openNote(note.id),
     });
     return [
@@ -790,7 +801,7 @@ function Workspace({
     else {
       historyMode.current = 'push';
       setSelectedId(null);
-      setMobileEditor(false);
+      setEditing(false);
     }
   };
   const tabShortcut = (command: 'closeTab' | 'nextTab' | 'previousTab' | number) => {
@@ -808,15 +819,20 @@ function Workspace({
         : tabs.open[(index + (command === 'nextTab' ? 1 : -1) + count) % count];
     if (target) void openNote(target);
   };
-  useGlobalShortcuts({
+  const command = (id: string) => () => commandList.find((item) => item.id === id)?.run();
+  useGlobalShortcuts(bindings, {
     commands: () => setCommandsOpen((open) => !open),
     newNote: () => create(),
-    search: focusSearch,
+    search: () => setCommandsOpen(true),
     closeTab: () => tabShortcut('closeTab'),
     nextTab: () => tabShortcut('nextTab'),
     previousTab: () => tabShortcut('previousTab'),
     jumpTab: (event) => tabShortcut(Number(event.code.slice(5))),
     shortcuts: () => setShortcuts(true),
+    toggleEditor: command('mode'),
+    pinNote: command('pin'),
+    settings: command('settings'),
+    compact: () => onPreferences({ sidebarHidden: !preferences.sidebarHidden }),
   });
   useEffect(() => {
     if (!ready) return;
@@ -903,16 +919,25 @@ function Workspace({
     : location.tags?.length
       ? location.tags.map((tag) => `# ${tag}`).join(', ')
       : t(location.view);
+  const listTab = {
+    label: viewTitle,
+    icon: location.folder
+      ? FolderIcon
+      : location.tags?.length
+        ? HashIcon
+        : viewIcons[location.view],
+    onShow: () => setEditing(false),
+  };
   return (
     <div
-      className={`workspace ${mobileNav ? 'nav-open' : ''} ${mobileEditor ? 'editing-mobile' : ''} ${preferences.sidebarHidden ? 'sidebar-hidden' : ''} ${compact && peek ? 'peek' : ''}`}
+      className={`workspace ${mobileNav ? 'nav-open' : ''} ${editing ? 'editing-note' : ''} ${preferences.sidebarHidden ? 'sidebar-hidden' : ''} ${compact && peek ? 'peek' : ''}`}
     >
       <div className="skip-links">
         <a
           href="#note-search"
           onClick={(event) => {
             event.preventDefault();
-            setMobileEditor(false);
+            setEditing(false);
             setTimeout(() =>
               document
                 .querySelector<HTMLElement>('[role="option"][tabindex="0"], #note-search')
@@ -926,7 +951,7 @@ function Workspace({
           href="#editor"
           onClick={(event) => {
             event.preventDefault();
-            if (selectedId) setMobileEditor(true);
+            if (selectedId) setEditing(true);
             setTimeout(() =>
               document
                 .querySelector<HTMLElement>(
@@ -1137,6 +1162,7 @@ function Workspace({
         }
         noteCounts={data.noteCounts}
         onNavigate={navigate}
+        tabStrip={<TabStrip {...tabProps} activeId={null} list={{ ...listTab, active: true }} />}
       />
       <div className={`editor-split ${splitNote ? 'split' : ''}`}>
         <NotePanel
@@ -1148,7 +1174,7 @@ function Workspace({
           preferences={preferences}
           dark={dark}
           onPreferences={onPreferences}
-          tabStrip={<TabStrip {...tabProps} />}
+          tabStrip={<TabStrip {...tabProps} list={{ ...listTab, active: false }} />}
           tabsButton={<OpenTabsButton {...tabProps} />}
           overlay={
             wide && draggingTab ? (
@@ -1168,7 +1194,7 @@ function Workspace({
               </div>
             ) : undefined
           }
-          onBack={() => setMobileEditor(false)}
+          onBack={() => setEditing(false)}
           onAction={(action) => {
             void perform(action);
           }}
@@ -1218,7 +1244,7 @@ function Workspace({
           <FolderIcon />
           {t('folders')}
         </button>
-        <button onClick={focusSearch}>
+        <button onClick={() => setCommandsOpen(true)}>
           <MagnifyingGlassIcon />
           {t('search')}
         </button>
@@ -1281,10 +1307,6 @@ function Workspace({
           preferences={preferences}
           onPreferences={onPreferences}
           onClose={() => setSettings(false)}
-          onShortcuts={() => {
-            setSettings(false);
-            setShortcuts(true);
-          }}
           notify={notify}
           onImported={reloadOrganisation}
           onLogout={() => {
@@ -1334,7 +1356,7 @@ function Workspace({
                 setShared(null);
                 historyMode.current = 'push';
                 setSelectedId(note.id);
-                setMobileEditor(true);
+                setEditing(true);
               }}
             >
               {t('sharedCreate')}
@@ -1358,7 +1380,7 @@ function Workspace({
                 await store.remove(note.id);
                 setSelectedId(null);
                 setDeleting(false);
-                setMobileEditor(false);
+                setEditing(false);
                 refresh();
               })
               .catch((error: unknown) => notify(t(errorKey(error)), undefined, 'error'));
@@ -1383,7 +1405,7 @@ function Workspace({
                 for (const id of result.ids) await store.remove(id);
                 if (selectedId && result.ids.includes(selectedId)) {
                   setSelectedId(null);
-                  setMobileEditor(false);
+                  setEditing(false);
                 }
                 setSelected(new Set());
                 reset();
@@ -1408,7 +1430,13 @@ function Workspace({
           }}
         />
       )}
-      {shortcuts && <ShortcutsDialog onClose={() => setShortcuts(false)} />}
+      {shortcuts && (
+        <ShortcutsDialog
+          custom={preferences.shortcuts}
+          onChange={(custom) => onPreferences({ shortcuts: custom })}
+          onClose={() => setShortcuts(false)}
+        />
+      )}
     </div>
   );
 }

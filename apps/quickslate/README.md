@@ -61,17 +61,21 @@ Trash never expires. Notes and folders can be deleted permanently only from Tras
 
 Open QuickSlate online once to install its application cache. Notes you have opened before stay available offline, and new notes and edits queue on the device. A status indicator shows whether a change is still pending on the device or the server has acknowledged it. A conflict keeps both versions as separate notes. Attachments, changes to organisation metadata, imports, and exports need a connection.
 
-To install the app, use the browser's **Install app** action on Windows and Android, or **Add to Home Screen** in Safari on iOS. Away from localhost this needs HTTPS. Sharing text and URLs into QuickSlate works in browsers that implement Web Share Target. Browser or OS shortcuts can take precedence over the app's; use the command palette when that happens.
+To install the app, use the browser's **Install app** action on Windows and Android, or **Add to Home Screen** in Safari on iOS. Away from localhost this needs HTTPS. Sharing text and URLs into QuickSlate works in browsers that implement Web Share Target. Browser or OS shortcuts can take precedence over the app's; use the command palette when that happens, or change the keys in Settings. The defaults:
 
-| Action                | Shortcut          |
-| --------------------- | ----------------- |
-| New note              | Alt/⌥ + N         |
-| Commands and switcher | Ctrl/Cmd + K      |
-| Search                | /                 |
-| Keyboard shortcuts    | ?                 |
-| Close the tab         | Alt/⌥ + W         |
-| Next or previous tab  | Alt/⌥ + PgDn/PgUp |
-| Go to tab 1 to 9      | Alt/⌥ + 1…9       |
+| Action                  | Shortcut          |
+| ----------------------- | ----------------- |
+| New note                | Alt/⌥ + N         |
+| Commands and switcher   | Ctrl/Cmd + K      |
+| Search every note       | /                 |
+| Keyboard shortcuts      | ?                 |
+| Close the tab           | Alt/⌥ + W         |
+| Next or previous tab    | Alt/⌥ + PgDn/PgUp |
+| Go to tab 1 to 9        | Alt/⌥ + 1…9       |
+| Visual or Markdown mode | Alt/⌥ + M         |
+| Pin or unpin the note   | Alt/⌥ + P         |
+| Compact mode            | Ctrl/Cmd + \      |
+| Settings                | Ctrl/Cmd + ,      |
 
 ## Maintenance
 
