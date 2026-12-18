@@ -17,6 +17,7 @@ import {
   CopyIcon,
   ArchiveIcon,
   ArrowSquareOutIcon,
+  TrayIcon,
 } from '@phosphor-icons/react';
 import { limits, noteTitle } from '../../shared/contracts';
 import { folderNotes } from './tree-notes';
@@ -43,12 +44,14 @@ type TreeNoteAction = 'move' | 'pin' | 'duplicate' | 'archiveNote' | 'deleteNote
 export interface TreeNotes {
   showNotes: boolean;
   onToggleNotes: () => void;
+  inboxOpen: boolean;
+  onToggleInbox: () => void;
   drafts: ReadonlyMap<string, Note>;
   selectedNoteId: string | null;
   openCount: number;
   refreshKey: number;
   loadNotes: (
-    folderId: string,
+    folderId: string | null,
     offset: number,
   ) => Promise<{ notes: NoteSummary[]; next: number | null }>;
   onOpenNote: (id: string, permanent?: boolean) => void;
@@ -56,6 +59,8 @@ export interface TreeNotes {
   onRenameNote: (id: string, title: string) => void;
 }
 type Contents = Record<string, { notes: NoteSummary[]; next: number | null }>;
+const inbox = 'inbox';
+const folderOf = (branchId: string) => (branchId === inbox ? null : branchId);
 
 export function FolderTree({
   folders,
@@ -72,6 +77,8 @@ export function FolderTree({
   onReorder,
   showNotes,
   onToggleNotes,
+  inboxOpen,
+  onToggleInbox,
   drafts,
   selectedNoteId,
   openCount,
@@ -118,10 +125,17 @@ export function FolderTree({
     live.filter((folder) => folder.parentId === parentId);
   const titleOf = (note: NoteSummary) =>
     noteTitle({ ...note, content: note.excerpt }, t('untitled'));
-  const notesIn = (folderId: string): NoteSummary[] =>
+  const notesIn = (branchId: string): NoteSummary[] =>
     showNotes
-      ? folderNotes(contents[folderId]?.notes ?? [], drafts.values(), folderId, titleOf, locale)
+      ? folderNotes(
+          contents[branchId]?.notes ?? [],
+          drafts.values(),
+          folderOf(branchId),
+          titleOf,
+          locale,
+        )
       : [];
+  const inboxShown = showNotes && inboxOpen;
   const hasChildren = (folder: Folder) =>
     children(folder.id).length > 0 ||
     (showNotes && ((noteCounts[folder.id] ?? 0) > 0 || notesIn(folder.id).length > 0));
@@ -130,18 +144,22 @@ export function FolderTree({
     children(parentId).flatMap((folder) => [folder, ...(isOpen(folder) ? visible(folder.id) : [])]);
   const shown = visible(null);
   const shownNotes = new Set(
-    shown.filter(isOpen).flatMap((folder) => notesIn(folder.id).map((note) => note.id)),
+    [...(inboxShown ? [inbox] : []), ...shown.filter(isOpen).map((folder) => folder.id)].flatMap(
+      (id) => notesIn(id).map((note) => note.id),
+    ),
   );
   const tabbable =
     selectedNoteId && shownNotes.has(selectedNoteId)
       ? selectedNoteId
       : shown.some((folder) => folder.id === location.folder)
         ? location.folder
-        : shown[0]?.id;
-  const openIds = shown
-    .filter((folder) => isOpen(folder))
-    .map((folder) => folder.id)
-    .join();
+        : showNotes
+          ? inbox
+          : shown[0]?.id;
+  const openIds = [
+    ...(inboxShown ? [inbox] : []),
+    ...shown.filter((folder) => isOpen(folder)).map((folder) => folder.id),
+  ].join();
   const loaded = useRef(new Map<string, number>());
   useEffect(() => {
     if (!showNotes) return;
@@ -152,7 +170,7 @@ export function FolderTree({
         if (loaded.current.get(id) === refreshKey) continue;
         loaded.current.set(id, refreshKey);
         try {
-          const result = await loadNotes(id, 0);
+          const result = await loadNotes(folderOf(id), 0);
           if (!cancelled) setContents((previous) => ({ ...previous, [id]: result }));
         } catch {
           loaded.current.delete(id);
@@ -190,7 +208,7 @@ export function FolderTree({
   const showMore = (folderId: string) => {
     const current = contents[folderId];
     if (!current || current.next === null) return;
-    void loadNotes(folderId, current.next).then((result) =>
+    void loadNotes(folderOf(folderId), current.next).then((result) =>
       setContents((previous) => ({
         ...previous,
         [folderId]: {
@@ -480,7 +498,7 @@ export function FolderTree({
       const rect = event.currentTarget.getBoundingClientRect();
       openNoteMenu(note, rect.left + 24, rect.top + 30, event.currentTarget);
     } else if (event.key === 'ArrowLeft')
-      target = items.find((item) => item.dataset.folder === note.folderId);
+      target = items.find((item) => item.dataset.folder === (note.folderId ?? inbox));
     else if (event.key === 'Enter') onOpenNote(note.id, true);
     else if (event.key === 'F2') {
       setError('');
@@ -573,17 +591,193 @@ export function FolderTree({
         {editor('')}
       </div>
     ) : null;
-  const branch = (parentId: string | null, depth: number): ReactNode => {
-    const notes = parentId ? notesIn(parentId) : [];
-    const more = parentId ? contents[parentId] : undefined;
+  const branchNotes = (branchId: string | null) => {
+    if (!branchId) return { notes: [], more: '', size: 0 };
+    const notes = notesIn(branchId);
+    const loaded = contents[branchId];
     const remaining =
-      parentId && more?.next !== null && more
-        ? Math.max(0, (noteCounts[parentId] ?? 0) - more.notes.length)
+      loaded && loaded.next !== null
+        ? Math.max(0, (noteCounts[branchId] ?? 0) - loaded.notes.length)
         : 0;
-    const siblingNotes = notes.length + (remaining ? 1 : 0);
+    const more =
+      branchId === inbox
+        ? loaded && loaded.next !== null
+          ? t('loadMore')
+          : ''
+        : remaining
+          ? t('showMore_other', { count: remaining })
+          : '';
+    return { notes, more, size: notes.length + (more ? 1 : 0) };
+  };
+  const noteRows = (branchId: string | null, depth: number, before: number) => {
+    const { notes, more, size } = branchNotes(branchId);
+    return (
+      <>
+        {notes.map((note, index) => noteRow(note, depth, before + size, before + index + 1))}
+        {branchId && more && (
+          <div
+            role="treeitem"
+            data-name=""
+            aria-level={depth + 1}
+            aria-setsize={before + size}
+            aria-posinset={before + size}
+            tabIndex={-1}
+            className="folder-row tree-more"
+            style={{ paddingLeft: 10 + depth * 14 }}
+            onClick={() => showMore(branchId)}
+            onKeyDown={(event) => {
+              const items = [
+                ...(tree.current?.querySelectorAll<HTMLElement>('[role="treeitem"]') ?? []),
+              ];
+              if (moveFocus(event, items, 'vertical')) return;
+              if (event.key === 'Enter' || event.key === ' ') {
+                event.preventDefault();
+                showMore(branchId);
+              }
+            }}
+          >
+            <span className="folder-toggle" aria-hidden />
+            {more}
+          </div>
+        )}
+      </>
+    );
+  };
+  const inboxKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (event.target !== event.currentTarget) return;
+    const items = [...(tree.current?.querySelectorAll<HTMLElement>('[role="treeitem"]') ?? [])];
+    if (moveFocus(event, items, 'vertical')) return;
+    const index = items.indexOf(event.currentTarget);
+    let target: HTMLElement | undefined;
+    if (event.key === 'ArrowRight' && !inboxOpen) onToggleInbox();
+    else if (event.key === 'ArrowRight') target = items[index + 1];
+    else if (event.key === 'ArrowLeft' && inboxOpen) onToggleInbox();
+    else if (event.key === 'Enter') onNavigate({ view: 'inbox' });
+    else if (
+      event.key.length === 1 &&
+      event.key.trim() &&
+      !event.ctrlKey &&
+      !event.metaKey &&
+      !event.altKey
+    )
+      target = typeAhead(event.key, items, index);
+    else return;
+    event.preventDefault();
+    target?.focus();
+  };
+  const inboxRow = (siblings: number) => {
+    const current = location.view === 'inbox' && !location.folder && !location.tags?.length;
+    return (
+      <>
+        <div
+          role="treeitem"
+          data-folder={inbox}
+          data-name={t('inbox')}
+          aria-level={1}
+          aria-setsize={siblings}
+          aria-posinset={1}
+          aria-expanded={inboxOpen}
+          aria-selected={current}
+          tabIndex={tabbable === inbox ? 0 : -1}
+          className={`folder-row ${current ? 'active' : ''}`}
+          style={{ paddingLeft: 10 }}
+          onKeyDown={inboxKeyDown}
+          onClick={() => onNavigate({ view: 'inbox' })}
+          data-drop={dropAt?.id === inbox ? 'inside' : undefined}
+          onDragOver={(event) => {
+            if (dragging.current) return;
+            event.preventDefault();
+            if (dropAt?.id !== inbox) setDropAt({ id: inbox, zone: 'inside' });
+          }}
+          onDragLeave={(event) => {
+            if (
+              event.relatedTarget instanceof Node &&
+              event.currentTarget.contains(event.relatedTarget)
+            )
+              return;
+            if (dropAt?.id === inbox) setDropAt(null);
+          }}
+          onDrop={(event) => {
+            event.preventDefault();
+            endDrag();
+            const drag = readDrag(event.dataTransfer);
+            if (drag?.kind === 'note') onDrop('note', drag.id, null);
+          }}
+        >
+          <span
+            className="folder-toggle"
+            aria-hidden
+            onClick={(event) => {
+              event.stopPropagation();
+              onToggleInbox();
+            }}
+          >
+            <CaretRightIcon className={inboxOpen ? 'expanded' : ''} />
+          </span>
+          <TrayIcon className="folder-glyph" aria-hidden />
+          <span className="folder-label">{t('inbox')}</span>
+        </div>
+        {inboxOpen && noteRows(inbox, 1, 0)}
+      </>
+    );
+  };
+  const noteRow = (note: NoteSummary, depth: number, setSize: number, position: number) => {
+    const renaming = editing?.mode === 'renameNote' && editing.id === note.id;
+    const title = titleOf(note);
+    return (
+      <div
+        key={note.id}
+        role="treeitem"
+        data-note={note.id}
+        data-name={title}
+        aria-level={depth + 1}
+        aria-setsize={setSize}
+        aria-posinset={position}
+        aria-selected={selectedNoteId === note.id}
+        aria-current={selectedNoteId === note.id ? 'true' : undefined}
+        aria-keyshortcuts="Shift+F10 F2 Delete"
+        tabIndex={note.id === tabbable ? 0 : -1}
+        className={`folder-row note-node ${selectedNoteId === note.id ? 'active' : ''}`}
+        style={{ paddingLeft: 10 + depth * 14 }}
+        draggable={!renaming}
+        onKeyDown={(event) => noteKeyDown(event, note)}
+        onClick={() => {
+          if (!renaming) onOpenNote(note.id);
+        }}
+        onDoubleClick={() => {
+          if (!renaming) onOpenNote(note.id, true);
+        }}
+        onContextMenu={(event) => {
+          event.preventDefault();
+          openNoteMenu(note, event.clientX, event.clientY, event.currentTarget);
+        }}
+        onDragStart={(event) => {
+          event.dataTransfer.setData('application/quickslate', `note:${note.id}`);
+          event.dataTransfer.effectAllowed = 'move';
+        }}
+      >
+        <span className="folder-toggle" aria-hidden />
+        <FileTextIcon className="folder-glyph" aria-hidden />
+        {renaming ? (
+          editor(note.title, t('noteTitle'))
+        ) : (
+          <span className="folder-label" title={title}>
+            {title}
+          </span>
+        )}
+        {note.pinnedAt && !renaming && (
+          <PushPinIcon className="note-node-pin" weight="fill" aria-hidden />
+        )}
+      </div>
+    );
+  };
+  const branch = (parentId: string | null, depth: number): ReactNode => {
+    const siblingNotes = branchNotes(parentId).size;
+    const lead = parentId === null && showNotes ? 1 : 0;
     const folderCount = children(parentId).length;
     return (
       <>
+        {lead > 0 && inboxRow(lead + folderCount)}
         {children(parentId).map((folder, index, siblings) => {
           const expandable = hasChildren(folder);
           const open = isOpen(folder);
@@ -597,8 +791,8 @@ export function FolderTree({
                 data-folder={folder.id}
                 data-name={folder.name}
                 aria-level={depth + 1}
-                aria-setsize={siblings.length + siblingNotes}
-                aria-posinset={index + 1}
+                aria-setsize={lead + siblings.length + siblingNotes}
+                aria-posinset={lead + index + 1}
                 aria-expanded={expandable ? open : undefined}
                 aria-selected={location.folder === folder.id}
                 aria-current={location.folder === folder.id ? 'page' : undefined}
@@ -713,82 +907,7 @@ export function FolderTree({
           );
         })}
         {createRow(parentId, depth)}
-        {notes.map((note, index) => {
-          const renaming = editing?.mode === 'renameNote' && editing.id === note.id;
-          const title = titleOf(note);
-          return (
-            <div
-              key={note.id}
-              role="treeitem"
-              data-note={note.id}
-              data-name={title}
-              aria-level={depth + 1}
-              aria-setsize={folderCount + siblingNotes}
-              aria-posinset={folderCount + index + 1}
-              aria-selected={selectedNoteId === note.id}
-              aria-current={selectedNoteId === note.id ? 'true' : undefined}
-              aria-keyshortcuts="Shift+F10 F2 Delete"
-              tabIndex={note.id === tabbable ? 0 : -1}
-              className={`folder-row note-node ${selectedNoteId === note.id ? 'active' : ''}`}
-              style={{ paddingLeft: 10 + depth * 14 }}
-              draggable={!renaming}
-              onKeyDown={(event) => noteKeyDown(event, note)}
-              onClick={() => {
-                if (!renaming) onOpenNote(note.id);
-              }}
-              onDoubleClick={() => {
-                if (!renaming) onOpenNote(note.id, true);
-              }}
-              onContextMenu={(event) => {
-                event.preventDefault();
-                openNoteMenu(note, event.clientX, event.clientY, event.currentTarget);
-              }}
-              onDragStart={(event) => {
-                event.dataTransfer.setData('application/quickslate', `note:${note.id}`);
-                event.dataTransfer.effectAllowed = 'move';
-              }}
-            >
-              <span className="folder-toggle" aria-hidden />
-              <FileTextIcon className="folder-glyph" aria-hidden />
-              {renaming ? (
-                editor(note.title, t('noteTitle'))
-              ) : (
-                <span className="folder-label" title={title}>
-                  {title}
-                </span>
-              )}
-              {note.pinnedAt && !renaming && (
-                <PushPinIcon className="note-node-pin" weight="fill" aria-hidden />
-              )}
-            </div>
-          );
-        })}
-        {parentId && remaining > 0 && (
-          <div
-            role="treeitem"
-            data-name=""
-            aria-level={depth + 1}
-            aria-setsize={folderCount + siblingNotes}
-            aria-posinset={folderCount + siblingNotes}
-            tabIndex={-1}
-            className="folder-row tree-more"
-            style={{ paddingLeft: 10 + depth * 14 }}
-            onClick={() => showMore(parentId)}
-            onKeyDown={(event) => {
-              const items = [
-                ...(tree.current?.querySelectorAll<HTMLElement>('[role="treeitem"]') ?? []),
-              ];
-              if (moveFocus(event, items, 'vertical')) return;
-              if (event.key === 'Enter' || event.key === ' ') {
-                event.preventDefault();
-                showMore(parentId);
-              }
-            }}
-          >
-            <span className="folder-toggle" aria-hidden />
-            {t('showMore_other', { count: remaining })}
-          </div>
-        )}
+        {noteRows(parentId, depth, folderCount)}
       </>
     );
   };

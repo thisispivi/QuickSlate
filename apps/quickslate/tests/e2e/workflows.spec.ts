@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
-import type { Cookie, Page, Route } from '@playwright/test';
+import type { Cookie, Locator, Page, Route } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 
 const username = process.env.E2E_USERNAME ?? 'verification';
@@ -94,7 +94,7 @@ test('capture, reload, search, organise, revision, archive and Trash', async ({ 
     .locator('.main-navigation')
     .getByRole('button', { name: 'All notes', exact: true })
     .click();
-  await page.getByRole('searchbox', { name: 'Search notes' }).fill(title);
+  await page.getByRole('searchbox', { name: 'Search in All notes', exact: true }).fill(title);
   await expect(page.locator('.note-row-title').filter({ hasText: title })).toBeVisible();
   await page.locator('.note-row').filter({ hasText: title }).locator('.note-row-content').click();
   await page.getByRole('button', { name: 'Version history', exact: true }).click();
@@ -1353,6 +1353,67 @@ test('notes show inside the folder tree and open without changing the list', asy
   await expect(item(`Renamed ${word}`)).toBeVisible();
 });
 
+test('the Inbox lists its notes in the tree and the list search names its scope', async ({
+  page,
+}) => {
+  await login(page);
+  const word = `inbox${Date.now()}`;
+  const tree = page.getByRole('tree', { name: 'Folders' });
+  const item = (name: string) => tree.getByRole('treeitem', { name, exact: true });
+  const loose = `0 Loose ${word}`;
+  await newMarkdownNote(page, loose, 'In no folder');
+  await showList(page);
+  await expect(page.getByRole('searchbox', { name: 'Search in Inbox', exact: true })).toBeVisible();
+  const notesInTree = page.getByRole('button', { name: 'Show notes in folders' });
+  if ((await notesInTree.getAttribute('aria-pressed')) !== 'true') await notesInTree.click();
+  const inbox = item('Inbox');
+  if ((await inbox.getAttribute('aria-expanded')) === 'true')
+    await inbox.locator('.folder-toggle').click();
+  await expect(inbox).toHaveAttribute('aria-expanded', 'false');
+  await expect(item(loose)).toHaveCount(0);
+  await inbox.focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(inbox).toHaveAttribute('aria-expanded', 'true');
+  await expect(item(loose)).toHaveAttribute('aria-level', '2');
+  await page.reload();
+  await expect(item(loose)).toBeVisible();
+
+  await item(loose).click();
+  await expect(page.getByLabel('Give it a title, if you like')).toHaveValue(loose);
+  await item(loose).focus();
+  await page.keyboard.press('ArrowLeft');
+  await expect(inbox).toBeFocused();
+
+  const folderName = `Shelf ${word}`;
+  await newFolder(page, folderName);
+  const names = async () =>
+    (
+      await tree
+        .getByRole('treeitem')
+        .evaluateAll((rows) => rows.map((row) => (row as HTMLElement).dataset.name ?? ''))
+    ).filter((text) => text.includes(word));
+  const drag = async (target: Locator) => {
+    const dataTransfer = await page.evaluateHandle(() => new DataTransfer());
+    await item(loose).dispatchEvent('dragstart', { dataTransfer });
+    await target.dispatchEvent('dragover', { dataTransfer });
+    await target.dispatchEvent('drop', { dataTransfer });
+  };
+  await expect.poll(names).toEqual([loose, folderName]);
+  await drag(item(folderName));
+  await expect.poll(names).toEqual([folderName, loose]);
+  await item(loose).focus();
+  await page.keyboard.press('ArrowLeft');
+  await expect(item(folderName)).toBeFocused();
+  await drag(inbox);
+  await expect.poll(names).toEqual([loose, folderName]);
+  await item(loose).focus();
+  await page.keyboard.press('ArrowLeft');
+  await expect(inbox).toBeFocused();
+  await page.keyboard.press('ArrowLeft');
+  await expect(inbox).toHaveAttribute('aria-expanded', 'false');
+  await expect(item(loose)).toHaveCount(0);
+});
+
 test('notes open in tabs with preview, pin, close and reload', async ({ page, context }) => {
   await login(page);
   const word = `tab${Date.now()}`;
@@ -1651,12 +1712,12 @@ test('several tags filter the list as removable chips, with search and rows show
   await expect(filters.getByRole('button')).toHaveText([`${word}a`, `${word}b`]);
   await expect(tagB).toHaveAttribute('aria-current', 'page');
 
-  await page.getByRole('searchbox', { name: 'Search notes' }).fill('Only');
+  await page.getByRole('searchbox', { name: /^Search in / }).fill('Only');
   await expect(rows).toHaveCount(0);
   await filters.getByRole('button', { name: `Remove filter #${word}b` }).click();
   await expect(rows).toHaveCount(1);
   await expect(rows.first()).toContainText(`Only ${word}`);
-  await page.getByRole('searchbox', { name: 'Search notes' }).fill('');
+  await page.getByRole('searchbox', { name: /^Search in / }).fill('');
 
   await tagB.focus();
   await page.keyboard.press('ControlOrMeta+Enter');
@@ -1671,7 +1732,7 @@ test('several tags filter the list as removable chips, with search and rows show
   await filters.getByRole('button', { name: `Remove filter #${word}b` }).click();
   await expect(filters).toHaveCount(0);
 
-  await page.getByRole('searchbox', { name: 'Search notes' }).fill(`tag:${word}d`);
+  await page.getByRole('searchbox', { name: /^Search in / }).fill(`tag:${word}d`);
   await expect(rows).toHaveCount(1);
   await expect(rows.first()).toContainText(`Both ${word}`);
 });

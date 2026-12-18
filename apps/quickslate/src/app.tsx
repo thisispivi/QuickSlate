@@ -324,11 +324,14 @@ function Workspace({
     [loadOrganisation, refresh],
   );
   const loadFolderNotes = useCallback(
-    async (folderId: string, offset: number) => {
-      const key = `tree:${folderId}`;
+    async (folderId: string | null, offset: number) => {
+      const key = `tree:${folderId ?? 'inbox'}`;
+      const scope: Record<string, string> = folderId
+        ? { view: 'all', folder: folderId }
+        : { view: 'inbox' };
       try {
         const result = await api(
-          `/notes?${new URLSearchParams({ view: 'all', folder: folderId, sort: 'name', offset: String(offset) })}`,
+          `/notes?${new URLSearchParams({ ...scope, sort: 'name', offset: String(offset) })}`,
           listSchema,
         );
         if (!offset) void store.setMetadata(key, result);
@@ -1023,6 +1026,8 @@ function Workspace({
         noteTree={{
           showNotes: preferences.treeNotes,
           onToggleNotes: () => onPreferences({ treeNotes: !preferences.treeNotes }),
+          inboxOpen: preferences.treeInbox,
+          onToggleInbox: () => onPreferences({ treeInbox: !preferences.treeInbox }),
           drafts: snapshot.notes,
           selectedNoteId: selectedId,
           openCount,
