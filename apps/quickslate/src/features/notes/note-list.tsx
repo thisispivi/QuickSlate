@@ -274,8 +274,8 @@ export function NoteList({
         <input
           id="note-search"
           type="search"
-          aria-label={t('search')}
-          placeholder={t('search')}
+          aria-label={t('searchIn', { name: title })}
+          placeholder={t('searchIn', { name: title })}
           aria-description={t('searchHint')}
           value={query}
           onChange={(event) => onQuery(event.target.value)}

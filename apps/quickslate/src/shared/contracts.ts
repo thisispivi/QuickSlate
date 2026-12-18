@@ -95,6 +95,7 @@ export const preferencesSchema = z.object({
   listLayout: z.enum(['list', 'details', 'grid']).catch('list').default('list'),
   sort: noteSortSchema.catch('modified').default('modified'),
   treeNotes: z.boolean().catch(true).default(true),
+  treeInbox: z.boolean().catch(false).default(false),
   tagSort: z.enum(['name', 'count']).catch('name').default('name'),
   tagsCollapsed: z.boolean().catch(false).default(false),
   shortcuts: z.record(z.string().max(40), z.string().max(40)).catch({}).default({}),

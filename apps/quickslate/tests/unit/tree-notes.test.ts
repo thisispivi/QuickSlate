@@ -31,4 +31,18 @@ describe('folderNotes', () => {
       folderNotes([summarise(server)], [stale], folder, (row) => row.title, 'en-GB')[0]?.title,
     ).toBe('Server');
   });
+
+  it('lists notes in no folder for the Inbox and drops a draft moved into a folder', () => {
+    const loose = note({ title: 'Loose', folderId: null });
+    const filed = note({ title: 'Filed', folderId: null, updatedAt: '2026-01-01T00:00:00.000Z' });
+    const moved = { ...filed, folderId: folder, updatedAt: '2026-01-02T00:00:00.000Z' };
+    const result = folderNotes(
+      [summarise(filed)],
+      [loose, moved],
+      null,
+      (row) => row.title,
+      'en-GB',
+    );
+    expect(result.map((row) => row.title)).toEqual(['Loose']);
+  });
 });
