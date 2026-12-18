@@ -111,6 +111,7 @@ export function createDraftStore(userId: string) {
 
   async function initialise() {
     const db = await database;
+    await db.delete('metadata', IDBKeyRange.bound('list:', 'list:\uffff'));
     const notes = new Map(
       (await db.getAll('notes')).map((value) => {
         const note = noteSchema.parse(value);

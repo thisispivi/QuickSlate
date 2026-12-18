@@ -1856,3 +1856,60 @@ test.describe('on a touch phone', () => {
       .toEqual([375, 812]);
   });
 });
+
+test('a corrupt cached bootstrap shows Retry and stale list caches are cleared', async ({
+  page,
+}) => {
+  await login(page);
+  const metadataKeys = () =>
+    page.evaluate(async () => {
+      const name = (await indexedDB.databases())
+        .map((database) => database.name ?? '')
+        .find((name) => name.startsWith('quickslate-') && !name.startsWith('quickslate-journal'));
+      if (!name) throw new Error('No offline store');
+      const db = await new Promise<IDBDatabase>((resolve, reject) => {
+        const request = indexedDB.open(name);
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error ?? new Error('open failed'));
+      });
+      const keys = await new Promise<IDBValidKey[]>((resolve, reject) => {
+        const request = db.transaction('metadata').objectStore('metadata').getAllKeys();
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error ?? new Error('read failed'));
+      });
+      db.close();
+      return keys.map(String);
+    });
+  await page.evaluate(async () => {
+    const name = (await indexedDB.databases())
+      .map((database) => database.name ?? '')
+      .find((name) => name.startsWith('quickslate-') && !name.startsWith('quickslate-journal'));
+    if (!name) throw new Error('No offline store');
+    const db = await new Promise<IDBDatabase>((resolve, reject) => {
+      const request = indexedDB.open(name);
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error ?? new Error('open failed'));
+    });
+    const tx = db.transaction('metadata', 'readwrite');
+    tx.objectStore('metadata').put({ notes: [] }, 'list:view=all&q=stale');
+    tx.objectStore('metadata').put({ notes: [], total: 0 }, 'tree:stale');
+    await new Promise((resolve) => (tx.oncomplete = resolve));
+    db.close();
+  });
+  await page.reload();
+  await expect(page.locator('.workspace')).toBeVisible();
+  await showList(page);
+  await page.getByRole('searchbox', { name: /^Search in / }).fill('stale cache search');
+  await expect(page.locator('.note-list-panel')).toContainText('No notes found');
+  await expect.poll(metadataKeys).toContain('tree:stale');
+  expect((await metadataKeys()).filter((key) => key.startsWith('list:'))).toEqual([]);
+
+  await page.evaluate(() => localStorage.setItem('quickslate-bootstrap', '{"user":'));
+  await page.route('**/api/bootstrap', (route) => route.abort());
+  await page.reload();
+  await expect(page.getByRole('button', { name: 'Retry', exact: true })).toBeVisible();
+  expect(await page.evaluate(() => localStorage.getItem('quickslate-bootstrap'))).toBeNull();
+  await page.unroute('**/api/bootstrap');
+  await page.getByRole('button', { name: 'Retry', exact: true }).click();
+  await expect(page.locator('.workspace')).toBeVisible();
+});

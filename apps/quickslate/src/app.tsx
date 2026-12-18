@@ -101,6 +101,17 @@ function loadPreferences(): Preferences {
   }
 }
 
+function loadCachedBootstrap(): Bootstrap | null {
+  try {
+    return bootstrapSchema.parse(
+      JSON.parse(localStorage.getItem(bootstrapKey) ?? 'null') as unknown,
+    );
+  } catch {
+    localStorage.removeItem(bootstrapKey);
+    return null;
+  }
+}
+
 export default function App() {
   const [preferences, setPreferences] = useState(loadPreferences);
   const [bootstrap, setBootstrap] = useState<Bootstrap | null>(null);
@@ -128,10 +139,8 @@ export default function App() {
         setAuth(status.setupRequired ? 'setup' : 'login');
         return;
       }
-      const cached = bootstrapSchema.safeParse(
-        JSON.parse(localStorage.getItem(bootstrapKey) ?? 'null') as unknown,
-      );
-      if (cached.success) setBootstrap(cached.data);
+      const cached = loadCachedBootstrap();
+      if (cached) setBootstrap(cached);
       else setAuth('offline');
     }
   }, []);
@@ -244,7 +253,6 @@ function Workspace({
   const scoped = Boolean(scopeName) && scopedTo === locationKey;
   const { rows, next, loading, refreshCount, refresh, reset, loadMore } = useNoteList({
     ready,
-    store,
     location,
     query,
     scoped,
