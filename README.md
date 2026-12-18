@@ -154,10 +154,12 @@ triages them.
 
 ## Credits
 
+Made by [Andrea Piras (Pivi)](https://linktree.pivi.dev/) · [GitHub](https://github.com/thisispivi)
+
 - Icons are from [Phosphor Icons](https://phosphoricons.com/), licensed under
   the [MIT License](https://github.com/phosphor-icons/homepage/blob/master/LICENSE).
 - Language flags are from [circle-flags](https://github.com/HatScripts/circle-flags),
-  licensed under the [MIT License](https://github.com/HatScripts/circle-flags/blob/gh-pages/LICENSE).
+  licensed under the [MIT License](https://github.com/HatScripts/circle-flags/blob/gh-pages/LICENSE.md).
 - The visual editor is [MDXEditor](https://mdxeditor.dev/), and code blocks use
   [CodeMirror](https://codemirror.net/), both under the MIT License.
 - Diagrams in notes are rendered with [Mermaid](https://mermaid.js.org/) (MIT).

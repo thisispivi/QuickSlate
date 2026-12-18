@@ -22,6 +22,7 @@ import { LoadError } from '../../components/load-error';
 import { Select } from '../../components/select';
 import { ShortcutEditor } from '../notes/shortcut-editor';
 import { deviceName } from './device-name';
+import { AboutProject } from './about-project';
 import type { Preferences } from '../../shared/contracts';
 import { useI18n, errorKey } from '../../i18n/context';
 import { moveFocus } from '../../components/roving';
@@ -44,11 +45,6 @@ const sessionsSchema = z.array(
     agent: z.string(),
   }),
 );
-
-declare const __APP_VERSION__: string;
-const appVersion = __APP_VERSION__;
-const repositoryUrl = 'https://github.com/thisispivi/QuickSlate';
-const authorUrl = 'https://linktree.pivi.dev/';
 
 export function SettingsDialog({
   preferences,
@@ -391,23 +387,7 @@ export function SettingsDialog({
                   {t('logout')}
                 </button>
               </section>
-              <p className="settings-about">
-                <a
-                  href={`${repositoryUrl}/releases/tag/v${appVersion}`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
-                  QuickSlate v{appVersion}
-                </a>
-                {' · '}
-                <a href={repositoryUrl} target="_blank" rel="noopener noreferrer">
-                  {t('sourceCode')}
-                </a>
-                {' · '}
-                <a href={authorUrl} target="_blank" rel="noopener noreferrer">
-                  {t('author')}
-                </a>
-              </p>
+              <AboutProject />
             </>
           )}
         </div>
