@@ -21,6 +21,8 @@ import { importKeep } from './keep-import.js';
 import { removeAttachmentFiles, sha256, storeAttachment } from './attachments.js';
 import { noteColumns, folderColumns, attachmentColumns } from './sql-columns.js';
 import { HttpError } from './http-error.js';
+import { ensureTags } from './note-service.js';
+import { syncInlineTags } from '../shared/inline-tags.js';
 import { limits } from '../shared/contracts.js';
 
 const MAX_ARCHIVE_BYTES = 250 * 1024 * 1024;
@@ -119,6 +121,7 @@ async function importWorkspace({ client, userId, files, written, uploadDir }: Im
     const content = replaceAttachmentReferences(note.content, (id) =>
       attachmentPath(newAttachmentIds.get(id) ?? id),
     );
+    const tags = syncInlineTags('', content, note.tags);
     await client.query(
       'INSERT INTO notes(id,user_id,title,content,folder_id,tags,pinned_at,archived_at,deleted_at,created_at,updated_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)',
       [
@@ -127,7 +130,7 @@ async function importWorkspace({ client, userId, files, written, uploadDir }: Im
         note.kind === 'scratchpad' && !note.title.trim() ? 'Scratchpad' : note.title,
         content,
         note.folderId ? folderIds.get(note.folderId) : null,
-        note.tags,
+        tags,
         note.pinnedAt,
         note.archivedAt,
         note.deletedAt,
@@ -135,11 +138,7 @@ async function importWorkspace({ client, userId, files, written, uploadDir }: Im
         note.updatedAt,
       ],
     );
-    for (const tag of note.tags)
-      await client.query('INSERT INTO tags(user_id,name) VALUES($1,$2) ON CONFLICT DO NOTHING', [
-        userId,
-        tag,
-      ]);
+    await ensureTags(client, userId, tags);
   }
   for (const attachment of manifest.attachments) {
     const bytes = files[`attachments/${attachment.id}`];
@@ -189,16 +188,20 @@ async function importMarkdown({ client, userId, files }: ImportRun) {
       }
       parent = id;
     }
+    const content = strFromU8(bytes);
+    const tags = syncInlineTags('', content, []);
     await client.query(
-      'INSERT INTO notes(id,user_id,title,content,folder_id) VALUES($1,$2,$3,$4,$5)',
+      'INSERT INTO notes(id,user_id,title,content,folder_id,tags) VALUES($1,$2,$3,$4,$5,$6)',
       [
         randomUUID(),
         userId,
         filename.replace(/\.md$/i, '').slice(0, limits.title),
-        strFromU8(bytes),
+        content,
         parent,
+        tags,
       ],
     );
+    await ensureTags(client, userId, tags);
     count++;
   }
   if (!count) throw new HttpError(400, 'invalidArchive');

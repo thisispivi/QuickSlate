@@ -7,4 +7,7 @@ export const summaryColumns = noteColumns.replace(
   `left(content, ${limits.excerpt}) AS excerpt,`,
 );
 export const folderColumns = `id, name, parent_id AS "parentId", position, deleted_at AS "deletedAt"`;
+/** Matches tag `param` and the tags nested under it (`work` matches `work` and `work/x`), ignoring case. */
+export const nestedTagMatch = (column: string, param: string) =>
+  `(lower(${column})=lower(${param}) OR left(lower(${column}),length(${param})+1)=lower(${param})||'/')`;
 export const attachmentColumns = `id, note_id AS "noteId", name, mime, size, checksum, created_at AS "createdAt"`;

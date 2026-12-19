@@ -734,6 +734,13 @@ export function NotePanel({
           />
           {uploading && <small>{t('uploadProgress')}</small>}
         </div>
+        {note.content.length > limits.content * 0.9 && (
+          <small className="size-warning" role="status">
+            {t(note.content.length > limits.content ? 'contentTooLong' : 'contentNearLimit', {
+              count: new Intl.NumberFormat(locale).format(limits.content),
+            })}
+          </small>
+        )}
         <span>{t('words_other', { count: words })}</span>
         <time className="editor-date">
           {t('edited', {
