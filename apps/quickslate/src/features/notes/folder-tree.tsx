@@ -63,6 +63,18 @@ type Contents = Record<string, { notes: NoteSummary[]; next: number | null }>;
 const inbox = 'inbox';
 const folderOf = (branchId: string) => (branchId === inbox ? null : branchId);
 
+interface TreeRow {
+  open: boolean;
+  expand?: () => void;
+  collapse?: () => void;
+  parent?: string;
+  activate: () => void;
+  rename?: () => void;
+  remove?: () => void;
+  menu?: (x: number, y: number, opener: HTMLElement) => void;
+  reorder?: (step: -1 | 1) => void;
+}
+
 export function FolderTree({
   folders,
   noteCounts,
@@ -388,33 +400,28 @@ export function FolderTree({
       )}
     </div>
   );
-  const keyDown = (event: KeyboardEvent<HTMLDivElement>, folder: Folder) => {
+  const treeKeyDown = (event: KeyboardEvent<HTMLDivElement>, row: TreeRow) => {
     if (event.target !== event.currentTarget) return;
     const items = [...(tree.current?.querySelectorAll<HTMLElement>('[role="treeitem"]') ?? [])];
     if (moveFocus(event, items, 'vertical')) return;
-    if (event.altKey && (event.key === 'ArrowUp' || event.key === 'ArrowDown')) {
+    if (row.reorder && event.altKey && (event.key === 'ArrowUp' || event.key === 'ArrowDown')) {
       event.preventDefault();
-      const siblings = children(folder.parentId);
-      const position = siblings.findIndex((item) => item.id === folder.id);
-      const next = position + (event.key === 'ArrowUp' ? -1 : 1);
-      if (next >= 0 && next < siblings.length) reorder(folder.id, folder.parentId, next);
+      row.reorder(event.key === 'ArrowUp' ? -1 : 1);
       return;
     }
     const index = items.indexOf(event.currentTarget);
-    const open = isOpen(folder);
-    const expandable = hasChildren(folder);
     let target: HTMLElement | undefined;
-    if (event.key === 'ContextMenu' || (event.shiftKey && event.key === 'F10')) {
+    if (row.menu && (event.key === 'ContextMenu' || (event.shiftKey && event.key === 'F10'))) {
       const rect = event.currentTarget.getBoundingClientRect();
-      openMenu(folder, rect.left + 24, rect.top + 30, event.currentTarget);
-    } else if (event.key === 'ArrowRight' && expandable && !open) onCollapse(folder.id);
-    else if (event.key === 'ArrowRight' && open) target = items[index + 1];
-    else if (event.key === 'ArrowLeft' && open) onCollapse(folder.id);
-    else if (event.key === 'ArrowLeft' && folder.parentId)
-      target = items.find((item) => item.dataset.folder === folder.parentId);
-    else if (event.key === 'Enter') onNavigate({ view: 'all', folder: folder.id });
-    else if (event.key === 'F2') startRename(folder.id);
-    else if (event.key === 'Delete') onTrash(folder);
+      row.menu(rect.left + 24, rect.top + 30, event.currentTarget);
+    } else if (event.key === 'ArrowRight' && row.expand && !row.open) row.expand();
+    else if (event.key === 'ArrowRight' && row.open) target = items[index + 1];
+    else if (event.key === 'ArrowLeft' && row.open && row.collapse) row.collapse();
+    else if (event.key === 'ArrowLeft' && row.parent !== undefined)
+      target = items.find((item) => item.dataset.folder === row.parent);
+    else if (event.key === 'Enter') row.activate();
+    else if (event.key === 'F2' && row.rename) row.rename();
+    else if (event.key === 'Delete' && row.remove) row.remove();
     else if (
       event.key.length === 1 &&
       event.key.trim() &&
@@ -427,11 +434,34 @@ export function FolderTree({
     event.preventDefault();
     target?.focus();
   };
+  const keyDown = (event: KeyboardEvent<HTMLDivElement>, folder: Folder) => {
+    const open = isOpen(folder);
+    treeKeyDown(event, {
+      open,
+      expand: hasChildren(folder) ? () => onCollapse(folder.id) : undefined,
+      collapse: () => onCollapse(folder.id),
+      parent: folder.parentId ?? undefined,
+      activate: () => onNavigate({ view: 'all', folder: folder.id }),
+      rename: () => startRename(folder.id),
+      remove: () => onTrash(folder),
+      menu: (x, y, opener) => openMenu(folder, x, y, opener),
+      reorder: (step) => {
+        const siblings = children(folder.parentId);
+        const next = siblings.findIndex((item) => item.id === folder.id) + step;
+        if (next >= 0 && next < siblings.length) reorder(folder.id, folder.parentId, next);
+      },
+    });
+  };
   const typeAhead = (key: string, items: HTMLElement[], index: number) => {
     const needle = key.toLocaleLowerCase(locale);
     return [...items.slice(index + 1), ...items.slice(0, index + 1)].find((item) =>
       (item.dataset.name ?? '').toLocaleLowerCase(locale).startsWith(needle),
     );
+  };
+  const startNoteRename = (id: string) => {
+    setError('');
+    settled.current = false;
+    setEditing({ mode: 'renameNote', id });
   };
   const noteItems = (note: NoteSummary): MenuItem[] => [
     {
@@ -444,11 +474,7 @@ export function FolderTree({
       id: 'rename',
       label: t('rename'),
       icon: PencilSimpleIcon,
-      run: () => {
-        setError('');
-        settled.current = false;
-        setEditing({ mode: 'renameNote', id: note.id });
-      },
+      run: () => startNoteRename(note.id),
     },
     {
       id: 'move',
@@ -484,34 +510,15 @@ export function FolderTree({
   ];
   const openNoteMenu = (note: NoteSummary, x: number, y: number, opener: HTMLElement) =>
     setMenu({ label: titleOf(note), items: noteItems(note), x, y, opener });
-  const noteKeyDown = (event: KeyboardEvent<HTMLDivElement>, note: NoteSummary) => {
-    if (event.target !== event.currentTarget) return;
-    const items = [...(tree.current?.querySelectorAll<HTMLElement>('[role="treeitem"]') ?? [])];
-    if (moveFocus(event, items, 'vertical')) return;
-    let target: HTMLElement | undefined;
-    if (event.key === 'ContextMenu' || (event.shiftKey && event.key === 'F10')) {
-      const rect = event.currentTarget.getBoundingClientRect();
-      openNoteMenu(note, rect.left + 24, rect.top + 30, event.currentTarget);
-    } else if (event.key === 'ArrowLeft')
-      target = items.find((item) => item.dataset.folder === (note.folderId ?? inbox));
-    else if (event.key === 'Enter') onOpenNote(note.id, true);
-    else if (event.key === 'F2') {
-      setError('');
-      settled.current = false;
-      setEditing({ mode: 'renameNote', id: note.id });
-    } else if (event.key === 'Delete') onNoteAction('deleteNote', note.id);
-    else if (
-      event.key.length === 1 &&
-      event.key.trim() &&
-      !event.ctrlKey &&
-      !event.metaKey &&
-      !event.altKey
-    )
-      target = typeAhead(event.key, items, items.indexOf(event.currentTarget));
-    else return;
-    event.preventDefault();
-    target?.focus();
-  };
+  const noteKeyDown = (event: KeyboardEvent<HTMLDivElement>, note: NoteSummary) =>
+    treeKeyDown(event, {
+      open: false,
+      parent: note.folderId ?? inbox,
+      activate: () => onOpenNote(note.id, true),
+      rename: () => startNoteRename(note.id),
+      remove: () => onNoteAction('deleteNote', note.id),
+      menu: (x, y, opener) => openNoteMenu(note, x, y, opener),
+    });
   const within = (id: string, ancestor: string) =>
     ancestors(id, live).some((folder) => folder.id === ancestor);
   const stopExpanding = () => {
@@ -630,28 +637,13 @@ export function FolderTree({
       </>
     );
   };
-  const inboxKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-    if (event.target !== event.currentTarget) return;
-    const items = [...(tree.current?.querySelectorAll<HTMLElement>('[role="treeitem"]') ?? [])];
-    if (moveFocus(event, items, 'vertical')) return;
-    const index = items.indexOf(event.currentTarget);
-    let target: HTMLElement | undefined;
-    if (event.key === 'ArrowRight' && !inboxOpen) onToggleInbox();
-    else if (event.key === 'ArrowRight') target = items[index + 1];
-    else if (event.key === 'ArrowLeft' && inboxOpen) onToggleInbox();
-    else if (event.key === 'Enter') onNavigate({ view: 'inbox' });
-    else if (
-      event.key.length === 1 &&
-      event.key.trim() &&
-      !event.ctrlKey &&
-      !event.metaKey &&
-      !event.altKey
-    )
-      target = typeAhead(event.key, items, index);
-    else return;
-    event.preventDefault();
-    target?.focus();
-  };
+  const inboxKeyDown = (event: KeyboardEvent<HTMLDivElement>) =>
+    treeKeyDown(event, {
+      open: inboxOpen,
+      expand: onToggleInbox,
+      collapse: onToggleInbox,
+      activate: () => onNavigate({ view: 'inbox' }),
+    });
   const inboxRow = (siblings: number) => {
     const current = location.view === 'inbox' && !location.folder && !location.tags?.length;
     return (
