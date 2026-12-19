@@ -4,33 +4,102 @@
 
 # [QuickSlate](https://github.com/thisispivi/QuickSlate)
 
-QuickSlate is a self-hosted Markdown notebook for quick capture on desktop and mobile, built with React, TypeScript, Vite, Fastify, and PostgreSQL. Notes save automatically, stay available offline once they have been opened, and sync when the server is reachable again. You can write without choosing a folder or tag first.
+A self-hosted Markdown notebook for quick capture on desktop and phone. It is
+built with React, TypeScript, Fastify, and PostgreSQL, and you run it on your
+own server with Docker Compose. Notes save as you type, stay available offline
+once opened, and sync when the server is back. You can write without choosing a
+folder or tag first.
 
-![React](https://img.shields.io/badge/react-%2320232a.svg?style=for-the-badge&logo=react&logoColor=%2361DAFB) ![TypeScript](https://img.shields.io/badge/typescript-%23007ACC.svg?style=for-the-badge&logo=typescript&logoColor=white) ![Vite](https://img.shields.io/badge/vite-%23646CFF.svg?style=for-the-badge&logo=vite&logoColor=white) ![PWA](https://img.shields.io/badge/pwa-5A0FC8.svg?style=for-the-badge&logo=pwa&logoColor=white) ![Radix UI](https://img.shields.io/badge/radix_ui-161618.svg?style=for-the-badge&logo=radixui&logoColor=white) ![Mermaid](https://img.shields.io/badge/mermaid-FF3670.svg?style=for-the-badge&logo=mermaid&logoColor=white) ![Fastify](https://img.shields.io/badge/fastify-000000.svg?style=for-the-badge&logo=fastify&logoColor=white) ![PostgreSQL](https://img.shields.io/badge/postgresql-4169E1.svg?style=for-the-badge&logo=postgresql&logoColor=white) ![Zod](https://img.shields.io/badge/zod-3E67B1.svg?style=for-the-badge&logo=zod&logoColor=white) ![Bugsink](https://img.shields.io/badge/bugsink-4B5563.svg?style=for-the-badge) ![Vitest](https://img.shields.io/badge/vitest-6E9F18.svg?style=for-the-badge&logo=vitest&logoColor=white) ![Playwright](https://img.shields.io/badge/playwright-2EAD33.svg?style=for-the-badge&logo=playwright&logoColor=white) ![ESLint](https://img.shields.io/badge/eslint-4B3263.svg?style=for-the-badge&logo=eslint&logoColor=white) ![Prettier](https://img.shields.io/badge/prettier-F7B93E.svg?style=for-the-badge&logo=prettier&logoColor=black) ![Knip](https://img.shields.io/badge/knip-F56E0F.svg?style=for-the-badge) ![Husky](https://img.shields.io/badge/husky-42B983.svg?style=for-the-badge) ![commitlint](https://img.shields.io/badge/commitlint-000000.svg?style=for-the-badge&logo=commitlint&logoColor=white) ![pnpm](https://img.shields.io/badge/pnpm-%23F69220.svg?style=for-the-badge&logo=pnpm&logoColor=white) ![Node.js](https://img.shields.io/badge/node.js-6DA55F.svg?style=for-the-badge&logo=node.js&logoColor=white) ![Docker](https://img.shields.io/badge/docker-2496ED.svg?style=for-the-badge&logo=docker&logoColor=white) ![GitHub Actions](https://img.shields.io/badge/github_actions-2088FF.svg?style=for-the-badge&logo=githubactions&logoColor=white) ![AI-generated](https://img.shields.io/badge/ai--generated-FF69B4.svg?style=for-the-badge)
+![React](https://img.shields.io/badge/react-%2320232a.svg?style=for-the-badge&logo=react&logoColor=%2361DAFB)
+![TypeScript](https://img.shields.io/badge/typescript-%23007ACC.svg?style=for-the-badge&logo=typescript&logoColor=white)
+![Vite](https://img.shields.io/badge/vite-%23646CFF.svg?style=for-the-badge&logo=vite&logoColor=white)
+![PWA](https://img.shields.io/badge/pwa-5A0FC8.svg?style=for-the-badge&logo=pwa&logoColor=white)
+![Radix UI](https://img.shields.io/badge/radix_ui-161618.svg?style=for-the-badge&logo=radixui&logoColor=white)
+![Mermaid](https://img.shields.io/badge/mermaid-FF3670.svg?style=for-the-badge&logo=mermaid&logoColor=white)
+![Fastify](https://img.shields.io/badge/fastify-000000.svg?style=for-the-badge&logo=fastify&logoColor=white)
+![PostgreSQL](https://img.shields.io/badge/postgresql-4169E1.svg?style=for-the-badge&logo=postgresql&logoColor=white)
+![Zod](https://img.shields.io/badge/zod-3E67B1.svg?style=for-the-badge&logo=zod&logoColor=white)
+![Bugsink](https://img.shields.io/badge/bugsink-4B5563.svg?style=for-the-badge)
+![Vitest](https://img.shields.io/badge/vitest-6E9F18.svg?style=for-the-badge&logo=vitest&logoColor=white)
+![Playwright](https://img.shields.io/badge/playwright-2EAD33.svg?style=for-the-badge&logo=playwright&logoColor=white)
+![ESLint](https://img.shields.io/badge/eslint-4B3263.svg?style=for-the-badge&logo=eslint&logoColor=white)
+![Prettier](https://img.shields.io/badge/prettier-F7B93E.svg?style=for-the-badge&logo=prettier&logoColor=black)
+![Knip](https://img.shields.io/badge/knip-F56E0F.svg?style=for-the-badge)
+![Husky](https://img.shields.io/badge/husky-42B983.svg?style=for-the-badge)
+![commitlint](https://img.shields.io/badge/commitlint-000000.svg?style=for-the-badge&logo=commitlint&logoColor=white)
+![pnpm](https://img.shields.io/badge/pnpm-%23F69220.svg?style=for-the-badge&logo=pnpm&logoColor=white)
+![Node.js](https://img.shields.io/badge/node.js-6DA55F.svg?style=for-the-badge&logo=node.js&logoColor=white)
+![Docker](https://img.shields.io/badge/docker-2496ED.svg?style=for-the-badge&logo=docker&logoColor=white)
+![GitHub Actions](https://img.shields.io/badge/github_actions-2088FF.svg?style=for-the-badge&logo=githubactions&logoColor=white)
+![AI-generated](https://img.shields.io/badge/ai--generated-FF69B4.svg?style=for-the-badge)
 
-The [application guide](apps/quickslate/README.md) covers configuration, imports, offline use, backups, and updates.
+There is no public demo, because every instance holds someone's private notes.
+The [application guide](./apps/quickslate/README.md) covers configuration,
+imports, offline use, backups, and updates.
+
+## Screenshots
+
+Taken from a local instance with fictional notes.
+
+![The visual editor with a table, beside the folder tree](./docs/screenshots/editor.jpg)
+
+![All notes with excerpts, dates and tags, beside the folder tree](./docs/screenshots/list.jpg)
+
+![A note with a Mermaid diagram on a phone, in the dark theme](./docs/screenshots/mobile-dark.jpg)
 
 ## Tech Stack
 
-- **Frontend**: React, TypeScript, Vite, MDXEditor with CodeMirror, Radix Select, Phosphor icons, and Mermaid diagrams.
-- **App shell**: an installable PWA built with `vite-plugin-pwa`.
-- **Backend**: Fastify with Argon2 password hashing, and PostgreSQL.
-- **Validation**: Zod for requests, imports, and browser persistence.
+- **App**: React 19, TypeScript 6, Vite 8.
+- **Editor**: MDXEditor 4 with CodeMirror, Mermaid 12 for diagrams.
+- **Interface**: Radix Select, Phosphor icons, an installable PWA through
+  `vite-plugin-pwa`.
+- **Server**: Fastify 5, PostgreSQL 19 through `pg`, Argon2id password hashing
+  with `@node-rs/argon2`.
+- **Validation**: Zod 4 for requests, imports, and browser storage.
 - **Offline storage**: IndexedDB with a local recovery journal.
 - **Monitoring**: optional Bugsink error reporting through the Sentry SDK.
-- **Deployment**: Docker Compose, with CI and releases on GitHub Actions.
-- **Languages**: English (UK) and Italian.
-- **Package manager**: pnpm.
-- **Quality**: ESLint, Prettier, Knip, Vitest, Playwright, Husky, and commitlint.
+- **Delivery**: Docker Compose, with CI and releases on GitHub Actions.
+- **Quality**: Vitest, Playwright with axe, ESLint, Prettier, Knip, Husky,
+  commitlint.
 
 ## Features
 
-- A fast editor with local drafts and sync that keeps both versions when edits conflict.
-- Search, folders, and tags.
-- Imports, exports, and daily backups.
-- Account data and attachments kept on the server's persistent storage.
+### Writing
 
-The [application guide](apps/quickslate/README.md#what-is-included) has the full feature list.
+- Visual and Markdown editing: headings, lists, checklists, tables, code blocks,
+  links, images, and Mermaid diagrams.
+- Every edit is saved on the device first, then synced. An edit made on two
+  devices at once keeps both versions.
+- Revision history, with restore and undo.
+- Tabs with preview and pinning, and a split view on wide screens.
+
+### Organising
+
+- Inbox, pinned and recent notes, nested folders, nested tags, archive, and a
+  Trash that keeps items until you delete them.
+- Notes listed inside the folder tree, with drag and drop and keyboard moves.
+- Full-text search with folder, tag, pin, archive, Trash, and date filters.
+- A command palette, keyboard shortcuts you can change, and bulk actions.
+
+### Your data
+
+- Attachments and internal note links.
+- Import Markdown files and folders, QuickSlate exports, and Google Keep
+  Takeout.
+- Export a note as Markdown, Word, or PDF, and a folder or the whole workspace
+  as a ZIP.
+- Daily server backups, optionally encrypted with age, and a restore tool that
+  verifies archives.
+
+### Everywhere
+
+- Works offline once opened, as a browser tab or an installed app.
+- Share text and links into QuickSlate from other apps.
+- English (UK) and Italian, light, dark, and system themes, and a layout built
+  for phones.
+
+The [application guide](./apps/quickslate/README.md#what-is-included) has the
+full list.
 
 ## How it works
 
@@ -50,34 +119,51 @@ flowchart LR
 3. PostgreSQL holds accounts, notes, folders, and tags. Attachments and daily
    backups live on the server's persistent storage.
 
-The [architecture](apps/quickslate/docs/ARCHITECTURE.md) describes the data
+The [architecture](./apps/quickslate/docs/ARCHITECTURE.md) describes the data
 model and sync design in detail.
 
 ## Getting Started
 
-```sh
+```bash
 git clone https://github.com/thisispivi/QuickSlate.git
 cd QuickSlate
 git checkout "$(git describe --tags --abbrev=0)"
 ```
 
-The last command checks out the latest release. Stay on `main` only to try unreleased changes.
+The last command checks out the latest release. Stay on `main` only to try
+unreleased changes.
 
 ### Quick start
 
-You need Docker Engine with Compose, and Node.js to run the setup script. Run these commands from `apps/quickslate/`:
+You need Docker with Compose, and Node.js to run the setup script.
 
-```sh
-cd apps/quickslate
-node scripts/setup.mjs
-docker compose up -d --build
-```
+1. Generate the settings file:
 
-Open [http://localhost:15555](http://localhost:15555) and create the first account with the `SETUP_TOKEN` from the generated `.env`. The setup script generates the database credentials and leaves an existing `.env` untouched.
+   ```bash
+   cd apps/quickslate
+   node scripts/setup.mjs
+   ```
+
+   The script writes `.env` with random database credentials and a
+   `SETUP_TOKEN`. It never overwrites an existing `.env`.
+
+2. Start everything:
+
+   ```bash
+   docker compose up -d --build
+   ```
+
+3. Open <http://localhost:15555> and create the first account with the
+   `SETUP_TOKEN` from `.env`. Registration closes once that account exists.
+
+`apps/quickslate/.env.example` lists every setting.
 
 ### Development
 
-You need Node.js 24 (the version in `.node-version`) and the pnpm version pinned in `package.json` under `packageManager`; `corepack enable` installs it. The [development guide](apps/quickslate/docs/DEVELOPMENT.md) covers the local database and environment.
+You need Node.js 24 (the version in `.node-version`) and the pnpm version pinned
+in `package.json` under `packageManager`; `corepack enable` installs it. The
+[development guide](./apps/quickslate/docs/DEVELOPMENT.md) covers the local
+database and environment.
 
 ### Commands
 
@@ -98,79 +184,116 @@ Run them from the repository root.
 
 ## Development checks
 
-Run `pnpm lint`, `pnpm typecheck`, `pnpm test`, and `pnpm build` before pushing. Husky runs the staged-file checks on commit and checks the commit message format.
+Run `pnpm lint`, `pnpm typecheck`, `pnpm test`, and `pnpm build` before pushing.
+Husky runs the staged-file checks on commit and checks the commit message
+format. On every pull request, CI repeats those checks, runs the integration
+tests against PostgreSQL and the end-to-end tests against the built container,
+and scans for secrets and insecure code. `main` accepts a change only when all
+of them pass. The full gate and the rules for a change are in
+[AGENTS.md](./AGENTS.md).
 
-Integration tests need PostgreSQL, and end-to-end tests use Playwright. The [development guide](apps/quickslate/docs/DEVELOPMENT.md) explains how to set both up, and the [architecture](apps/quickslate/docs/ARCHITECTURE.md) describes the data model and sync design.
+Integration tests need PostgreSQL, and end-to-end tests use Playwright. The
+[development guide](./apps/quickslate/docs/DEVELOPMENT.md) explains how to set
+both up, and the [architecture](./apps/quickslate/docs/ARCHITECTURE.md)
+describes the data model and sync design.
 
 ## Deployment
 
-QuickSlate runs with Docker Compose. For public access, set `APP_URL` to the exact HTTPS origin, put a reverse proxy in front of the app, and set `TRUST_PROXY` to the proxy's address: the app refuses to start in production with an HTTPS `APP_URL` and no `TRUST_PROXY`. Read the [security guide](apps/quickslate/docs/SECURITY.md) before exposing an instance publicly, and the [backup and restore guide](apps/quickslate/docs/BACKUP_AND_RESTORE.md) for how backups are made and restored.
+QuickSlate runs with Docker Compose. For public access, set `APP_URL` to the
+exact HTTPS origin, put a reverse proxy in front of the app, and set
+`TRUST_PROXY` to the proxy's address: the app refuses to start in production
+with an HTTPS `APP_URL` and no `TRUST_PROXY`. Read the
+[security guide](./apps/quickslate/docs/SECURITY.md) before exposing an instance
+publicly, and the
+[backup and restore guide](./apps/quickslate/docs/BACKUP_AND_RESTORE.md) for how
+backups are made and restored.
 
 ## Upgrading
 
-Pull the release you want, read its notes, then rebuild: `docker compose up -d --build` from `apps/quickslate/`. A release that starts with a **Breaking changes** section needs a step first:
+Pull the release you want, read its notes, then rebuild:
+`docker compose up -d --build` from `apps/quickslate/`. A release that starts
+with a **Breaking changes** section needs a step first:
 
-- **From 1.x to 2.0 or later:** PostgreSQL moves from 18 to 19, which cannot read the old data directory. Take a backup and restore it as the [backup and restore guide](apps/quickslate/docs/BACKUP_AND_RESTORE.md#upgrading-from-1x-to-20-postgresql-18-to-19) explains.
-- **From 2.x to 3.0 or later:** with an HTTPS `APP_URL`, the app refuses to start until `TRUST_PROXY` is set to your proxy's address. See [Deployment](#deployment).
-- **From 3.x to 4.0 or later:** the Scratchpad is gone. A migration turns each Scratchpad with content into an Inbox note titled "Scratchpad", so nothing is lost.
+- **From 1.x to 2.0 or later:** PostgreSQL moves from 18 to 19, which cannot
+  read the old data directory. Take a backup and restore it as the
+  [backup and restore guide](./apps/quickslate/docs/BACKUP_AND_RESTORE.md#upgrading-from-1x-to-20-postgresql-18-to-19)
+  explains.
+- **From 2.x to 3.0 or later:** with an HTTPS `APP_URL`, the app refuses to
+  start until `TRUST_PROXY` is set to your proxy's address. See
+  [Deployment](#deployment).
+- **From 3.x to 4.0 or later:** the Scratchpad is gone. A migration turns each
+  Scratchpad with content into an Inbox note titled "Scratchpad", so nothing is
+  lost.
 
 ## Security
 
-- Passwords are hashed with Argon2id. Session cookies are HttpOnly and `SameSite=Strict`, and only token hashes are stored.
-- Every authenticated route scopes data to the session's account, and unsafe requests need the exact configured `Origin`.
-- Inputs, imports, and browser persistence are validated, and SQL is parameterised.
-- No telemetry, analytics, or external fonts. Error reporting to Bugsink is off unless `BUGSINK_DSN` is set.
+- Passwords are hashed with Argon2id. Session cookies are HttpOnly and
+  `SameSite=Strict`, and only token hashes are stored.
+- Every authenticated route scopes data to the session's account, and unsafe
+  requests need the exact configured `Origin`.
+- Inputs, imports, and browser persistence are validated, and SQL is
+  parameterised.
+- No telemetry, analytics, or external fonts. Error reporting to Bugsink is off
+  unless `BUGSINK_DSN` is set.
 
-The [security guide](apps/quickslate/docs/SECURITY.md) has the full list and the reverse proxy setup.
+The [security guide](./apps/quickslate/docs/SECURITY.md) has the full list and
+the reverse proxy setup.
 
 ## Versioning and releases
 
 Releases are automatic and follow [Semantic Versioning](https://semver.org/).
-Every pull request that changes code bumps the version in `apps/quickslate/package.json`, as
+Every pull request that changes code bumps the version in
+`apps/quickslate/package.json`, as
 [AGENTS.md](./AGENTS.md#versioning-and-releases) describes. When CI passes on
 `main`, the Release workflow tags the new version and publishes the
-[GitHub release](https://github.com/thisispivi/QuickSlate/releases). The settings dialog shows the version.
-Dependabot alerts and security updates are on, and the `fix-vulnerabilities` skill
-triages them.
+[GitHub release](https://github.com/thisispivi/QuickSlate/releases). The
+settings dialog shows the version. Dependabot alerts and security updates are
+on, and the `fix-vulnerabilities` skill triages them.
 
 ## Documentation
 
-| Guide                                                            | Covers                                                                     |
-| ---------------------------------------------------------------- | -------------------------------------------------------------------------- |
-| [Application guide](apps/quickslate/README.md)                   | Docker setup, configuration, imports and exports, offline use, updates     |
-| [Architecture](apps/quickslate/docs/ARCHITECTURE.md)             | Data model, sync design, authentication, uploads, and backups              |
-| [Backup and restore](apps/quickslate/docs/BACKUP_AND_RESTORE.md) | Scheduled backups, manual backups, and restoring to the same or a new host |
-| [Development](apps/quickslate/docs/DEVELOPMENT.md)               | Local setup, checks, integration and browser tests, and agent skills       |
-| [Security](apps/quickslate/docs/SECURITY.md)                     | Security controls, reverse proxy setup, and reporting vulnerabilities      |
-| [Engineering notes](apps/quickslate/docs/ENGINEERING_NOTES.md)   | Deliberate boundaries and design direction                                 |
-| [Coding guidelines](./CODING_GUIDELINES.md)                      | The canonical coding standard                                              |
-| [Agent instructions](./AGENTS.md)                                | Workflow, verification, versioning, and commit rules                       |
+| Guide                                                              | Covers                                                                     |
+| ------------------------------------------------------------------ | -------------------------------------------------------------------------- |
+| [Application guide](./apps/quickslate/README.md)                   | Docker setup, configuration, imports and exports, offline use, updates     |
+| [Architecture](./apps/quickslate/docs/ARCHITECTURE.md)             | Data model, sync design, authentication, uploads, and backups              |
+| [Backup and restore](./apps/quickslate/docs/BACKUP_AND_RESTORE.md) | Scheduled backups, manual backups, and restoring to the same or a new host |
+| [Development](./apps/quickslate/docs/DEVELOPMENT.md)               | Local setup, checks, integration and browser tests, and agent skills       |
+| [Security](./apps/quickslate/docs/SECURITY.md)                     | Security controls, reverse proxy setup, and reporting vulnerabilities      |
+| [Engineering notes](./apps/quickslate/docs/ENGINEERING_NOTES.md)   | Deliberate boundaries and design direction                                 |
+| [Coding guidelines](./CODING_GUIDELINES.md)                        | The canonical coding standard                                              |
+| [Agent instructions](./AGENTS.md)                                  | Workflow, verification, versioning, and commit rules                       |
 
 ## Project Structure
 
 ```text
 .
-├── .claude/             # Claude Code project settings and skills
+├── .claude/                Claude Code settings and project skills
+├── .github/                CI, releases, Dependabot, security policy
 ├── apps/
-│   └── quickslate/      # Application, deployment, tests, and documentation
-│       ├── docs/            # Architecture, development, security, and operations guides
-│       ├── migrations/      # Versioned PostgreSQL schema
-│       ├── public/          # PWA icons
-│       ├── scripts/         # Setup, backup, and restore tools
-│       ├── src/             # React client, API server, and shared contracts
-│       └── tests/           # Unit, integration, and end-to-end tests
-├── package.json         # Workspace scripts that run the app's scripts
-└── pnpm-workspace.yaml  # Workspace and supply-chain settings
+│   └── quickslate/         The application
+│       ├── docs/           Architecture, development, security, operations
+│       ├── migrations/     Versioned PostgreSQL schema
+│       ├── public/         PWA icons
+│       ├── scripts/        Setup, backup, and restore tools
+│       ├── src/            React client, API server, and shared contracts
+│       └── tests/          Unit, integration, and end-to-end tests
+├── docs/screenshots/       README screenshots
+├── images/                 README banner
+├── package.json            Workspace scripts that run the app's scripts
+└── pnpm-workspace.yaml     Workspace and supply-chain settings
 ```
 
 ## Credits
 
-Made by [Andrea Piras (Pivi)](https://linktree.pivi.dev/) · [GitHub](https://github.com/thisispivi)
+Made by [Andrea Piras (Pivi)](https://linktree.pivi.dev/) ·
+[GitHub](https://github.com/thisispivi)
 
 - Icons are from [Phosphor Icons](https://phosphoricons.com/), licensed under
-  the [MIT License](https://github.com/phosphor-icons/homepage/blob/master/LICENSE).
-- Language flags are from [circle-flags](https://github.com/HatScripts/circle-flags),
-  licensed under the [MIT License](https://github.com/HatScripts/circle-flags/blob/gh-pages/LICENSE.md).
+  the
+  [MIT License](https://github.com/phosphor-icons/homepage/blob/master/LICENSE).
+- Language flags are from
+  [circle-flags](https://github.com/HatScripts/circle-flags), licensed under the
+  [MIT License](https://github.com/HatScripts/circle-flags/blob/gh-pages/LICENSE.md).
 - The visual editor is [MDXEditor](https://mdxeditor.dev/), and code blocks use
   [CodeMirror](https://codemirror.net/), both under the MIT License.
 - Diagrams in notes are rendered with [Mermaid](https://mermaid.js.org/) (MIT).
