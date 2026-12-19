@@ -193,9 +193,9 @@ export function NotePanel({
     setTagMenu(null);
     requestAnimationFrame(() => area.setSelectionRange(start + text.length, start + text.length));
   };
-  const change = (fields: Partial<NoteFields>) => {
+  const change = (fields: Partial<NoteFields>, options?: { checkpoint?: boolean }) => {
     const current = currentNote.current;
-    if (current && !current.deletedAt) store.edit(current, fields);
+    if (current && !current.deletedAt) store.edit(current, fields, options);
   };
   const loadAttachments = useCallback((id: string) => {
     setAttachmentsError(null);
@@ -758,9 +758,9 @@ export function NotePanel({
           onClose={() => setHistory(false)}
           onRestore={(revision) => {
             const previous = { title: note.title, content: note.content };
-            change({ title: revision.title, content: revision.content });
+            change({ title: revision.title, content: revision.content }, { checkpoint: true });
             setHistory(false);
-            notify(t('revisionRestored'), () => change(previous));
+            notify(t('revisionRestored'), () => change(previous, { checkpoint: true }));
           }}
         />
       )}

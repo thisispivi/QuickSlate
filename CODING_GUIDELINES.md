@@ -8,7 +8,7 @@ Use explicit relative imports and type-only imports. Components own transient UI
 
 ## Boundaries and persistence
 
-Validate environment variables, API requests, imported archives, and browser persistence. REST responses have predictable error codes and never contain stack traces. All data access must be scoped to the authenticated user. Parameterise SQL. Use transactions, foreign keys, unique constraints, migration versioning, and optimistic note versions. Never silently replace conflicting content. Preserve revisions before content replacement. Trash has no expiration.
+Validate environment variables, API requests, imported archives, and browser persistence. REST responses have predictable error codes and never contain stack traces. All data access must be scoped to the authenticated user. Parameterise SQL. Use transactions, foreign keys, unique constraints, migration versioning, and optimistic note versions. Never silently replace conflicting content. Preserve revisions before content replacement: autosaves keep at most one revision per note per session every 10 minutes, while restores, server-side rewrites and conflicts always keep one. Trash has no expiration.
 
 Local edits must be durable before sending network requests. A failed request must leave the draft queued. A response for an older draft must never erase newer typing. Changing editor mode must not discard unsupported Markdown. Permanent deletion of notes and folders is restricted to Trash; the only other permanent deletion is an attachment no note still uses. Both require explicit confirmation.
 

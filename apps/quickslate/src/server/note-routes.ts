@@ -155,7 +155,9 @@ export function noteRoutes(app: FastifyInstance, db: Database, config: Config) {
   app.put('/api/notes/:id', async (request) => {
     const { id } = idParam.parse(request.params);
     const input = saveNoteSchema.parse(request.body);
-    return transaction(db, (client) => saveNote(client, request.userId, id, input));
+    return transaction(db, (client) =>
+      saveNote(client, request.userId, id, input, request.sessionHash),
+    );
   });
 
   app.get('/api/notes/:id/revisions', async (request) => {
