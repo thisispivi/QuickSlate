@@ -22,6 +22,7 @@ services:
       TRUST_PROXY: ${TRUST_PROXY:-}
       BUGSINK_DSN: ${BUGSINK_DSN:-}
       HEALTH_CHECK_TOKEN: ${HEALTH_CHECK_TOKEN:-}
+      BACKUP_AGE_RECIPIENT: ${BACKUP_AGE_RECIPIENT:-}
     volumes:
       - ${UPLOAD_PATH:-./data/uploads}:/uploads
       - ${BACKUP_PATH:-./backups}:/backups:ro

@@ -12,12 +12,16 @@ describe('backups', () => {
     const expired = expiredBackups(
       [
         { name: 'quickslate-2020-01-01T00-00-00-000Z.tar.gz', modified: 0 },
+        { name: 'quickslate-2020-01-02T00-00-00-000Z.tar.gz.age', modified: 0 },
         { name: 'notes.tar.gz', modified: 0 },
         { name: 'quickslate-2026-09-22T00-00-00-000Z.tar.gz', modified: now },
       ],
       now,
       14,
     );
-    expect(expired).toEqual(['quickslate-2020-01-01T00-00-00-000Z.tar.gz']);
+    expect(expired).toEqual([
+      'quickslate-2020-01-01T00-00-00-000Z.tar.gz',
+      'quickslate-2020-01-02T00-00-00-000Z.tar.gz.age',
+    ]);
   });
 });

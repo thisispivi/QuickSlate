@@ -14,6 +14,16 @@ The backup takes a PostgreSQL advisory lock shared with all note mutations, writ
 
 Archives contain `database.dump`, `manifest.json`, and `uploads/`. No plaintext account passwords or `.env` secrets are included; the database does contain password hashes and session hashes and should be treated as private.
 
+## Encrypt backups
+
+To encrypt archives before they reach the backup disk, create an [age](https://age-encryption.org) key pair on a machine you trust and keep the identity file away from the server and its backups:
+
+```sh
+age-keygen -o quickslate-backup.key
+```
+
+Set `BACKUP_AGE_RECIPIENT` in `.env` to the public key it prints. Current age releases create a post-quantum hybrid key (`age1pq1…`); a classic X25519 key from `age-keygen -pq=false` (`age1…`) works too. Restart the backup service after the change. Archives are then named `quickslate-TIMESTAMP.tar.gz.age`, hold no readable `database.dump`, and the `.sha256` sidecar covers the encrypted file. The server only ever holds the public key, so it cannot read its own backups; losing the identity file makes every encrypted archive unrecoverable. An empty `BACKUP_AGE_RECIPIENT` keeps archives unencrypted.
+
 ## Restore
 
 Restoration replaces the destination database. Keep a fresh backup of the destination first. Stop the app and scheduler, while leaving PostgreSQL running:
@@ -24,7 +34,13 @@ docker compose run --rm --no-deps backup node dist/server/scripts/restore.js /ba
 docker compose up -d
 ```
 
-Replace the archive name with an actual file in your backup directory. The sidecar must be next to it. Without `--confirm-restore`, the tool refuses to change data. It checks the checksum, archive paths, entry types, and manifest before restoration; links and other non-regular entries are rejected. PostgreSQL restore runs in one transaction. Uploaded files use immutable UUID names; existing extra files are retained rather than risking an unrelated deletion.
+For an encrypted archive, mount the identity file read-only for that one run and pass it with `--identity`:
+
+```sh
+docker compose run --rm --no-deps -v /secure/path/quickslate-backup.key:/run/identity:ro backup node dist/server/scripts/restore.js /backups/quickslate-TIMESTAMP.tar.gz.age --identity /run/identity --confirm-restore
+```
+
+Without `--identity`, or with the wrong identity, the restore stops before touching any data. Replace the archive name with an actual file in your backup directory. The sidecar must be next to it. Without `--confirm-restore`, the tool refuses to change data. It checks the checksum, archive paths, entry types, and manifest before restoration; links and other non-regular entries are rejected. PostgreSQL restore runs in one transaction. Uploaded files use immutable UUID names; existing extra files are retained rather than risking an unrelated deletion.
 
 For a new host: copy the repository or build image, create a new `.env` with the correct origin and new database password, copy the archive and checksum into `BACKUP_PATH`, start only PostgreSQL (`docker compose up -d postgres`), run the restore command above, and start the remaining services. Account credentials come from the restored database, not the new setup token.
 

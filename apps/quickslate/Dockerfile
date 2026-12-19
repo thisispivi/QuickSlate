@@ -10,7 +10,7 @@ WORKDIR /app/apps/quickslate
 RUN pnpm build && pnpm prune --prod --ignore-scripts
 
 FROM postgres:19-alpine@sha256:5486f5ec5895b1865a92723024e364ed90d09f3def5380251a0523df50608baa AS runtime
-RUN apk add --no-cache nodejs tar su-exec && addgroup -g 10001 quickslate && adduser -D -u 10001 -G quickslate quickslate
+RUN apk add --no-cache nodejs tar su-exec age && addgroup -g 10001 quickslate && adduser -D -u 10001 -G quickslate quickslate
 WORKDIR /app/apps/quickslate
 COPY --from=build --chown=quickslate:quickslate /app/node_modules /app/node_modules
 COPY --from=build --chown=quickslate:quickslate /app/apps/quickslate/node_modules ./node_modules
