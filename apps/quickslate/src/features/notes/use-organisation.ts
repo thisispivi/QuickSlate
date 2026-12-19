@@ -6,6 +6,8 @@ import {
   folderSchema,
   listSchema,
   idsSchema,
+  treeBatch,
+  treeListSchema,
   tagRemovalSchema,
 } from '../../shared/contracts';
 import type { Folder, Preferences, TagColour } from '../../shared/contracts';
@@ -19,6 +21,7 @@ import type { NoteLocation } from './note-location';
 export const bootstrapKey = 'quickslate-bootstrap';
 
 type Bootstrap = z.infer<typeof bootstrapSchema>;
+type ListResult = z.infer<typeof listSchema>;
 
 /** The bootstrap saved by the last successful load; an unreadable entry is removed. */
 export function loadCachedBootstrap(): Bootstrap | null {
@@ -92,6 +95,31 @@ export function useOrganisation({
         if (cached.success) return cached.data;
         throw error;
       }
+    },
+    [store],
+  );
+  const loadTreeNotes = useCallback(
+    async (ids: string[]) => {
+      const lists: Record<string, ListResult> = {};
+      for (let start = 0; start < ids.length; start += treeBatch) {
+        const chunk = ids.slice(start, start + treeBatch);
+        const query = new URLSearchParams();
+        for (const id of chunk) if (id !== 'inbox') query.append('folder', id);
+        if (chunk.includes('inbox')) query.set('inbox', 'true');
+        try {
+          const result = await api(`/notes/tree?${query}`, treeListSchema);
+          for (const [id, list] of Object.entries(result)) {
+            lists[id] = list;
+            void store.setMetadata(`tree:${id}`, list);
+          }
+        } catch {
+          for (const id of chunk) {
+            const cached = listSchema.safeParse(await store.metadata(`tree:${id}`));
+            if (cached.success) lists[id] = cached.data;
+          }
+        }
+      }
+      return lists;
     },
     [store],
   );
@@ -218,6 +246,7 @@ export function useOrganisation({
     reloadOrganisation,
     saveFolder,
     loadFolderNotes,
+    loadTreeNotes,
     renameTag,
     deleteTag,
     colourTag,

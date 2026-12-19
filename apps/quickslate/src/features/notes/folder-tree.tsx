@@ -55,6 +55,7 @@ export interface TreeNotes {
     folderId: string | null,
     offset: number,
   ) => Promise<{ notes: NoteSummary[]; next: number | null }>;
+  loadTree: (ids: string[]) => Promise<Contents>;
   onOpenNote: (id: string, permanent?: boolean) => void;
   onNoteAction: (action: TreeNoteAction, id: string) => void;
   onRenameNote: (id: string, title: string) => void;
@@ -97,6 +98,7 @@ export function FolderTree({
   openCount,
   refreshKey,
   loadNotes,
+  loadTree,
   onOpenNote,
   onNoteAction,
   onRenameNote,
@@ -176,24 +178,14 @@ export function FolderTree({
   const loaded = useRef(new Map<string, number>());
   useEffect(() => {
     if (!showNotes) return;
-    let cancelled = false;
-    void (async () => {
-      for (const id of openIds.split(',').filter(Boolean)) {
-        if (cancelled) return;
-        if (loaded.current.get(id) === refreshKey) continue;
-        loaded.current.set(id, refreshKey);
-        try {
-          const result = await loadNotes(folderOf(id), 0);
-          if (!cancelled) setContents((previous) => ({ ...previous, [id]: result }));
-        } catch {
-          loaded.current.delete(id);
-        }
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [openIds, showNotes, refreshKey, loadNotes]);
+    const pending = openIds.split(',').filter((id) => id && loaded.current.get(id) !== refreshKey);
+    if (!pending.length) return;
+    for (const id of pending) loaded.current.set(id, refreshKey);
+    void loadTree(pending).then((result) => {
+      for (const id of pending) if (!result[id]) loaded.current.delete(id);
+      setContents((previous) => ({ ...previous, ...result }));
+    });
+  }, [openIds, showNotes, refreshKey, loadTree]);
   const revealed = useRef<string | null>(null);
   const scrollPending = useRef<string | null>(null);
   const selectedFolder = selectedNoteId ? drafts.get(selectedNoteId)?.folderId : undefined;

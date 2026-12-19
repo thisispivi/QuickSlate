@@ -147,6 +147,8 @@ export const listSchema = z.object({
   notes: z.array(noteSummarySchema),
   next: z.number().nullable(),
 });
+export const treeListSchema = z.record(z.string(), listSchema);
+export const treeBatch = 100;
 export const workspaceSchema = z.object({
   format: z.literal('quickslate'),
   version: z.literal(1),

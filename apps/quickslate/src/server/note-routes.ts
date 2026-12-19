@@ -6,8 +6,8 @@ import type { Database } from './db.js';
 import { transaction, withBackupLock } from './db.js';
 import { nestedTagMatch, noteColumns, summaryColumns } from './sql-columns.js';
 import { HttpError } from './http-error.js';
-import { limits, saveNoteSchema, uuid, noteSortSchema } from '../shared/contracts.js';
-import type { Revision } from '../shared/contracts.js';
+import { limits, saveNoteSchema, treeBatch, uuid, noteSortSchema } from '../shared/contracts.js';
+import type { NoteSummary, Revision } from '../shared/contracts.js';
 import { getNote, saveNote } from './note-service.js';
 import { deleteUnlinkedAttachments, removeAttachmentFiles } from './attachments.js';
 
@@ -140,6 +140,32 @@ export function noteRoutes(app: FastifyInstance, db: Database, config: Config) {
       notes: result.rows.slice(0, 50),
       next: result.rows.length > 50 ? input.offset + 50 : null,
     };
+  });
+
+  app.get('/api/notes/tree', async (request) => {
+    const input = z
+      .object({
+        folder: z
+          .union([uuid, z.array(uuid).max(treeBatch)])
+          .optional()
+          .transform((value) => [value ?? []].flat()),
+        inbox: z.enum(['true', 'false']).default('false'),
+      })
+      .parse(request.query);
+    const result = await db.query<NoteSummary & { rank: number }>(
+      `SELECT * FROM (SELECT ${summaryColumns}, row_number() OVER (PARTITION BY n.folder_id ORDER BY ${orderBy.name},n.id)::int AS rank FROM notes n WHERE n.user_id=$1 AND n.deleted_at IS NULL AND n.archived_at IS NULL AND (n.folder_id=ANY($2::uuid[]) OR ($3 AND n.folder_id IS NULL))) ranked WHERE rank<=51 ORDER BY rank`,
+      [request.userId, input.folder, input.inbox === 'true'],
+    );
+    const lists: Record<string, { notes: NoteSummary[]; next: number | null }> = {};
+    for (const key of [...input.folder, ...(input.inbox === 'true' ? ['inbox'] : [])])
+      lists[key] = { notes: [], next: null };
+    for (const { rank, ...note } of result.rows) {
+      const list = lists[note.folderId ?? 'inbox'];
+      if (!list) continue;
+      if (rank > 50) list.next = 50;
+      else list.notes.push(note);
+    }
+    return lists;
   });
 
   app.get('/api/notes/:id', async (request) => {
