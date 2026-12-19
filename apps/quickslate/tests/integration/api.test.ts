@@ -11,6 +11,7 @@ import { readConfig } from '../../src/server/config';
 import { attachmentIds, attachmentPath, blankNote } from '../../src/shared/contracts';
 import type { Folder, NoteSummary, Revision, SaveResult } from '../../src/shared/contracts';
 import { unzipSync, zipSync, strToU8 } from 'fflate';
+import { visibleNotes } from '../../src/features/notes/visible-notes';
 
 const origin = 'http://localhost:15555';
 let app: FastifyInstance;
@@ -776,6 +777,38 @@ describe.skipIf(!databaseUrl)('real PostgreSQL API', () => {
     expect(
       (await app.inject({ url: `/api/notes?sort=random`, headers: headers() })).statusCode,
     ).toBe(400);
+  });
+
+  it('sorts untitled notes by name the same way as the offline list', async () => {
+    const userId = "(SELECT id FROM users WHERE username='tester')";
+    const folder = randomUUID();
+    await db.query(`INSERT INTO folders(id,user_id,name) VALUES($1,${userId},'Parity')`, [folder]);
+    for (const [title, content] of [
+      ['', 'zeta\n# Alpha heading'],
+      ['', '- [ ] buy milk'],
+      ['', '> quoted text'],
+      ['Mango', ''],
+      ['', '## delta'],
+      ['', 'same'],
+      ['', 'same'],
+    ])
+      await db.query(
+        `INSERT INTO notes(id,user_id,title,content,folder_id) VALUES($1,${userId},$2,$3,$4)`,
+        [randomUUID(), title, content, folder],
+      );
+    const server = (
+      await app.inject({ url: `/api/notes?folder=${folder}&sort=name`, headers: headers() })
+    ).json<{ notes: NoteSummary[] }>().notes;
+    const offline = visibleNotes(
+      [...server].reverse(),
+      [],
+      { view: 'all', folder },
+      '',
+      [],
+      false,
+      'name',
+    );
+    expect(offline.map((note) => note.id)).toEqual(server.map((note) => note.id));
   });
 
   it('searches every note unless the search is limited to a folder or tag', async () => {

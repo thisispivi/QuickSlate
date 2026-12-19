@@ -77,6 +77,7 @@ export function useStartup({
       .then(async () => {
         if (!alive) return;
         onReady();
+        if (store.getSnapshot().unreadable) notify(t('storageUnreadable'), undefined, 'error');
         const url = new URL(window.location.href);
         if (url.pathname === '/share') {
           const content = [
@@ -92,8 +93,9 @@ export function useStartup({
         }
         const fromUrl = readUrl(url.search);
         onLocation(fromUrl.location);
+        const listed = ['view', 'folder', 'tag'].some((key) => url.searchParams.has(key));
         if (fromUrl.note) await openNote(fromUrl.note, false);
-        else if (lastNote && z.uuid().safeParse(lastNote).success)
+        else if (!listed && lastNote && z.uuid().safeParse(lastNote).success)
           await store.open(lastNote).then(
             () => openNote(lastNote, false),
             () => undefined,

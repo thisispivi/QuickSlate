@@ -319,7 +319,14 @@ export function NoteList({
         <span>
           {selected.size
             ? t('selected', { count: selected.size })
-            : t('notes_other', { count: notes.length })}
+            : more && !(trail.length && !query)
+              ? t('notesMore', { count: notes.length })
+              : t('notes_other', {
+                  count:
+                    more && trail.length
+                      ? Math.max(noteCounts[trail[trail.length - 1]?.id ?? ''] ?? 0, notes.length)
+                      : notes.length,
+                })}
         </span>
         <span className="list-tools">
           <button

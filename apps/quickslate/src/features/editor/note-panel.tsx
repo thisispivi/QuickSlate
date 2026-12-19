@@ -1,5 +1,14 @@
 import { Shortcut } from '../notes/shortcut';
-import { lazy, Suspense, useCallback, useEffect, useId, useRef, useState } from 'react';
+import {
+  lazy,
+  Suspense,
+  useCallback,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react';
 import type { ReactNode } from 'react';
 import { z } from 'zod';
 import {
@@ -116,6 +125,7 @@ export function NotePanel({
 }) {
   const Root = onClose ? 'section' : 'main';
   const { t, locale } = useI18n();
+  const rejected = useSyncExternalStore(store.subscribe, () => store.getSnapshot().rejected);
   const [menu, setMenu] = useState(false);
   const [history, setHistory] = useState(false);
   const [exporting, setExporting] = useState(false);
@@ -488,6 +498,11 @@ export function NotePanel({
           <ClockCounterClockwiseIcon />
         </button>
       </div>
+      {rejected.has(note.id) && (
+        <div className="note-banner" role="alert">
+          <span>{t('noteRejected')}</span>
+        </div>
+      )}
       {(note.deletedAt || note.archivedAt) && (
         <div className="note-banner">
           <span>{t(note.deletedAt ? 'trashNotice' : 'archivedNotice')}</span>
