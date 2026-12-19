@@ -8,6 +8,12 @@ import {
 import { useI18n } from '../../i18n/context';
 import type { DraftStore } from '../sync/draft-store';
 
+function focusWhenVisible(selector: string, frames = 30) {
+  const target = document.querySelector<HTMLElement>(selector);
+  if (target?.checkVisibility()) target.focus();
+  else if (frames) requestAnimationFrame(() => focusWhenVisible(selector, frames - 1));
+}
+
 export function SkipLinks({
   onShowList,
   onShowEditor,
@@ -23,11 +29,7 @@ export function SkipLinks({
         onClick={(event) => {
           event.preventDefault();
           onShowList();
-          setTimeout(() =>
-            document
-              .querySelector<HTMLElement>('[role="option"][tabindex="0"], #note-search')
-              ?.focus(),
-          );
+          focusWhenVisible('[role="option"][tabindex="0"], #note-search');
         }}
       >
         {t('skipToNotes')}
@@ -37,11 +39,7 @@ export function SkipLinks({
         onClick={(event) => {
           event.preventDefault();
           onShowEditor();
-          setTimeout(() =>
-            document
-              .querySelector<HTMLElement>('.markdown-editor, .prose-editor, .empty-editor .primary')
-              ?.focus(),
-          );
+          focusWhenVisible('.markdown-editor, .prose-editor, .empty-editor .primary');
         }}
       >
         {t('skipToEditor')}

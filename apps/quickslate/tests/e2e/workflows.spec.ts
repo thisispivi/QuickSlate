@@ -1567,13 +1567,15 @@ test('compact mode reveals navigation from the edge and split view shows two not
   const sidebar = page.locator('.sidebar');
   await expect(sidebar).toBeHidden();
   await expect(page.locator('.note-list-panel')).toBeHidden();
-  expect((await page.locator('main.editor-panel').boundingBox())?.width).toBeGreaterThan(1300);
+  expect(
+    (await page.locator('.editor-panel:not(.split-secondary)').boundingBox())?.width,
+  ).toBeGreaterThan(1300);
   await page.mouse.move(700, 400);
   await page.mouse.move(3, 400);
   await expect(sidebar).toBeVisible();
   await page.mouse.move(1100, 400);
   await expect(sidebar).toBeHidden();
-  await page.locator('main.editor-panel').click({ position: { x: 600, y: 400 } });
+  await page.locator('.editor-panel:not(.split-secondary)').click({ position: { x: 600, y: 400 } });
   await page.keyboard.press('Escape');
   await page.locator('body').press('/');
   await expect(page.getByRole('combobox', { name: /^Search notes/ })).toBeFocused();
@@ -1984,7 +1986,9 @@ test('one main landmark, announced results and shortcut names that start with th
   await page.keyboard.press('Enter');
   await expect(page.getByRole('main')).toHaveCount(1);
   await expect(page.locator(':focus')).toHaveCount(1);
-  expect(await page.evaluate(() => document.activeElement?.closest('main') !== null)).toBe(true);
+  await expect
+    .poll(() => page.evaluate(() => document.activeElement?.closest('main') !== null))
+    .toBe(true);
   await showList(page);
   await page.locator('#note-search').fill(`nothing-matches-${Date.now()}`);
   await expect(page.locator('.note-list-panel [role="status"]')).toHaveText('No results');
