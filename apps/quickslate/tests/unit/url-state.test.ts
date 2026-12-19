@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { readUrl, urlFor } from '../../src/features/notes/url-state';
-import type { Location } from '../../src/features/notes/sidebar';
+import type { NoteLocation } from '../../src/features/notes/note-location';
 
 describe('URL state', () => {
   const folder = '0f8fad5b-d9cb-469f-a165-70867728950e';
@@ -14,7 +14,7 @@ describe('URL state', () => {
       [{ view: 'all' as const, tags: ['work notes'] }, null],
       [{ view: 'all' as const, folder, tags: ['a', 'b/c'] }, note],
       [{ view: 'pinned' as const, tags: ['a'] }, null],
-    ] satisfies [Location, string | null][]) {
+    ] satisfies [NoteLocation, string | null][]) {
       const url = urlFor(location, id);
       expect(readUrl(url.slice(1))).toEqual({ location, note: id });
     }

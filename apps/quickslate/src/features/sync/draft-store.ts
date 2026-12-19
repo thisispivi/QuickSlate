@@ -11,6 +11,7 @@ const draftSchema = z.object({
   note: noteSchema,
   mutationId: z.uuid(),
   baseVersion: z.number().int().nonnegative(),
+  checkpoint: z.boolean().optional(),
 });
 type Draft = z.infer<typeof draftSchema>;
 interface LocalDatabase extends DBSchema {
@@ -73,7 +74,13 @@ export function acknowledgeDraft(
   };
   return {
     note,
-    draft: { ...current, note, baseVersion: saved.version, mutationId: crypto.randomUUID() },
+    draft: {
+      ...current,
+      note,
+      baseVersion: saved.version,
+      mutationId: crypto.randomUUID(),
+      checkpoint: current.checkpoint && !sent.checkpoint ? true : undefined,
+    },
   };
 }
 
@@ -172,7 +179,7 @@ export function createDraftStore(userId: string) {
     void sync();
   }
 
-  function edit(note: Note, fields: Partial<NoteFields>) {
+  function edit(note: Note, fields: Partial<NoteFields>, options: { checkpoint?: boolean } = {}) {
     const ownKey = `${tabId}:${note.id}`;
     const own = drafts.get(ownKey);
     const tags =
@@ -190,6 +197,7 @@ export function createDraftStore(userId: string) {
       note: next,
       baseVersion: own?.baseVersion ?? note.version,
       mutationId: crypto.randomUUID(),
+      checkpoint: options.checkpoint || own?.checkpoint ? true : undefined,
     };
     drafts.set(ownKey, draft);
     const notes = new Map(snapshot.notes).set(next.id, next);
@@ -218,6 +226,7 @@ export function createDraftStore(userId: string) {
             ...draft.note,
             baseVersion: draft.baseVersion,
             mutationId: draft.mutationId,
+            ...(draft.checkpoint && { checkpoint: true }),
           }),
         });
       for (const [key, queued] of [...drafts]) {

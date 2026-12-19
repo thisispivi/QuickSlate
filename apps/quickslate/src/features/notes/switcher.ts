@@ -1,6 +1,7 @@
 import type { ComponentType } from 'react';
 import type { Folder } from '../../shared/contracts';
-import type { ShortcutId } from './shortcuts';
+import { ancestors } from '../../shared/folders';
+import type { ShortcutId } from '../workspace/shortcuts';
 
 export type SwitcherKind = 'recent' | 'note' | 'folder' | 'tag' | 'view' | 'action';
 
@@ -49,15 +50,10 @@ export function score(query: string, text: string): number | null {
 }
 
 export function folderPath(folder: Folder, folders: Folder[]): string {
-  const names = [folder.name];
-  const seen = new Set([folder.id]);
-  let parent = folders.find((candidate) => candidate.id === folder.parentId);
-  while (parent && !seen.has(parent.id)) {
-    names.unshift(parent.name);
-    seen.add(parent.id);
-    parent = folders.find((candidate) => candidate.id === parent?.parentId);
-  }
-  return names.join(' › ');
+  return [folder, ...ancestors(folder.parentId, folders).filter(({ id }) => id !== folder.id)]
+    .reverse()
+    .map(({ name }) => name)
+    .join(' › ');
 }
 
 /**

@@ -15,7 +15,7 @@ import { useI18n } from '../../i18n/context';
 import { moveFocus } from '../../components/roving';
 import { ContextMenu } from '../../components/context-menu';
 import type { MenuItem } from '../../components/context-menu';
-import type { Location } from './sidebar';
+import type { NoteLocation } from './note-location';
 
 interface TagNode {
   path: string;
@@ -99,8 +99,8 @@ export function TagTree({
   onColour,
   onFilter,
 }: TagTreeProps & {
-  location: Location;
-  onNavigate: (location: Location) => void;
+  location: NoteLocation;
+  onNavigate: (location: NoteLocation) => void;
   onFilter: (tags: string[]) => void;
 }) {
   const { t, locale } = useI18n();

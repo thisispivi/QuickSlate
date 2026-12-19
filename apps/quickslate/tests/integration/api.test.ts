@@ -129,29 +129,29 @@ describe.skipIf(!databaseUrl)('real PostgreSQL API', () => {
     ).toBe(200);
   });
 
-  it('keeps the replaced content as a revision when an older version is restored', async () => {
+  it('coalesces autosave revisions and always keeps the content a restore replaces', async () => {
     const note = blankNote();
-    const save = async (content: string, baseVersion: number) => {
+    const save = async (content: string, baseVersion: number, checkpoint?: boolean) => {
       const response = await app.inject({
         method: 'PUT',
         url: `/api/notes/${note.id}`,
         headers: headers(),
-        payload: { ...note, content, baseVersion, mutationId: randomUUID() },
+        payload: { ...note, content, baseVersion, mutationId: randomUUID(), checkpoint },
       });
       expect(response.statusCode).toBe(200);
       return response.json<SaveResult>().note.version;
     };
-    const first = await save('original text', 0);
-    const second = await save('edited text', first);
-    await save('original text', second);
-    const revisions = await app.inject({
-      url: `/api/notes/${note.id}/revisions`,
-      headers: headers(),
-    });
-    expect(revisions.json<Revision[]>().map((revision) => revision.content)).toEqual([
-      'edited text',
-      'original text',
-    ]);
+    const contents = async () =>
+      (await app.inject({ url: `/api/notes/${note.id}/revisions`, headers: headers() }))
+        .json<Revision[]>()
+        .map((revision) => revision.content);
+    let version = await save('original text', 0);
+    version = await save('edited text', version);
+    version = await save('edited text, more', version);
+    version = await save('edited text, more again', version);
+    expect(await contents()).toEqual(['original text']);
+    await save('original text', version, true);
+    expect(await contents()).toEqual(['edited text, more again', 'original text']);
   });
 
   it('saves, searches, preserves conflicts, revisions and idempotent replays', async () => {

@@ -14,11 +14,23 @@ export async function getNote(client: PoolClient, userId: string, id: string, lo
   return result.rows[0];
 }
 
-export async function recordRevision(client: PoolClient, note: Note) {
+export async function recordRevision(
+  client: PoolClient,
+  note: Note,
+  sessionId: string | null = null,
+) {
   await client.query(
-    'INSERT INTO revisions(id,note_id,title,content,version) VALUES($1,$2,$3,$4,$5)',
-    [randomUUID(), note.id, note.title, note.content, note.version],
+    'INSERT INTO revisions(id,note_id,title,content,version,session_id) VALUES($1,$2,$3,$4,$5,$6)',
+    [randomUUID(), note.id, note.title, note.content, note.version, sessionId],
   );
+}
+
+async function recordedRecently(client: PoolClient, noteId: string, sessionId: string) {
+  const recent = await client.query(
+    "SELECT 1 FROM revisions WHERE note_id=$1 AND session_id=$2 AND created_at > now() - interval '10 minutes' LIMIT 1",
+    [noteId, sessionId],
+  );
+  return Boolean(recent.rowCount);
 }
 
 async function insertNote(client: PoolClient, userId: string, id: string, input: SaveNote) {
@@ -47,6 +59,7 @@ export async function saveNote(
   userId: string,
   id: string,
   input: SaveNote,
+  sessionId: string,
 ): Promise<SaveResult> {
   await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1,$2))', [
     userId + input.mutationId,
@@ -83,8 +96,11 @@ export async function saveNote(
     await recordRevision(client, conflict);
     result = { note: existing ?? conflict, conflict };
   } else {
-    if (existing.content !== input.content || existing.title !== input.title)
-      await recordRevision(client, existing);
+    if (
+      (existing.content !== input.content || existing.title !== input.title) &&
+      (input.checkpoint || !(await recordedRecently(client, id, sessionId)))
+    )
+      await recordRevision(client, existing, sessionId);
     const updated = await client.query<Note>(
       `UPDATE notes SET title=$3,content=$4,folder_id=$5,tags=$6,pinned_at=$7,archived_at=$8,deleted_at=$9,version=version+1,updated_at=now() WHERE id=$1 AND user_id=$2 RETURNING ${noteColumns}`,
       [

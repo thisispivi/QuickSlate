@@ -14,7 +14,7 @@ import { errorKey, useI18n } from '../../i18n/context';
 import { api, okSchema } from '../sync/api';
 import type { DraftStore } from '../sync/draft-store';
 import type { Notify } from '../../components/toast';
-import type { Location } from './sidebar';
+import type { NoteLocation } from './note-location';
 
 export const bootstrapKey = 'quickslate-bootstrap';
 
@@ -49,8 +49,8 @@ export function useOrganisation({
   store: DraftStore;
   notify: Notify;
   refresh: () => void;
-  location: Location;
-  setLocation: Dispatch<SetStateAction<Location>>;
+  location: NoteLocation;
+  setLocation: Dispatch<SetStateAction<NoteLocation>>;
   saved: boolean;
 }) {
   const { t } = useI18n();

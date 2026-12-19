@@ -34,6 +34,7 @@ const noteSummarySchema = noteSchema.omit({ content: true }).extend({
 export const saveNoteSchema = noteFields.extend({
   baseVersion: z.number().int().nonnegative(),
   mutationId: uuid,
+  checkpoint: z.boolean().optional(),
 });
 export const saveResultSchema = z.object({
   note: noteSchema,

@@ -1,4 +1,4 @@
-import { Shortcut } from './shortcut';
+import { Shortcut } from '../workspace/shortcut';
 import {
   PlusIcon,
   TrayIcon,
@@ -17,13 +17,8 @@ import { FolderTree, readDrag } from './folder-tree';
 import type { DragKind, TreeNotes } from './folder-tree';
 import { TagTree } from './tag-tree';
 import type { TagTreeProps } from './tag-tree';
+import type { NoteLocation, View } from './note-location';
 
-export type View = 'inbox' | 'pinned' | 'recent' | 'all' | 'archive' | 'trash';
-export interface Location {
-  view: View;
-  folder?: string;
-  tags?: string[];
-}
 export const viewIcons = {
   inbox: TrayIcon,
   pinned: PushPinIcon,
@@ -60,13 +55,13 @@ export function Sidebar({
   onFilter,
 }: {
   inert: boolean;
-  location: Location;
+  location: NoteLocation;
   folders: Folder[];
   noteCounts: Record<string, number>;
   tagTree: TagTreeProps;
   collapsed: string[];
   onCollapse: (id: string) => void;
-  onNavigate: (location: Location) => void;
+  onNavigate: (location: NoteLocation) => void;
   onNew: () => void;
   onSaveFolder: (folder: Folder) => Promise<void>;
   onTrashFolder: (folder: Folder) => void;

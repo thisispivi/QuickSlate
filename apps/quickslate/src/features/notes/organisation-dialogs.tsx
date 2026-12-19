@@ -4,6 +4,7 @@ import { Dialog } from '../../components/dialog';
 import { Select } from '../../components/select';
 import { folderOptions } from './folder-options';
 import type { Folder } from '../../shared/contracts';
+import { descendants } from '../../shared/folders';
 import { useI18n, errorKey } from '../../i18n/context';
 
 export function MoveFolderDialog({
@@ -21,10 +22,7 @@ export function MoveFolderDialog({
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [parentId, setParentId] = useState(folder.parentId ?? '');
-  const excluded = new Set([folder.id]);
-  for (let i = 0; i < folders.length; i++)
-    for (const child of folders)
-      if (child.parentId && excluded.has(child.parentId)) excluded.add(child.id);
+  const excluded = descendants(folder.id, folders);
   return (
     <Dialog title={`${t('moveFolder')} ${folder.name}`} onClose={onClose}>
       <form

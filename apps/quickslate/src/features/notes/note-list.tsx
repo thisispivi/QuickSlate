@@ -27,7 +27,7 @@ import type { Folder } from '../../shared/contracts';
 import { noteExcerpt, noteTitle } from '../../shared/contracts';
 import { useI18n } from '../../i18n/context';
 import { moveFocus } from '../../components/roving';
-import type { Location, View } from './sidebar';
+import type { NoteLocation, View } from './note-location';
 import { ContextMenu } from '../../components/context-menu';
 import type { MenuItem } from '../../components/context-menu';
 import { TrashedFolders } from './trashed-folders';
@@ -99,7 +99,7 @@ export function NoteList({
   trail: Folder[];
   subfolders: Folder[];
   noteCounts: Record<string, number>;
-  onNavigate: (location: Location) => void;
+  onNavigate: (location: NoteLocation) => void;
   tabStrip?: ReactNode;
 }) {
   const { t, locale } = useI18n();
