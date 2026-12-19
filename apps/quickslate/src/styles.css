@@ -378,9 +378,9 @@
   }
   .sidebar-resizer {
     position: absolute;
-    inset: 0 -7px 0 auto;
+    inset: 0 0 0 auto;
     z-index: 3;
-    width: 14px;
+    width: 12px;
     cursor: col-resize;
     touch-action: none;
   }
@@ -388,7 +388,7 @@
   .sidebar-resizer::after {
     content: '';
     position: absolute;
-    left: 50%;
+    left: 100%;
     background: var(--accent);
     opacity: 0;
     pointer-events: none;
