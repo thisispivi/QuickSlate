@@ -1568,13 +1568,15 @@ test('compact mode reveals navigation from the edge and split view shows two not
   const sidebar = page.locator('.sidebar');
   await expect(sidebar).toBeHidden();
   await expect(page.locator('.note-list-panel')).toBeHidden();
-  expect((await page.locator('main.editor-panel').boundingBox())?.width).toBeGreaterThan(1300);
+  expect(
+    (await page.locator('.editor-panel:not(.split-secondary)').boundingBox())?.width,
+  ).toBeGreaterThan(1300);
   await page.mouse.move(700, 400);
   await page.mouse.move(3, 400);
   await expect(sidebar).toBeVisible();
   await page.mouse.move(1100, 400);
   await expect(sidebar).toBeHidden();
-  await page.locator('main.editor-panel').click({ position: { x: 600, y: 400 } });
+  await page.locator('.editor-panel:not(.split-secondary)').click({ position: { x: 600, y: 400 } });
   await page.keyboard.press('Escape');
   await page.locator('body').press('/');
   await expect(page.getByRole('combobox', { name: /^Search notes/ })).toBeFocused();
@@ -1587,9 +1589,11 @@ test('compact mode reveals navigation from the edge and split view shows two not
   await page.getByRole('menuitem', { name: 'Open to the side' }).click();
   const side = page.getByRole('region', { name: 'Side note' });
   await expect(side.getByLabel('Give it a title, if you like')).toHaveValue(`Right ${word}`);
-  await expect(page.locator('main').getByLabel('Give it a title, if you like')).toHaveValue(
-    `Third ${word}`,
-  );
+  await expect(
+    page
+      .getByRole('region', { name: 'Editor', exact: true })
+      .getByLabel('Give it a title, if you like'),
+  ).toHaveValue(`Third ${word}`);
   await side.getByLabel('Give it a title, if you like').fill(`Right edited ${word}`);
   await expect(strip.getByRole('tab', { name: `Right edited ${word}`, exact: true })).toBeVisible();
   await side.getByRole('button', { name: 'Close side note' }).click();
@@ -2013,4 +2017,53 @@ test('a link to a list opens the list, and Load more survives the background ref
   await page.clock.fastForward(21_000);
   await refreshed;
   await expect(rows).toHaveCount(55);
+});
+
+test('one main landmark, announced results and shortcut names that start with their key', async ({
+  page,
+}) => {
+  await login(page);
+  await showList(page);
+  await expect(page.getByRole('main')).toHaveCount(1);
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Tab');
+  await expect(page.getByRole('link', { name: 'Skip to editor' })).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('main')).toHaveCount(1);
+  await expect(page.locator(':focus')).toHaveCount(1);
+  await expect
+    .poll(() => page.evaluate(() => document.activeElement?.closest('main') !== null))
+    .toBe(true);
+  await showList(page);
+  await page.locator('#note-search').fill(`nothing-matches-${Date.now()}`);
+  await expect(page.locator('.note-list-panel [role="status"]')).toHaveText('No results');
+  await page.keyboard.press('Control+k');
+  await page.getByRole('combobox').fill('Settings');
+  await expect(page.getByRole('dialog').getByRole('status')).toHaveText(/^\d+ results?$/);
+  await page.keyboard.press('Escape');
+  await expect(page.locator('dialog')).toHaveCount(0);
+  const results = await new AxeBuilder({ page })
+    .withRules([
+      'skip-link',
+      'landmark-one-main',
+      'region',
+      'target-size',
+      'label-content-name-mismatch',
+    ])
+    .analyze();
+  expect(
+    results.violations.flatMap((violation) =>
+      violation.nodes.map((node) => `${violation.id} ${node.target.join(' ')}`),
+    ),
+  ).toEqual([]);
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await page.getByRole('dialog').getByRole('tab', { name: 'Appearance', exact: true }).click();
+  await expect(
+    page.getByRole('button', { name: /, change the shortcut for / }).first(),
+  ).toBeVisible();
+  const shortcuts = await new AxeBuilder({ page })
+    .include('dialog[open]')
+    .withRules(['label-content-name-mismatch'])
+    .analyze();
+  expect(shortcuts.violations).toEqual([]);
 });

@@ -76,7 +76,10 @@ export function ShortcutEditor({
                   <button
                     type="button"
                     className="shortcut-key"
-                    aria-label={t('changeShortcut', { name })}
+                    aria-label={t('changeShortcut', {
+                      keys: recording === id ? t('pressShortcut') : displayKeys(bindings[id]),
+                      name,
+                    })}
                     aria-describedby={error?.id === id ? `shortcut-${id}-error` : undefined}
                     data-recording={recording === id || undefined}
                     onClick={() => {
