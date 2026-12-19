@@ -8,9 +8,10 @@ import type { Database } from '../../src/server/db';
 import { createPool, migrate } from '../../src/server/db';
 import { buildApp } from '../../src/server/app';
 import { readConfig } from '../../src/server/config';
-import { attachmentIds, attachmentPath, blankNote } from '../../src/shared/contracts';
+import { attachmentIds, attachmentPath, blankNote, limits } from '../../src/shared/contracts';
 import type { Folder, NoteSummary, Revision, SaveResult } from '../../src/shared/contracts';
 import { unzipSync, zipSync, strToU8 } from 'fflate';
+import { visibleNotes } from '../../src/features/notes/visible-notes';
 
 const origin = 'http://localhost:15555';
 let app: FastifyInstance;
@@ -778,6 +779,38 @@ describe.skipIf(!databaseUrl)('real PostgreSQL API', () => {
     ).toBe(400);
   });
 
+  it('sorts untitled notes by name the same way as the offline list', async () => {
+    const userId = "(SELECT id FROM users WHERE username='tester')";
+    const folder = randomUUID();
+    await db.query(`INSERT INTO folders(id,user_id,name) VALUES($1,${userId},'Parity')`, [folder]);
+    for (const [title, content] of [
+      ['', 'zeta\n# Alpha heading'],
+      ['', '- [ ] buy milk'],
+      ['', '> quoted text'],
+      ['Mango', ''],
+      ['', '## delta'],
+      ['', 'same'],
+      ['', 'same'],
+    ])
+      await db.query(
+        `INSERT INTO notes(id,user_id,title,content,folder_id) VALUES($1,${userId},$2,$3,$4)`,
+        [randomUUID(), title, content, folder],
+      );
+    const server = (
+      await app.inject({ url: `/api/notes?folder=${folder}&sort=name`, headers: headers() })
+    ).json<{ notes: NoteSummary[] }>().notes;
+    const offline = visibleNotes(
+      [...server].reverse(),
+      [],
+      { view: 'all', folder },
+      '',
+      [],
+      false,
+      'name',
+    );
+    expect(offline.map((note) => note.id)).toEqual(server.map((note) => note.id));
+  });
+
   it('searches every note unless the search is limited to a folder or tag', async () => {
     const userId = "(SELECT id FROM users WHERE username='tester')";
     const work = randomUUID();
@@ -1363,6 +1396,108 @@ describe.skipIf(!databaseUrl)('real PostgreSQL API', () => {
       [hash(active.cookie)],
     );
     expect(seen.rows[0]?.recent).toBe(true);
+  });
+
+  it('adds inline tags from imported Markdown, Keep text and QuickSlate exports', async () => {
+    const tagsOf = async (title: string) =>
+      (
+        await db.query<{ tags: string[] }>(
+          "SELECT tags FROM notes WHERE user_id=(SELECT id FROM users WHERE username='tester') AND title=$1",
+          [title],
+        )
+      ).rows.map((row) => row.tags);
+    const markdown = await importArchive({
+      'Inline md.md': strToU8(
+        'Plan #inlinework/x and `#notatag`\n\n```\n#fenced\n```\n# Heading #nope',
+      ),
+    });
+    expect(markdown.statusCode).toBe(200);
+    expect(await tagsOf('Inline md')).toEqual([['inlinework/x']]);
+    const keep = await importArchive({
+      'Takeout/Keep/Inline keep.json': strToU8(
+        JSON.stringify({
+          title: 'Inline keep',
+          textContent: 'Buy #inlinegroceries',
+          labels: [{ name: 'InlineGroceries' }, { name: 'Home' }],
+          userEditedTimestampUsec: 1_600_000_060_000_000,
+        }),
+      ),
+    });
+    expect(keep.statusCode).toBe(200);
+    expect(await tagsOf('Inline keep')).toEqual([['InlineGroceries', 'Home']]);
+    const id = randomUUID();
+    await db.query(
+      `INSERT INTO notes(id,user_id,title,content,tags) VALUES($1,(SELECT id FROM users WHERE username='tester'),'Inline export','Ship #inlineexport',$2)`,
+      [id, ['Other']],
+    );
+    const exported = await app.inject({ url: '/api/export', headers: headers() });
+    await db.query('DELETE FROM notes WHERE id=$1', [id]);
+    const restored = await importArchive(unzipSync(new Uint8Array(exported.rawPayload)));
+    expect(restored.statusCode).toBe(200);
+    expect(await tagsOf('Inline export')).toEqual([['Other', 'inlineexport']]);
+    const rows = await db.query<{ name: string }>(
+      "SELECT name FROM tags WHERE user_id=(SELECT id FROM users WHERE username='tester') AND name IN ('inlinework/x','Home','inlineexport') ORDER BY name",
+    );
+    expect(rows.rows.map((row) => row.name)).toEqual(['Home', 'inlineexport', 'inlinework/x']);
+  });
+
+  it('prunes old save records on sign-in and an old replay becomes a conflict copy', async () => {
+    const id = randomUUID();
+    const first = randomUUID();
+    const put = (mutationId: string, content: string, baseVersion: number) =>
+      app.inject({
+        method: 'PUT',
+        url: `/api/notes/${id}`,
+        headers: headers(),
+        payload: { ...blankNote(), id, content, baseVersion, mutationId },
+      });
+    expect((await put(first, 'first', 0)).statusCode).toBe(200);
+    expect((await put(randomUUID(), 'second', 1)).statusCode).toBe(200);
+    expect((await put(first, 'first', 0)).json<SaveResult>().conflict).toBeNull();
+    await db.query("UPDATE mutations SET created_at=now() - interval '31 days' WHERE id=$1", [
+      first,
+    ]);
+    expect((await signIn('correct horse battery staple', '203.0.113.90')).status).toBe(200);
+    expect((await db.query('SELECT 1 FROM mutations WHERE id=$1', [first])).rowCount).toBe(0);
+    expect((await db.query('SELECT 1 FROM mutations WHERE $1=ANY(note_ids)', [id])).rowCount).toBe(
+      1,
+    );
+    const replay = (await put(first, 'first', 0)).json<SaveResult>();
+    expect(replay.note.content).toBe('second');
+    expect(replay.conflict?.content).toBe('first');
+    const client = await db.connect();
+    try {
+      await client.query('BEGIN');
+      await client.query('SET LOCAL enable_seqscan = off');
+      const plan = await client.query<{ 'QUERY PLAN': string }>(
+        'EXPLAIN DELETE FROM mutations WHERE user_id=$1 AND note_ids && $2::uuid[]',
+        [randomUUID(), [id]],
+      );
+      expect(plan.rows.map((row) => row['QUERY PLAN']).join('\n')).toContain('mutations_note_ids');
+      await client.query('ROLLBACK');
+    } finally {
+      client.release();
+    }
+  });
+
+  it('saves a note at the content limit in three-byte characters', async () => {
+    const id = randomUUID();
+    const response = await app.inject({
+      method: 'PUT',
+      url: `/api/notes/${id}`,
+      headers: headers(),
+      payload: {
+        ...blankNote(),
+        id,
+        content: '漢'.repeat(limits.content),
+        baseVersion: 0,
+        mutationId: randomUUID(),
+      },
+    });
+    expect(response.statusCode).toBe(200);
+    expect(response.json<SaveResult>().note.content).toHaveLength(limits.content);
+    await db.query('DELETE FROM mutations WHERE $1=ANY(note_ids)', [id]);
+    await db.query('DELETE FROM notes WHERE id=$1', [id]);
   });
 
   describe('behind HTTPS with logging and a health token', () => {

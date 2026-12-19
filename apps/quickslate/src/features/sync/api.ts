@@ -9,22 +9,48 @@ export class ApiError extends Error {
   }
 }
 
+/**
+ * Whether the server refused a request for good, so sending it again unchanged cannot succeed:
+ * a 4xx other than 401 (sign in), 408 and 429 (try later) and 409 (conflict, handled by the caller).
+ */
+export function isPermanent(error: unknown) {
+  return (
+    error instanceof ApiError &&
+    error.status >= 400 &&
+    error.status < 500 &&
+    ![401, 408, 409, 429].includes(error.status)
+  );
+}
+
+/**
+ * Calls the API. JSON requests time out after 15 seconds; uploads (a `FormData` body) have no
+ * fixed timeout. A timeout rejects with `ApiError(0, 'timeout')`, a network failure with
+ * `ApiError(0, 'network')`.
+ */
 export async function api<T>(
   path: string,
   schema: z.ZodType<T>,
   options: RequestInit = {},
 ): Promise<T> {
+  const upload = options.body instanceof FormData;
   const response = await fetch(`/api${path}`, {
-    signal: AbortSignal.timeout(15_000),
+    ...(upload ? {} : { signal: AbortSignal.timeout(15_000) }),
     ...options,
     credentials: 'same-origin',
     headers: {
       'X-QuickSlate': '1',
-      ...(options.body instanceof FormData ? {} : { 'Content-Type': 'application/json' }),
+      ...(upload ? {} : { 'Content-Type': 'application/json' }),
       ...options.headers,
     },
+  }).catch((error: unknown) => {
+    throw new ApiError(
+      0,
+      error instanceof DOMException && ['TimeoutError', 'AbortError'].includes(error.name)
+        ? 'timeout'
+        : 'network',
+    );
   });
-  const body: unknown = await response.json();
+  const body: unknown = await response.json().catch(() => null);
   if (!response.ok) {
     const error = z.object({ error: z.string() }).safeParse(body);
     throw new ApiError(response.status, error.success ? error.data.error : 'server');

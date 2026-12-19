@@ -42,7 +42,7 @@ export function Tooltip() {
         const halfWidth = Math.min(130, (window.innerWidth - 24) / 2);
         setActive({
           target,
-          container: target.closest('dialog') ?? document.body,
+          container: target.closest<HTMLElement>('dialog, main') ?? document.body,
           label,
           x: Math.max(
             halfWidth + 12,

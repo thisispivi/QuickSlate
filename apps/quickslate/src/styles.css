@@ -498,6 +498,15 @@
   .sidebar-scroll {
     overflow-y: auto;
     flex: 1;
+    scroll-padding-top: 40px;
+  }
+  .sidebar-scroll .section-label {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    padding-block: 4px;
+    margin-bottom: 1px;
+    background: var(--canvas);
   }
   .section-label {
     display: flex;
@@ -792,6 +801,9 @@
   .commands-button {
     display: inline-flex;
     align-items: center;
+    gap: 8px;
+    color: var(--muted);
+    font-size: var(--text-xs);
     padding: 6px 8px;
     border-radius: 6px;
   }
@@ -1067,9 +1079,10 @@
   }
   .crumb-separator {
     flex: none;
-    width: 22px;
-    height: 22px;
-    padding: 4px;
+    width: 24px;
+    height: 24px;
+    margin: -1px;
+    padding: 5px;
     color: var(--faint);
   }
   .crumb-separator svg {
@@ -1619,7 +1632,7 @@
     border: 0;
     padding: 3px 5px;
     font-size: var(--text-xs);
-    width: 96px;
+    width: min(22ch, 100%);
   }
   .markdown-editor {
     display: block;
@@ -2147,6 +2160,9 @@
     width: 16px;
     height: 16px;
   }
+  .size-warning {
+    color: var(--warning);
+  }
   .attachments {
     margin: 30px 0 0;
     padding-top: 20px;
@@ -2457,6 +2473,11 @@
   }
   .dialog:has(.settings-layout) {
     height: min(640px, 85dvh);
+  }
+  @media (min-width: 769px) {
+    .dialog:has(.palette-search) {
+      margin-top: 15dvh;
+    }
   }
   .dialog:has(.settings-layout)[open] {
     display: flex;
@@ -3066,6 +3087,12 @@
     }
   }
   @media (max-width: 768px) {
+    .crumb-separator {
+      width: 44px;
+      height: 44px;
+      margin: -10px;
+      padding: 15px;
+    }
     .layout-details .note-row-body {
       display: block;
       padding: 15px 15px 14px;
@@ -3389,6 +3416,7 @@
     .editor-panel .mdxeditor-toolbar {
       padding: 4px;
       margin-bottom: 24px;
+      flex-wrap: wrap;
       overflow: visible;
     }
     .editor-panel .mdxeditor-toolbar div[role='separator'] {
@@ -3684,6 +3712,7 @@
     font-size: var(--text-xs);
     font-variant-numeric: tabular-nums;
   }
+  .workspace-main,
   .editor-split {
     display: contents;
   }

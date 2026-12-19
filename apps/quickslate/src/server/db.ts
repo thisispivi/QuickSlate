@@ -22,6 +22,7 @@ export async function transaction<T>(
   operation: (client: PoolClient) => Promise<T>,
 ): Promise<T> {
   const client = await db.connect();
+  let broken = false;
   try {
     await client.query('BEGIN');
     await client.query('SELECT pg_advisory_xact_lock_shared($1)', [locks.backup]);
@@ -29,21 +30,26 @@ export async function transaction<T>(
     await client.query('COMMIT');
     return result;
   } catch (error) {
-    await client.query('ROLLBACK');
+    await client.query('ROLLBACK').catch(() => {
+      broken = true;
+    });
     throw error;
   } finally {
-    client.release();
+    client.release(broken);
   }
 }
 
 export async function withBackupLock<T>(db: Database, operation: () => Promise<T>): Promise<T> {
   const lock = await db.connect();
+  let broken = false;
   try {
     await lock.query('SELECT pg_advisory_lock_shared($1)', [locks.backup]);
     return await operation();
   } finally {
-    await lock.query('SELECT pg_advisory_unlock_shared($1)', [locks.backup]);
-    lock.release();
+    await lock.query('SELECT pg_advisory_unlock_shared($1)', [locks.backup]).catch(() => {
+      broken = true;
+    });
+    lock.release(broken);
   }
 }
 

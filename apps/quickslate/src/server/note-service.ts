@@ -103,19 +103,36 @@ export async function saveNote(
     if (!note) throw new HttpError(404, 'notFound');
     result = { note, conflict: null };
   }
-  for (const tag of input.tags)
-    await client.query('INSERT INTO tags(user_id,name) VALUES($1,$2) ON CONFLICT DO NOTHING', [
-      userId,
-      tag,
-    ]);
+  await ensureTags(client, userId, input.tags);
   await client.query(
     'INSERT INTO attachment_links(note_id,attachment_id) SELECT $1,id FROM attachments WHERE user_id=$2 AND id::text=ANY($3::text[]) ON CONFLICT DO NOTHING',
     [(result.conflict ?? result.note).id, userId, attachmentIds(input.content)],
   );
-  await client.query('INSERT INTO mutations(id,user_id,result) VALUES($1,$2,$3)', [
+  await client.query('INSERT INTO mutations(id,user_id,result,note_ids) VALUES($1,$2,$3,$4)', [
     input.mutationId,
     userId,
     JSON.stringify(result),
+    [result.note.id, ...(result.conflict ? [result.conflict.id] : [])],
   ]);
   return result;
+}
+
+/** Creates the tag rows a note refers to, in one statement. */
+export async function ensureTags(client: PoolClient, userId: string, tags: string[]) {
+  if (tags.length)
+    await client.query(
+      'INSERT INTO tags(user_id,name) SELECT $1, unnest($2::text[]) ON CONFLICT DO NOTHING',
+      [userId, tags],
+    );
+}
+
+/**
+ * Deletes idempotency records older than 30 days. A save replayed after that is treated as a new
+ * save and, being based on an old version, becomes a conflict copy, so nothing is lost.
+ */
+export async function pruneMutations(db: Pick<PoolClient, 'query'>) {
+  const result = await db.query(
+    "DELETE FROM mutations WHERE created_at < now() - interval '30 days'",
+  );
+  return result.rowCount ?? 0;
 }

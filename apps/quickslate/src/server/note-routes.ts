@@ -4,7 +4,7 @@ import type { PoolClient } from 'pg';
 import type { Config } from './config.js';
 import type { Database } from './db.js';
 import { transaction, withBackupLock } from './db.js';
-import { noteColumns, summaryColumns } from './sql-columns.js';
+import { nestedTagMatch, noteColumns, summaryColumns } from './sql-columns.js';
 import { HttpError } from './http-error.js';
 import { limits, saveNoteSchema, uuid, noteSortSchema } from '../shared/contracts.js';
 import type { Revision } from '../shared/contracts.js';
@@ -14,10 +14,10 @@ import { deleteUnlinkedAttachments, removeAttachmentFiles } from './attachments.
 const idParam = z.object({ id: uuid });
 
 const purgeMutations = (client: PoolClient, userId: string, noteIds: string[]) =>
-  client.query(
-    "DELETE FROM mutations WHERE user_id=$1 AND (result->'note'->>'id'=ANY($2::text[]) OR result->'conflict'->>'id'=ANY($2::text[]))",
-    [userId, noteIds],
-  );
+  client.query('DELETE FROM mutations WHERE user_id=$1 AND note_ids && $2::uuid[]', [
+    userId,
+    noteIds,
+  ]);
 
 const orderBy = {
   modified: 'n.updated_at DESC',
@@ -66,8 +66,7 @@ export function noteRoutes(app: FastifyInstance, db: Database, config: Config) {
     });
   });
 
-  const tagSql =
-    "EXISTS(SELECT 1 FROM unnest(n.tags) t WHERE lower(t)=lower(?) OR left(lower(t),length(?)+1)=lower(?)||'/')";
+  const tagSql = `EXISTS(SELECT 1 FROM unnest(n.tags) t WHERE ${nestedTagMatch('t', '?')})`;
   app.get('/api/notes', async (request) => {
     const input = z
       .object({

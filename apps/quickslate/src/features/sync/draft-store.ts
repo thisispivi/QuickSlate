@@ -3,7 +3,7 @@ import type { DBSchema } from 'idb';
 import { z } from 'zod';
 import { noteSchema, saveResultSchema, blankNote } from '../../shared/contracts';
 import type { Note, NoteFields, SaveResult } from '../../shared/contracts';
-import { api, ApiError } from './api';
+import { api, ApiError, isPermanent } from './api';
 import { syncInlineTags } from '../../shared/inline-tags';
 
 const draftSchema = z.object({
@@ -26,6 +26,35 @@ interface DraftSnapshot {
   conflicts: number;
   pending: number;
   queued: ReadonlySet<string>;
+  rejected: ReadonlySet<string>;
+  unreadable: number;
+}
+
+/**
+ * Reads cached records one at a time. Invalid notes are reported by key so they can be dropped
+ * and fetched again; invalid drafts are only counted, since they stay in storage untouched.
+ */
+export function parseCache(notes: [IDBValidKey, unknown][], drafts: unknown[]) {
+  const valid: Note[] = [];
+  const stale: IDBValidKey[] = [];
+  for (const [key, value] of notes) {
+    const parsed = noteSchema.safeParse(value);
+    if (parsed.success) valid.push(parsed.data);
+    else stale.push(key);
+  }
+  const queued: Draft[] = [];
+  let unreadable = 0;
+  for (const value of drafts) {
+    const parsed = draftSchema.safeParse(value);
+    if (parsed.success) queued.push(parsed.data);
+    else unreadable += 1;
+  }
+  return { notes: valid, stale, drafts: queued, unreadable };
+}
+
+/** The draft to send again after the server reports that its folder no longer exists. */
+export function moveToInbox(draft: Draft): Draft {
+  return { ...draft, note: { ...draft.note, folderId: null }, mutationId: crypto.randomUUID() };
 }
 
 /** Reconciles a save without discarding typing performed while the request was in flight. */
@@ -70,7 +99,10 @@ export function createDraftStore(userId: string) {
     conflicts: 0,
     pending: 0,
     queued: new Set(),
+    rejected: new Set(),
+    unreadable: 0,
   };
+  const rejected = new Set<string>();
   let timer: ReturnType<typeof setTimeout> | undefined;
   let running = false;
   let disposed = false;
@@ -83,6 +115,7 @@ export function createDraftStore(userId: string) {
       status,
       pending: drafts.size,
       queued: new Set([...drafts.values()].map((draft) => draft.note.id)),
+      rejected: new Set(rejected),
     };
     listeners.forEach((listener) => listener());
   }
@@ -112,24 +145,28 @@ export function createDraftStore(userId: string) {
   async function initialise() {
     const db = await database;
     await db.delete('metadata', IDBKeyRange.bound('list:', 'list:\uffff'));
-    const notes = new Map(
-      (await db.getAll('notes')).map((value) => {
-        const note = noteSchema.parse(value);
-        return [note.id, note];
-      }),
+    const keys = await db.getAllKeys('notes');
+    const values = await db.getAll('notes');
+    const cache = parseCache(
+      keys.map((key, index) => [key, values[index]]),
+      await db.getAll('drafts'),
     );
-    for (const value of await db.getAll('drafts')) {
-      const draft = draftSchema.parse(value);
-      drafts.set(draft.key, draft);
+    if (cache.stale.length) {
+      const tx = db.transaction('notes', 'readwrite');
+      await Promise.all([...cache.stale.map((key) => tx.store.delete(key as string)), tx.done]);
     }
+    const notes = new Map(cache.notes.map((note) => [note.id, note]));
+    for (const draft of cache.drafts) drafts.set(draft.key, draft);
+    let unreadable = cache.unreadable;
     for (const key of Object.keys(localStorage).filter((key) => key.startsWith(prefix))) {
       try {
         const draft = draftSchema.parse(JSON.parse(localStorage.getItem(key) ?? 'null') as unknown);
         drafts.set(draft.key, draft);
       } catch {
-        publish(notes, 'storageError');
+        if (!drafts.has(key.slice(prefix.length))) unreadable += 1;
       }
     }
+    snapshot = { ...snapshot, unreadable };
     for (const draft of drafts.values()) notes.set(draft.note.id, draft.note);
     publish(notes, navigator.onLine ? (drafts.size ? 'saving' : 'saved') : 'offline');
     void sync();
@@ -174,7 +211,16 @@ export function createDraftStore(userId: string) {
         publish(snapshot.notes, 'offline');
         return;
       }
-      for (const [key, sent] of [...drafts]) {
+      const save = (draft: Draft) =>
+        api(`/notes/${draft.note.id}`, saveResultSchema, {
+          method: 'PUT',
+          body: JSON.stringify({
+            ...draft.note,
+            baseVersion: draft.baseVersion,
+            mutationId: draft.mutationId,
+          }),
+        });
+      for (const [key, queued] of [...drafts]) {
         publish(snapshot.notes, 'syncing');
         const db = await database;
         const persisted = await db.get('drafts', key);
@@ -183,14 +229,34 @@ export function createDraftStore(userId: string) {
           drafts.delete(key);
           continue;
         }
-        const result = await api(`/notes/${sent.note.id}`, saveResultSchema, {
-          method: 'PUT',
-          body: JSON.stringify({
-            ...sent.note,
-            baseVersion: sent.baseVersion,
-            mutationId: sent.mutationId,
-          }),
-        });
+        let sent = queued;
+        let result: SaveResult;
+        try {
+          result = await save(sent);
+        } catch (error) {
+          if (!isPermanent(error)) throw error;
+          const latest = drafts.get(key) ?? sent;
+          if (!(
+            error instanceof ApiError &&
+            error.code === 'folderMissing' &&
+            latest.note.folderId
+          )) {
+            rejected.add(sent.note.id);
+            continue;
+          }
+          sent = moveToInbox(latest);
+          drafts.set(key, sent);
+          journal(sent);
+          publish(new Map(snapshot.notes).set(sent.note.id, sent.note), 'syncing');
+          try {
+            result = await save(sent);
+          } catch (again) {
+            if (!isPermanent(again)) throw again;
+            rejected.add(sent.note.id);
+            continue;
+          }
+        }
+        rejected.delete(sent.note.id);
         const current = drafts.get(key) ?? sent;
         const acknowledged = acknowledgeDraft(current, sent, result);
         const notes = new Map(snapshot.notes);
@@ -213,7 +279,8 @@ export function createDraftStore(userId: string) {
           await db.put('notes', acknowledged.note);
         });
       }
-      publish(snapshot.notes, drafts.size ? 'saving' : 'saved');
+      const stuck = [...drafts.values()].every((draft) => rejected.has(draft.note.id));
+      publish(snapshot.notes, !drafts.size ? 'saved' : stuck ? 'syncError' : 'saving');
     } catch (error) {
       publish(
         snapshot.notes,

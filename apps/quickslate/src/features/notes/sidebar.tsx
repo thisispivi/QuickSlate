@@ -1,5 +1,4 @@
 import { Shortcut } from './shortcut';
-import { useShortcutKeys } from './shortcuts';
 import {
   PlusIcon,
   TrayIcon,
@@ -10,7 +9,6 @@ import {
   TrashIcon,
   GearSixIcon,
   SidebarSimpleIcon,
-  CommandIcon,
 } from '@phosphor-icons/react';
 import type { ReactNode } from 'react';
 import type { Folder } from '../../shared/contracts';
@@ -84,7 +82,6 @@ export function Sidebar({
   resizer?: ReactNode;
 }) {
   const { t } = useI18n();
-  const shortcutKeys = useShortcutKeys();
   const active = (view: View) =>
     location.view === view && !location.folder && !location.tags?.length;
   const drop = (event: React.DragEvent, folderId: string | null) => {
@@ -163,13 +160,8 @@ export function Sidebar({
             <GearSixIcon />
             {t('settings')}
           </button>
-          <button
-            className="commands-button"
-            aria-label={`${t('commandPalette')} ${shortcutKeys('commands')}`}
-            data-tooltip={t('commandPalette')}
-            onClick={onCommands}
-          >
-            <CommandIcon className="touch-only" />
+          <button className="commands-button" onClick={onCommands}>
+            {t('commandPalette')}
             <Shortcut id="commands" />
           </button>
         </div>

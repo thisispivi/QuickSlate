@@ -4,6 +4,8 @@ import { z } from 'zod';
 import { attachmentPath, limits } from '../shared/contracts.js';
 import { attachmentName, storeAttachment } from './attachments.js';
 import type { ImportRun } from './transfer-routes.js';
+import { ensureTags } from './note-service.js';
+import { syncInlineTags } from '../shared/inline-tags.js';
 
 const timestamp = z.number().int().positive().optional();
 const keepNoteSchema = z.object({
@@ -103,6 +105,7 @@ export async function importKeep({ client, userId, files, written, uploadDir }: 
       (value, file) => `${value}\n\n![${file.name}](${attachmentPath(file.id)})\n`,
       note.content,
     );
+    const tags = syncInlineTags('', content, note.tags);
     await client.query(
       'INSERT INTO notes(id,user_id,title,content,tags,pinned_at,archived_at,deleted_at,created_at,updated_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)',
       [
@@ -110,7 +113,7 @@ export async function importKeep({ client, userId, files, written, uploadDir }: 
         userId,
         note.title,
         content,
-        note.tags,
+        tags,
         note.pinnedAt,
         note.archivedAt,
         note.deletedAt,
@@ -118,11 +121,7 @@ export async function importKeep({ client, userId, files, written, uploadDir }: 
         note.updatedAt,
       ],
     );
-    for (const tag of note.tags)
-      await client.query('INSERT INTO tags(user_id,name) VALUES($1,$2) ON CONFLICT DO NOTHING', [
-        userId,
-        tag,
-      ]);
+    await ensureTags(client, userId, tags);
     for (const file of stored)
       await storeAttachment(client, uploadDir, written, {
         ...file,

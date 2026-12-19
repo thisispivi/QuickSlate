@@ -2,6 +2,7 @@ import { test, expect } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import type { Cookie, Locator, Page, Route } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
+import { blankNote } from '../../src/shared/contracts';
 
 const username = process.env.E2E_USERNAME ?? 'verification';
 const password = process.env.E2E_PASSWORD ?? 'verification-password-only';
@@ -700,11 +701,13 @@ test('shortcuts work from the editor, the list and the page, and hints match the
   await expect(source).toHaveValue('Shortcut a/b?');
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(page.locator('.sync-state')).toHaveText('Saved');
-  const rows = page.locator('.note-row-content');
-  const before = await rows.count();
+  const openNote = () => new URL(page.url()).searchParams.get('note');
+  const previous = openNote();
+  expect(previous).toBeTruthy();
   await source.press('Alt+n');
-  await expect(rows).toHaveCount(before + 1);
   await expect(source).toHaveValue('');
+  await expect.poll(openNote).not.toBe(previous);
+  expect((await page.request.get(`/api/notes/${previous}`)).status()).toBe(200);
   await showList(page);
   await page.locator('.note-list-panel .list-heading').click({ position: { x: 5, y: 5 } });
   await page.keyboard.press('/');
@@ -1567,13 +1570,15 @@ test('compact mode reveals navigation from the edge and split view shows two not
   const sidebar = page.locator('.sidebar');
   await expect(sidebar).toBeHidden();
   await expect(page.locator('.note-list-panel')).toBeHidden();
-  expect((await page.locator('main.editor-panel').boundingBox())?.width).toBeGreaterThan(1300);
+  expect(
+    (await page.locator('.editor-panel:not(.split-secondary)').boundingBox())?.width,
+  ).toBeGreaterThan(1300);
   await page.mouse.move(700, 400);
   await page.mouse.move(3, 400);
   await expect(sidebar).toBeVisible();
   await page.mouse.move(1100, 400);
   await expect(sidebar).toBeHidden();
-  await page.locator('main.editor-panel').click({ position: { x: 600, y: 400 } });
+  await page.locator('.editor-panel:not(.split-secondary)').click({ position: { x: 600, y: 400 } });
   await page.keyboard.press('Escape');
   await page.locator('body').press('/');
   await expect(page.getByRole('combobox', { name: /^Search notes/ })).toBeFocused();
@@ -1586,9 +1591,11 @@ test('compact mode reveals navigation from the edge and split view shows two not
   await page.getByRole('menuitem', { name: 'Open to the side' }).click();
   const side = page.getByRole('region', { name: 'Side note' });
   await expect(side.getByLabel('Give it a title, if you like')).toHaveValue(`Right ${word}`);
-  await expect(page.locator('main').getByLabel('Give it a title, if you like')).toHaveValue(
-    `Third ${word}`,
-  );
+  await expect(
+    page
+      .getByRole('region', { name: 'Editor', exact: true })
+      .getByLabel('Give it a title, if you like'),
+  ).toHaveValue(`Third ${word}`);
   await side.getByLabel('Give it a title, if you like').fill(`Right edited ${word}`);
   await expect(strip.getByRole('tab', { name: `Right edited ${word}`, exact: true })).toBeVisible();
   await side.getByRole('button', { name: 'Close side note' }).click();
@@ -1968,4 +1975,153 @@ test('a corrupt cached bootstrap shows Retry and stale list caches are cleared',
   await page.unroute('**/api/bootstrap');
   await page.getByRole('button', { name: 'Retry', exact: true }).click();
   await expect(page.locator('.workspace')).toBeVisible();
+});
+
+test('a link to a list opens the list, and Load more survives the background refresh', async ({
+  page,
+}) => {
+  await page.clock.install();
+  await login(page);
+  await newMarkdownNote(page, `Last opened ${Date.now()}`, 'Reopens only from a bare address.');
+  await page.goto('/?view=trash');
+  await expect(page.locator('.note-list-panel')).toBeVisible();
+  expect(new URL(page.url()).searchParams.has('note')).toBe(false);
+  await page.goto('/');
+  await expect(page.getByRole('textbox', { name: 'Markdown', exact: true })).toHaveValue(
+    'Reopens only from a bare address.',
+  );
+  const headers = { Origin: new URL(page.url()).origin, 'X-QuickSlate': '1' };
+  const folder = (await (
+    await page.request.post('/api/folders', { headers, data: { name: `Many ${Date.now()}` } })
+  ).json()) as { id: string };
+  for (let index = 0; index < 55; index += 1) {
+    const id = crypto.randomUUID();
+    const response = await page.request.put(`/api/notes/${id}`, {
+      headers,
+      data: {
+        ...blankNote(),
+        id,
+        title: `Bulk ${String(index).padStart(2, '0')}`,
+        folderId: folder.id,
+        baseVersion: 0,
+        mutationId: crypto.randomUUID(),
+      },
+    });
+    expect(response.ok()).toBe(true);
+  }
+  await page.goto(`/?folder=${folder.id}`);
+  const rows = page.locator('.note-list-panel').getByRole('option');
+  await expect(rows).toHaveCount(50);
+  await expect(page.locator('.list-caption')).toContainText('55 notes');
+  await page.getByRole('button', { name: 'Load more', exact: true }).click();
+  await expect(rows).toHaveCount(55);
+  const refreshed = page.waitForResponse((response) => response.url().includes('/api/notes?'));
+  await page.clock.fastForward(21_000);
+  await refreshed;
+  await expect(rows).toHaveCount(55);
+});
+
+test('one main landmark, announced results and shortcut names that start with their key', async ({
+  page,
+}) => {
+  await login(page);
+  await showList(page);
+  await expect(page.getByRole('main')).toHaveCount(1);
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Tab');
+  await expect(page.getByRole('link', { name: 'Skip to editor' })).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('main')).toHaveCount(1);
+  await expect(page.locator(':focus')).toHaveCount(1);
+  await expect
+    .poll(() => page.evaluate(() => document.activeElement?.closest('main') !== null))
+    .toBe(true);
+  await showList(page);
+  await page.locator('#note-search').fill(`nothing-matches-${Date.now()}`);
+  await expect(page.locator('.note-list-panel [role="status"]')).toHaveText('No results');
+  await page.keyboard.press('Control+k');
+  await page.getByRole('combobox').fill('Settings');
+  await expect(page.getByRole('dialog').getByRole('status')).toHaveText(/^\d+ results?$/);
+  await page.keyboard.press('Escape');
+  await expect(page.locator('dialog')).toHaveCount(0);
+  const results = await new AxeBuilder({ page })
+    .withRules([
+      'skip-link',
+      'landmark-one-main',
+      'region',
+      'target-size',
+      'label-content-name-mismatch',
+    ])
+    .analyze();
+  expect(
+    results.violations.flatMap((violation) =>
+      violation.nodes.map((node) => `${violation.id} ${node.target.join(' ')}`),
+    ),
+  ).toEqual([]);
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await page.getByRole('dialog').getByRole('tab', { name: 'Appearance', exact: true }).click();
+  await expect(
+    page.getByRole('button', { name: /, change the shortcut for / }).first(),
+  ).toBeVisible();
+  const shortcuts = await new AxeBuilder({ page })
+    .include('dialog[open]')
+    .withRules(['label-content-name-mismatch'])
+    .analyze();
+  expect(shortcuts.violations).toEqual([]);
+});
+
+test('narrow screens reach every toolbar button, and the palette and folder heading stay put', async ({
+  page,
+}) => {
+  await login(page);
+  await newMarkdownNote(page, `Toolbar ${Date.now()}`, 'Reach every button');
+  await page.getByRole('button', { name: 'Visual', exact: true }).click();
+  const toolbar = page.locator('.editor-panel .mdxeditor-toolbar');
+  for (const width of [375, 640]) {
+    await page.setViewportSize({ width, height: 812 });
+    await expect(toolbar).toBeVisible();
+    const boxes = await toolbar.evaluate((element) => {
+      const limit = element.closest('.editor-panel')?.getBoundingClientRect().right ?? 0;
+      return {
+        limit,
+        rights: Array.from(element.querySelectorAll('button')).map(
+          (button) => button.getBoundingClientRect().right,
+        ),
+      };
+    });
+    expect(boxes.rights.length).toBeGreaterThan(10);
+    expect(Math.max(...boxes.rights)).toBeLessThanOrEqual(boxes.limit);
+    const tag = page.getByRole('combobox', { name: 'Add a tag' });
+    const fits = await tag.evaluate((input: HTMLInputElement) => {
+      const style = getComputedStyle(input);
+      const room =
+        input.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+      const context = document.createElement('canvas').getContext('2d');
+      if (!context) return false;
+      context.font = style.font;
+      return ['+ Add a tag', '+ Aggiungi un tag'].every(
+        (text) => context.measureText(text).width <= room,
+      );
+    });
+    expect(fits).toBe(true);
+  }
+  await page.setViewportSize({ width: 1280, height: 844 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.keyboard.press('Control+k');
+  const input = page.getByRole('dialog').getByRole('combobox');
+  const before = (await input.boundingBox())?.y;
+  await input.fill(`nothing-matches-${Date.now()}`);
+  await expect(page.getByRole('dialog').getByRole('option')).toHaveCount(0);
+  expect((await input.boundingBox())?.y).toBe(before);
+  await page.keyboard.press('Escape');
+  await page.locator('.sidebar-scroll').evaluate((element) => {
+    element.scrollTop = element.scrollHeight;
+  });
+  const heading = page.locator('.sidebar-scroll .section-label').first();
+  const top = await page
+    .locator('.sidebar-scroll')
+    .evaluate((element) => element.getBoundingClientRect().top);
+  if (await page.locator('.sidebar-scroll').evaluate((element) => element.scrollTop > 0))
+    expect((await heading.boundingBox())?.y).toBeGreaterThanOrEqual(top - 1);
+  await expect(page.getByRole('button', { name: 'Commands Ctrl K' })).toBeVisible();
 });

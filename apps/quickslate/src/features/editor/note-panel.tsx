@@ -1,5 +1,14 @@
 import { Shortcut } from '../notes/shortcut';
-import { lazy, Suspense, useCallback, useEffect, useId, useRef, useState } from 'react';
+import {
+  lazy,
+  Suspense,
+  useCallback,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react';
 import type { ReactNode } from 'react';
 import { z } from 'zod';
 import {
@@ -114,8 +123,8 @@ export function NotePanel({
   onClose?: () => void;
   tagCounts: Record<string, number>;
 }) {
-  const Root = onClose ? 'section' : 'main';
   const { t, locale } = useI18n();
+  const rejected = useSyncExternalStore(store.subscribe, () => store.getSnapshot().rejected);
   const [menu, setMenu] = useState(false);
   const [history, setHistory] = useState(false);
   const [exporting, setExporting] = useState(false);
@@ -293,7 +302,7 @@ export function NotePanel({
   }
   if (!note)
     return (
-      <main className="editor-panel empty-editor">
+      <section className="editor-panel empty-editor" aria-label={t('editor')}>
         {tabStrip}
         <div>
           <NotePencilIcon className="empty-editor-icon" />
@@ -307,15 +316,15 @@ export function NotePanel({
             <Shortcut id="newNote" />
           </span>
         </div>
-      </main>
+      </section>
     );
   const title = noteTitle(note, t('untitled'));
   const folder = folders.find((folder) => folder.id === note.folderId);
   const words = note.content.trim().split(/\s+/).filter(Boolean).length;
   return (
-    <Root
+    <section
       className={`editor-panel ${onClose ? 'split-secondary' : ''}`}
-      aria-label={onClose ? t('splitView') : undefined}
+      aria-label={onClose ? t('splitView') : t('editor')}
       onDragOver={(event) => {
         if (event.dataTransfer.types.includes('Files')) {
           event.preventDefault();
@@ -488,6 +497,11 @@ export function NotePanel({
           <ClockCounterClockwiseIcon />
         </button>
       </div>
+      {rejected.has(note.id) && (
+        <div className="note-banner" role="alert">
+          <span>{t('noteRejected')}</span>
+        </div>
+      )}
       {(note.deletedAt || note.archivedAt) && (
         <div className="note-banner">
           <span>{t(note.deletedAt ? 'trashNotice' : 'archivedNotice')}</span>
@@ -719,6 +733,13 @@ export function NotePanel({
           />
           {uploading && <small>{t('uploadProgress')}</small>}
         </div>
+        {note.content.length > limits.content * 0.9 && (
+          <small className="size-warning" role="status">
+            {t(note.content.length > limits.content ? 'contentTooLong' : 'contentNearLimit', {
+              count: new Intl.NumberFormat(locale).format(limits.content),
+            })}
+          </small>
+        )}
         <span>{t('words_other', { count: words })}</span>
         <time className="editor-date">
           {t('edited', {
@@ -799,6 +820,6 @@ export function NotePanel({
           </div>
         </Dialog>
       )}
-    </Root>
+    </section>
   );
 }

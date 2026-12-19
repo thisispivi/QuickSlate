@@ -31,6 +31,7 @@ import type { Location, View } from './sidebar';
 import { ContextMenu } from '../../components/context-menu';
 import type { MenuItem } from '../../components/context-menu';
 import { TrashedFolders } from './trashed-folders';
+import { ResultStatus } from '../../components/result-status';
 
 export function NoteList({
   title,
@@ -315,11 +316,19 @@ export function NoteList({
           )}
         </div>
       )}
+      <ResultStatus query={loading ? '' : query} count={notes.length} />
       <div className="list-caption">
         <span>
           {selected.size
             ? t('selected', { count: selected.size })
-            : t('notes_other', { count: notes.length })}
+            : more && !(trail.length && !query)
+              ? t('notesMore', { count: notes.length })
+              : t('notes_other', {
+                  count:
+                    more && trail.length
+                      ? Math.max(noteCounts[trail[trail.length - 1]?.id ?? ''] ?? 0, notes.length)
+                      : notes.length,
+                })}
         </span>
         <span className="list-tools">
           <button

@@ -435,72 +435,74 @@ function Workspace({
           <SidebarSimpleIcon />
         </button>
       )}
-      <NoteList
-        title={heading.title}
-        view={location.view}
-        notes={visible}
-        selectedId={selectedId}
-        query={query}
-        onQuery={setQuery}
-        tags={location.tags ?? []}
-        onTags={filterTags}
-        scope={
-          scopeName && query.trim()
-            ? {
-                name: scopeName,
-                active: scoped,
-                onChange: (active) => setScopedTo(active ? locationKey : null),
-              }
-            : undefined
-        }
-        onOpen={(id, permanent) => void openNote(id, true, permanent ?? false)}
-        onTrash={actions.trash}
-        onNew={create}
-        onMenu={() => setMobileNav(true)}
-        loading={loading}
-        more={next !== null}
-        onMore={() => void loadMore().catch(fail)}
-        selected={selected}
-        onSelectAll={(ids) => setSelected(new Set(ids))}
-        onSelect={actions.toggle}
-        onBulk={actions.onBulk}
-        offline={snapshot.status === 'offline'}
-        folders={data.folders}
-        onRestoreFolder={organisation.restoreTrashedFolder}
-        onClearTrash={() => setClearingTrash(true)}
-        layout={preferences.listLayout}
-        sort={preferences.sort}
-        onLayout={(listLayout) => onPreferences({ listLayout })}
-        onSort={(sort) => onPreferences({ sort })}
-        trail={heading.trail}
-        subfolders={heading.subfolders}
-        noteCounts={data.noteCounts}
-        onNavigate={navigate}
-        tabStrip={
-          <TabStrip {...tabs.tabProps} activeId={null} list={{ ...listTab, active: true }} />
-        }
-      />
-      <div className={`editor-split ${tabs.splitNote ? 'split' : ''}`}>
-        <NotePanel
-          {...panelProps}
-          note={selectedNote}
-          tabStrip={<TabStrip {...tabs.tabProps} list={{ ...listTab, active: false }} />}
-          tabsButton={<OpenTabsButton {...tabs.tabProps} />}
-          overlay={tabs.draggingTab ? <SplitDrop onDrop={tabs.dropTab} /> : undefined}
-          onBack={() => setEditing(false)}
-          onAction={(action) => void perform(action)}
+      <main id="main" className="workspace-main">
+        <NoteList
+          title={heading.title}
+          view={location.view}
+          notes={visible}
+          selectedId={selectedId}
+          query={query}
+          onQuery={setQuery}
+          tags={location.tags ?? []}
+          onTags={filterTags}
+          scope={
+            scopeName && query.trim()
+              ? {
+                  name: scopeName,
+                  active: scoped,
+                  onChange: (active) => setScopedTo(active ? locationKey : null),
+                }
+              : undefined
+          }
+          onOpen={(id, permanent) => void openNote(id, true, permanent ?? false)}
+          onTrash={actions.trash}
+          onNew={create}
+          onMenu={() => setMobileNav(true)}
+          loading={loading}
+          more={next !== null}
+          onMore={() => void loadMore().catch(fail)}
+          selected={selected}
+          onSelectAll={(ids) => setSelected(new Set(ids))}
+          onSelect={actions.toggle}
+          onBulk={actions.onBulk}
+          offline={snapshot.status === 'offline'}
+          folders={data.folders}
+          onRestoreFolder={organisation.restoreTrashedFolder}
+          onClearTrash={() => setClearingTrash(true)}
+          layout={preferences.listLayout}
+          sort={preferences.sort}
+          onLayout={(listLayout) => onPreferences({ listLayout })}
+          onSort={(sort) => onPreferences({ sort })}
+          trail={heading.trail}
+          subfolders={heading.subfolders}
+          noteCounts={data.noteCounts}
+          onNavigate={navigate}
+          tabStrip={
+            <TabStrip {...tabs.tabProps} activeId={null} list={{ ...listTab, active: true }} />
+          }
         />
-        {tabs.splitNote && (
+        <div className={`editor-split ${tabs.splitNote ? 'split' : ''}`}>
           <NotePanel
             {...panelProps}
-            key={tabs.splitNote.id}
-            note={tabs.splitNote}
-            onBack={tabs.closeSplit}
-            onAction={(action) => void perform(action, tabs.splitNote?.id)}
-            onClose={tabs.closeSplit}
+            note={selectedNote}
+            tabStrip={<TabStrip {...tabs.tabProps} list={{ ...listTab, active: false }} />}
+            tabsButton={<OpenTabsButton {...tabs.tabProps} />}
+            overlay={tabs.draggingTab ? <SplitDrop onDrop={tabs.dropTab} /> : undefined}
+            onBack={() => setEditing(false)}
+            onAction={(action) => void perform(action)}
           />
-        )}
-      </div>
+          {tabs.splitNote && (
+            <NotePanel
+              {...panelProps}
+              key={tabs.splitNote.id}
+              note={tabs.splitNote}
+              onBack={tabs.closeSplit}
+              onAction={(action) => void perform(action, tabs.splitNote?.id)}
+              onClose={tabs.closeSplit}
+            />
+          )}
+        </div>
+      </main>
       <MobileBottomNav
         inbox={location.view === 'inbox'}
         onInbox={() => navigate({ view: 'inbox' })}
