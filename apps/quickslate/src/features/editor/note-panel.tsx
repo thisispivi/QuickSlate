@@ -285,8 +285,8 @@ export function NotePanel({
           link: `${image ? '!' : ''}[${file.name.replace(/[[\]\\]/g, '')}](${url})`,
           image,
         });
-      } catch {
-        notify(t(navigator.onLine ? 'attachmentFailure' : 'uploadOffline'), undefined, 'error');
+      } catch (error) {
+        notify(t(navigator.onLine ? errorKey(error) : 'uploadOffline'), undefined, 'error');
       }
     }
     if (links.length) place(noteId, attachmentBlock(links), true);

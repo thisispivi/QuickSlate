@@ -296,7 +296,6 @@ export const en = {
   revisionRestored: 'Version restored. The previous content is kept in history.',
   version: 'Version {number}',
   selectRevision: 'Select a version to preview it.',
-  attachmentFailure: 'The attachment could not be uploaded. Keep the original file and try again.',
   uploadOffline: 'Attachments need a connection. Your note is saved locally.',
   uploadProgress: 'Uploading…',
   noAttachments: 'No attachments yet',
@@ -624,8 +623,6 @@ export const it: Record<MessageKey, string> = {
   revisionRestored: 'Versione ripristinata. Il contenuto precedente resta nella cronologia.',
   version: 'Versione {number}',
   selectRevision: 'Seleziona una versione per l’anteprima.',
-  attachmentFailure:
-    'Caricamento dell’allegato non riuscito. Conserva il file originale e riprova.',
   uploadOffline: 'Gli allegati richiedono una connessione. La nota è salvata localmente.',
   uploadProgress: 'Caricamento…',
   noAttachments: 'Nessun allegato',
