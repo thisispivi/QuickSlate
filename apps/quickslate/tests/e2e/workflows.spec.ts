@@ -700,11 +700,13 @@ test('shortcuts work from the editor, the list and the page, and hints match the
   await expect(source).toHaveValue('Shortcut a/b?');
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(page.locator('.sync-state')).toHaveText('Saved');
-  const rows = page.locator('.note-row-content');
-  const before = await rows.count();
+  const openNote = () => new URL(page.url()).searchParams.get('note');
+  const previous = openNote();
+  expect(previous).toBeTruthy();
   await source.press('Alt+n');
-  await expect(rows).toHaveCount(before + 1);
   await expect(source).toHaveValue('');
+  await expect.poll(openNote).not.toBe(previous);
+  expect((await page.request.get(`/api/notes/${previous}`)).status()).toBe(200);
   await showList(page);
   await page.locator('.note-list-panel .list-heading').click({ position: { x: 5, y: 5 } });
   await page.keyboard.press('/');
