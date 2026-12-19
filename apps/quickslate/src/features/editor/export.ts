@@ -1,5 +1,6 @@
 import { Marked } from 'marked';
 import type { Token, Tokens } from 'marked';
+import { escape, safeLinks } from './safe-links';
 import { noteTitle } from '../../shared/contracts';
 import type { Note } from '../../shared/contracts';
 import { renderMermaid } from './mermaid-block';
@@ -10,7 +11,6 @@ type HtmlImage = { data: Uint8Array; fallback?: Uint8Array };
 const fonts = "'Segoe UI', -apple-system, BlinkMacSystemFont, Arial, sans-serif";
 const mono = "'Cascadia Code', Consolas, 'SFMono-Regular', Menlo, monospace";
 const wordImages = new Set(['image/png', 'image/jpeg', 'image/gif']);
-const escape = (text: string) => text.replace(/[&<>"']/g, (char) => `&#${char.charCodeAt(0)};`);
 
 function stylesheet(token: (name: string) => string) {
   return `
@@ -148,7 +148,7 @@ async function render(note: Note, format: ExportFormat, labels: Labels, source: 
     }
   };
   await Promise.all(parser.walkTokens(tokens, visit) as Promise<void>[]);
-  parser.use({
+  parser.use(safeLinks, {
     renderer: {
       html: ({ text }) => escape(text),
       code: (token) => diagrams.get(token) ?? false,
@@ -216,7 +216,7 @@ export async function exportNote(note: Note, format: ExportFormat, labels: Label
       download(await Packer.toBlob(word), `${name}.docx`);
       return;
     }
-    const html = `<!doctype html><html lang="${document.documentElement.lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${escape(title)}</title><style>${css}</style></head><body><main>${body}</main></body></html>`;
+    const html = `<!doctype html><html lang="${document.documentElement.lang}"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data: https:; style-src 'unsafe-inline'"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${escape(title)}</title><style>${css}</style></head><body><main>${body}</main></body></html>`;
     if (format === 'pdf') printDocument(html, name);
     else download(new Blob([html], { type: 'text/html;charset=utf-8' }), `${name}.html`);
   } finally {

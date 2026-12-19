@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { zip, unzipSync, strToU8, strFromU8 } from 'fflate';
+import { Unzip, UnzipInflate, zip, strToU8, strFromU8 } from 'fflate';
 import { z } from 'zod';
 import type { FastifyInstance } from 'fastify';
 import type { PoolClient } from 'pg';
@@ -41,23 +41,42 @@ export interface ImportRun {
   uploadDir: string;
 }
 
-export function unpackArchive(data: Uint8Array) {
+/**
+ * Unpacks a ZIP upload, rejecting it with `invalidArchive` when an entry escapes the archive
+ * root, there are more than 20,000 entries, or the bytes actually inflated pass `limit`. Sizes
+ * declared in the archive are not trusted, so an understated entry stops inflating at the limit.
+ */
+export function unpackArchive(data: Uint8Array, limit = MAX_ARCHIVE_BYTES) {
+  const invalid = () => new HttpError(400, 'invalidArchive');
+  const files: Record<string, Uint8Array> = {};
   let total = 0;
-  let files = 0;
-  return unzipSync(data, {
-    filter: (entry) => {
-      total += entry.originalSize;
-      files++;
-      if (
-        total > MAX_ARCHIVE_BYTES ||
-        files > 20_000 ||
-        /(^|[\\/])\.\.([\\/]|$)/.test(entry.name) ||
-        /^(?:[\\/]|[A-Za-z]:)/.test(entry.name)
-      )
-        throw new HttpError(400, 'invalidArchive');
-      return true;
-    },
+  let count = 0;
+  const unzip = new Unzip((entry) => {
+    count++;
+    if (
+      count > 20_000 ||
+      /(^|[\\/])\.\.([\\/]|$)/.test(entry.name) ||
+      /^(?:[\\/]|[A-Za-z]:)/.test(entry.name)
+    )
+      throw invalid();
+    const chunks: Uint8Array[] = [];
+    entry.ondata = (error, chunk, final) => {
+      if (error) throw invalid();
+      total += chunk.length;
+      if (total > limit) throw invalid();
+      chunks.push(chunk);
+      if (final) files[entry.name] = chunks.length === 1 ? chunk : Buffer.concat(chunks);
+    };
+    entry.start();
   });
+  unzip.register(UnzipInflate);
+  try {
+    unzip.push(data, true);
+  } catch (error) {
+    if (error instanceof HttpError) throw error;
+    throw invalid();
+  }
+  return files;
 }
 
 async function importWorkspace({ client, userId, files, written, uploadDir }: ImportRun) {
