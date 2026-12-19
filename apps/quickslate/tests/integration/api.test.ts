@@ -1189,4 +1189,140 @@ describe.skipIf(!databaseUrl)('real PostgreSQL API', () => {
     );
     expect(imported.rows).toEqual([{ title: 'Scratchpad', folder_id: null }]);
   });
+  const signIn = async (password: string, remoteAddress: string) => {
+    const response = await app.inject({
+      method: 'POST',
+      url: '/api/auth/login',
+      headers: { origin, 'x-quickslate': '1' },
+      remoteAddress,
+      payload: { username: 'tester', password },
+    });
+    return {
+      status: response.statusCode,
+      cookie: response.cookies.map((value) => `${value.name}=${value.value}`).join('; '),
+    };
+  };
+  const sessionStatus = async (session: string) =>
+    (await app.inject({ url: '/api/notes', headers: { ...headers(), cookie: session } }))
+      .statusCode;
+
+  it('ends every other session on request but keeps the current one', async () => {
+    const other = await signIn('correct horse battery staple', '198.51.100.11');
+    expect(other.status).toBe(200);
+    expect(
+      (
+        await app.inject({
+          method: 'POST',
+          url: '/api/auth/revoke-others',
+          headers: { origin, 'x-quickslate': '1' },
+        })
+      ).statusCode,
+    ).toBe(401);
+    expect(await sessionStatus(other.cookie)).toBe(200);
+    expect(
+      (await app.inject({ method: 'POST', url: '/api/auth/revoke-others', headers: headers() }))
+        .statusCode,
+    ).toBe(200);
+    expect(await sessionStatus(other.cookie)).toBe(401);
+    expect(await sessionStatus(cookie)).toBe(200);
+  });
+
+  it('changes the password, keeps this session and ends the others', async () => {
+    const original = 'correct horse battery staple';
+    const replacement = 'a different long passphrase';
+    const change = (current: string, password: string) =>
+      app.inject({
+        method: 'POST',
+        url: '/api/auth/password',
+        headers: headers(),
+        payload: { current, password },
+      });
+    const other = await signIn(original, '198.51.100.12');
+    expect(other.status).toBe(200);
+    const wrong = await change('not the current password', replacement);
+    expect(wrong.statusCode).toBe(400);
+    expect(wrong.json<{ error: string }>().error).toBe('credentials');
+    expect((await change(original, 'too short')).statusCode).toBe(400);
+    expect(await sessionStatus(other.cookie)).toBe(200);
+    expect((await signIn(original, '198.51.100.13')).status).toBe(200);
+
+    expect((await change(original, replacement)).statusCode).toBe(200);
+    expect(await sessionStatus(other.cookie)).toBe(401);
+    expect(await sessionStatus(cookie)).toBe(200);
+    expect((await signIn(original, '198.51.100.14')).status).toBe(401);
+    expect((await signIn(replacement, '198.51.100.14')).status).toBe(200);
+    expect((await change(replacement, original)).statusCode).toBe(200);
+  });
+
+  it('restores a folder with its subfolders and the notes trashed with it only', async () => {
+    const parent = randomUUID();
+    const child = randomUUID();
+    for (const [id, parentId] of [
+      [parent, null],
+      [child, parent],
+    ] as const)
+      expect(
+        (
+          await app.inject({
+            method: 'PUT',
+            url: `/api/folders/${id}`,
+            headers: headers(),
+            payload: { name: 'Restore test', parentId, position: 0, deletedAt: null },
+          })
+        ).statusCode,
+      ).toBe(200);
+    const saveNote = async (folderId: string, deletedAt: string | null) => {
+      const note = blankNote();
+      const response = await app.inject({
+        method: 'PUT',
+        url: `/api/notes/${note.id}`,
+        headers: headers(),
+        payload: { ...note, folderId, deletedAt, baseVersion: 0, mutationId: randomUUID() },
+      });
+      expect(response.statusCode).toBe(200);
+      return note.id;
+    };
+    const earlier = await saveNote(child, '2020-01-01T00:00:00.000Z');
+    const inParent = await saveNote(parent, null);
+    const inChild = await saveNote(child, null);
+    expect(
+      (
+        await app.inject({
+          method: 'PUT',
+          url: `/api/folders/${parent}`,
+          headers: headers(),
+          payload: {
+            name: 'Restore test',
+            parentId: null,
+            position: 0,
+            deletedAt: new Date().toISOString(),
+          },
+        })
+      ).statusCode,
+    ).toBe(200);
+    const trashed = async () =>
+      (
+        await db.query<{ id: string }>(
+          'SELECT id FROM notes WHERE id=ANY($1::uuid[]) AND deleted_at IS NOT NULL ORDER BY id',
+          [[earlier, inParent, inChild]],
+        )
+      ).rows.map((row) => row.id);
+    expect(await trashed()).toEqual([earlier, inParent, inChild].sort());
+
+    const restore = (id: string, session = cookie) =>
+      app.inject({
+        method: 'POST',
+        url: `/api/folders/${id}/restore`,
+        headers: { ...headers(), cookie: session },
+      });
+    expect((await restore(randomUUID())).statusCode).toBe(404);
+    expect((await restore(parent, '')).statusCode).toBe(401);
+    expect((await restore(parent)).statusCode).toBe(200);
+    expect(await trashed()).toEqual([earlier]);
+    const folders = await db.query<{ id: string }>(
+      'SELECT id FROM folders WHERE id=ANY($1::uuid[]) AND deleted_at IS NULL',
+      [[parent, child]],
+    );
+    expect(folders.rows.map((row) => row.id).sort()).toEqual([parent, child].sort());
+  });
 });
