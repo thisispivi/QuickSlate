@@ -1969,3 +1969,58 @@ test('a corrupt cached bootstrap shows Retry and stale list caches are cleared',
   await page.getByRole('button', { name: 'Retry', exact: true }).click();
   await expect(page.locator('.workspace')).toBeVisible();
 });
+
+test('narrow screens reach every toolbar button, and the palette and folder heading stay put', async ({
+  page,
+}) => {
+  await login(page);
+  await newMarkdownNote(page, `Toolbar ${Date.now()}`, 'Reach every button');
+  await page.getByRole('button', { name: 'Visual', exact: true }).click();
+  const toolbar = page.locator('.editor-panel .mdxeditor-toolbar');
+  for (const width of [375, 640]) {
+    await page.setViewportSize({ width, height: 812 });
+    await expect(toolbar).toBeVisible();
+    const boxes = await toolbar.evaluate((element) => {
+      const limit = element.closest('.editor-panel')?.getBoundingClientRect().right ?? 0;
+      return {
+        limit,
+        rights: Array.from(element.querySelectorAll('button')).map(
+          (button) => button.getBoundingClientRect().right,
+        ),
+      };
+    });
+    expect(boxes.rights.length).toBeGreaterThan(10);
+    expect(Math.max(...boxes.rights)).toBeLessThanOrEqual(boxes.limit);
+    const tag = page.getByRole('combobox', { name: 'Add a tag' });
+    const fits = await tag.evaluate((input: HTMLInputElement) => {
+      const style = getComputedStyle(input);
+      const room =
+        input.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+      const context = document.createElement('canvas').getContext('2d');
+      if (!context) return false;
+      context.font = style.font;
+      return ['+ Add a tag', '+ Aggiungi un tag'].every(
+        (text) => context.measureText(text).width <= room,
+      );
+    });
+    expect(fits).toBe(true);
+  }
+  await page.setViewportSize({ width: 1280, height: 844 });
+  await page.keyboard.press('Control+k');
+  const input = page.getByRole('dialog').getByRole('combobox');
+  const before = (await input.boundingBox())?.y;
+  await input.fill(`nothing-matches-${Date.now()}`);
+  await expect(page.getByRole('dialog').getByRole('option')).toHaveCount(0);
+  expect((await input.boundingBox())?.y).toBe(before);
+  await page.keyboard.press('Escape');
+  await page.locator('.sidebar-scroll').evaluate((element) => {
+    element.scrollTop = element.scrollHeight;
+  });
+  const heading = page.locator('.sidebar-scroll .section-label').first();
+  const top = await page
+    .locator('.sidebar-scroll')
+    .evaluate((element) => element.getBoundingClientRect().top);
+  if (await page.locator('.sidebar-scroll').evaluate((element) => element.scrollTop > 0))
+    expect((await heading.boundingBox())?.y).toBeGreaterThanOrEqual(top - 1);
+  await expect(page.getByRole('button', { name: 'Commands Ctrl K' })).toBeVisible();
+});

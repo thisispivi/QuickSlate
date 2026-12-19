@@ -498,6 +498,15 @@
   .sidebar-scroll {
     overflow-y: auto;
     flex: 1;
+    scroll-padding-top: 40px;
+  }
+  .sidebar-scroll .section-label {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    padding-block: 4px;
+    margin-bottom: 1px;
+    background: var(--canvas);
   }
   .section-label {
     display: flex;
@@ -792,6 +801,9 @@
   .commands-button {
     display: inline-flex;
     align-items: center;
+    gap: 8px;
+    color: var(--muted);
+    font-size: var(--text-xs);
     padding: 6px 8px;
     border-radius: 6px;
   }
@@ -1619,7 +1631,7 @@
     border: 0;
     padding: 3px 5px;
     font-size: var(--text-xs);
-    width: 96px;
+    width: min(18ch, 100%);
   }
   .markdown-editor {
     display: block;
@@ -2457,6 +2469,11 @@
   }
   .dialog:has(.settings-layout) {
     height: min(640px, 85dvh);
+  }
+  @media (min-width: 769px) {
+    .dialog:has(.palette-search) {
+      margin-top: 15dvh;
+    }
   }
   .dialog:has(.settings-layout)[open] {
     display: flex;
@@ -3389,6 +3406,7 @@
     .editor-panel .mdxeditor-toolbar {
       padding: 4px;
       margin-bottom: 24px;
+      flex-wrap: wrap;
       overflow: visible;
     }
     .editor-panel .mdxeditor-toolbar div[role='separator'] {
