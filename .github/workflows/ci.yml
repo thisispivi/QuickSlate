@@ -9,7 +9,46 @@ concurrency:
   group: verify-${{ github.ref }}
   cancel-in-progress: true
 jobs:
+  version-bump:
+    name: Version bump
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    outputs:
+      code: ${{ steps.check.outputs.code }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Require a version bump when code changes
+        id: check
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          TITLE: ${{ github.event.pull_request.title }}
+          AUTHOR: ${{ github.event.pull_request.user.login }}
+          VERSION_FILE: apps/quickslate/package.json
+        run: |
+          changed=$(git diff --name-only "$BASE" HEAD)
+          # Docs-only pull requests skip the remaining jobs; skipped jobs still satisfy required checks.
+          if grep -qvE '(\.md$|^docs/|^\.claude/|^\.agents/|^LICENSE$)' <<< "$changed"; then echo "code=true" >> "$GITHUB_OUTPUT"; else echo "code=false" >> "$GITHUB_OUTPUT"; fi
+          if [ "$AUTHOR" = "dependabot[bot]" ]; then echo "Dependabot pull requests are versioned when grouped."; exit 0; fi
+          # docs, test, ci, style, build, and chore pull requests ship nothing; chore(deps) does.
+          if ! grep -qE '^chore\(deps\)' <<< "$TITLE" && grep -qE '^(docs|test|ci|style|build|chore)(\([^)]*\))?:' <<< "$TITLE"; then
+            echo "\"$TITLE\" needs no release."; exit 0
+          fi
+          # Reads the first version-like line, which is the project version in every manifest used here.
+          version() { git show "$1:$VERSION_FILE" | grep -m1 -E '^\s*"?(__)?version(__)?"?\s*[:=]' | grep -oE '[0-9]+(\.[0-9]+){2,3}' | head -n1; }
+          code=$(grep -vE '(\.md$|^docs/|^\.github/|^\.claude/|^\.agents/|^LICENSE$)' <<< "$changed" || true)
+          if [ -z "$code" ]; then echo "Only docs, CI, or agent files changed: no bump needed."; exit 0; fi
+          base=$(version "$BASE"); head=$(version HEAD)
+          if [ "$head" = "$base" ] || [ "$(printf '%s\n' "$base" "$head" | sort -V | tail -n1)" != "$head" ]; then
+            echo "::error file=$VERSION_FILE::Code changed but the version did not go up ($base -> $head). Bump major, minor, or patch as AGENTS.md describes."
+            exit 1
+          fi
+          echo "Version $base -> $head"
   checks:
+    needs: version-bump
+    if: ${{ !cancelled() && needs.version-bump.result != 'failure' && (github.event_name == 'push' || needs.version-bump.outputs.code == 'true') }}
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -34,7 +73,7 @@ jobs:
           package_json_file: package.json
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: 24
+          node-version-file: .node-version
           cache: pnpm
           cache-dependency-path: pnpm-lock.yaml
       - run: pnpm install --frozen-lockfile
@@ -46,6 +85,8 @@ jobs:
           TEST_DATABASE_URL: postgres://quickslate:integration-only@localhost:5432/quickslate_test
       - run: pnpm build
   browser-and-container:
+    needs: version-bump
+    if: github.event_name == 'pull_request' && needs.version-bump.outputs.code == 'true'
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -59,7 +100,7 @@ jobs:
           package_json_file: package.json
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: 24
+          node-version-file: .node-version
           cache: pnpm
           cache-dependency-path: pnpm-lock.yaml
       - run: pnpm install --frozen-lockfile
@@ -85,6 +126,7 @@ jobs:
       - run: docker compose down
         if: always()
   security:
+    if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
