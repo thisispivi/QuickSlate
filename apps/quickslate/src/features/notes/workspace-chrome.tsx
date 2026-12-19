@@ -33,7 +33,7 @@ export function SkipLinks({
         {t('skipToNotes')}
       </a>
       <a
-        href="#editor"
+        href="#main"
         onClick={(event) => {
           event.preventDefault();
           onShowEditor();

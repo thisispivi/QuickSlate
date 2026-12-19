@@ -10,6 +10,7 @@ import {
   SquaresFourIcon,
 } from '@phosphor-icons/react';
 import { Dialog } from '../../components/dialog';
+import { ResultStatus } from '../../components/result-status';
 import { useI18n } from '../../i18n/context';
 import type { MessageKey } from '../../i18n/messages';
 import { Shortcut } from './shortcut';
@@ -105,6 +106,7 @@ export function CommandPalette({
           }}
         />
       </div>
+      <ResultStatus query={query} count={flat.length} />
       <div className="command-list" id="commands" role="listbox" aria-label={t('commandPalette')}>
         {results.map((group) => {
           const { label, Icon: GroupIcon } = groups[group.kind];

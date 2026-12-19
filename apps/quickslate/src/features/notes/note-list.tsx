@@ -31,6 +31,7 @@ import type { Location, View } from './sidebar';
 import { ContextMenu } from '../../components/context-menu';
 import type { MenuItem } from '../../components/context-menu';
 import { TrashedFolders } from './trashed-folders';
+import { ResultStatus } from '../../components/result-status';
 
 export function NoteList({
   title,
@@ -315,6 +316,7 @@ export function NoteList({
           )}
         </div>
       )}
+      <ResultStatus query={loading ? '' : query} count={notes.length} />
       <div className="list-caption">
         <span>
           {selected.size

@@ -1586,9 +1586,11 @@ test('compact mode reveals navigation from the edge and split view shows two not
   await page.getByRole('menuitem', { name: 'Open to the side' }).click();
   const side = page.getByRole('region', { name: 'Side note' });
   await expect(side.getByLabel('Give it a title, if you like')).toHaveValue(`Right ${word}`);
-  await expect(page.locator('main').getByLabel('Give it a title, if you like')).toHaveValue(
-    `Third ${word}`,
-  );
+  await expect(
+    page
+      .getByRole('region', { name: 'Editor', exact: true })
+      .getByLabel('Give it a title, if you like'),
+  ).toHaveValue(`Third ${word}`);
   await side.getByLabel('Give it a title, if you like').fill(`Right edited ${word}`);
   await expect(strip.getByRole('tab', { name: `Right edited ${word}`, exact: true })).toBeVisible();
   await side.getByRole('button', { name: 'Close side note' }).click();
@@ -1968,4 +1970,49 @@ test('a corrupt cached bootstrap shows Retry and stale list caches are cleared',
   await page.unroute('**/api/bootstrap');
   await page.getByRole('button', { name: 'Retry', exact: true }).click();
   await expect(page.locator('.workspace')).toBeVisible();
+});
+
+test('one main landmark, announced results and shortcut names that start with their key', async ({
+  page,
+}) => {
+  await login(page);
+  await showList(page);
+  await expect(page.getByRole('main')).toHaveCount(1);
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Tab');
+  await expect(page.getByRole('link', { name: 'Skip to editor' })).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('main')).toHaveCount(1);
+  await expect(page.locator(':focus')).toHaveCount(1);
+  expect(await page.evaluate(() => document.activeElement?.closest('main') !== null)).toBe(true);
+  await showList(page);
+  await page.locator('#note-search').fill(`nothing-matches-${Date.now()}`);
+  await expect(page.locator('.note-list-panel [role="status"]')).toHaveText('No results');
+  await page.keyboard.press('Control+k');
+  await page.getByRole('combobox').fill('Settings');
+  await expect(page.getByRole('dialog').getByRole('status')).toHaveText(/^\d+ results?$/);
+  await page.keyboard.press('Escape');
+  const results = await new AxeBuilder({ page })
+    .withRules([
+      'skip-link',
+      'landmark-one-main',
+      'region',
+      'target-size',
+      'label-content-name-mismatch',
+    ])
+    .analyze();
+  expect(results.violations.map((violation) => violation.id)).toEqual([]);
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await page
+    .getByRole('dialog')
+    .getByRole('tab', { name: 'Keyboard shortcuts', exact: true })
+    .click();
+  await expect(
+    page.getByRole('button', { name: /, change the shortcut for / }).first(),
+  ).toBeVisible();
+  const shortcuts = await new AxeBuilder({ page })
+    .include('[role="dialog"]')
+    .withRules(['label-content-name-mismatch'])
+    .analyze();
+  expect(shortcuts.violations).toEqual([]);
 });

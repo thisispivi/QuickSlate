@@ -114,7 +114,6 @@ export function NotePanel({
   onClose?: () => void;
   tagCounts: Record<string, number>;
 }) {
-  const Root = onClose ? 'section' : 'main';
   const { t, locale } = useI18n();
   const [menu, setMenu] = useState(false);
   const [history, setHistory] = useState(false);
@@ -293,7 +292,7 @@ export function NotePanel({
   }
   if (!note)
     return (
-      <main className="editor-panel empty-editor">
+      <section className="editor-panel empty-editor" aria-label={t('editor')}>
         {tabStrip}
         <div>
           <NotePencilIcon className="empty-editor-icon" />
@@ -307,15 +306,15 @@ export function NotePanel({
             <Shortcut id="newNote" />
           </span>
         </div>
-      </main>
+      </section>
     );
   const title = noteTitle(note, t('untitled'));
   const folder = folders.find((folder) => folder.id === note.folderId);
   const words = note.content.trim().split(/\s+/).filter(Boolean).length;
   return (
-    <Root
+    <section
       className={`editor-panel ${onClose ? 'split-secondary' : ''}`}
-      aria-label={onClose ? t('splitView') : undefined}
+      aria-label={onClose ? t('splitView') : t('editor')}
       onDragOver={(event) => {
         if (event.dataTransfer.types.includes('Files')) {
           event.preventDefault();
@@ -799,6 +798,6 @@ export function NotePanel({
           </div>
         </Dialog>
       )}
-    </Root>
+    </section>
   );
 }
