@@ -1631,7 +1631,7 @@
     border: 0;
     padding: 3px 5px;
     font-size: var(--text-xs);
-    width: min(18ch, 100%);
+    width: min(22ch, 100%);
   }
   .markdown-editor {
     display: block;
