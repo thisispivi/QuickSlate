@@ -8,126 +8,55 @@ import {
   useSyncExternalStore,
 } from 'react';
 import { z } from 'zod';
-import {
-  PlusIcon,
-  TrayIcon,
-  MagnifyingGlassIcon,
-  XIcon,
-  SidebarSimpleIcon,
-  ArrowUUpLeftIcon,
-  CheckCircleIcon,
-  WarningCircleIcon,
-  PencilSimpleIcon,
-  SunIcon,
-  MoonIcon,
-  GearSixIcon,
-  KeyboardIcon,
-  PushPinIcon,
-  ArchiveIcon,
-  TrashIcon,
-  FolderIcon,
-  HashIcon,
-} from '@phosphor-icons/react';
-import {
-  bootstrapSchema,
-  folderSchema,
-  listSchema,
-  noteTitle,
-  preferencesSchema,
-  tagChangeSchema,
-  tagRemovalSchema,
-} from './shared/contracts';
-import type { NoteFields, Preferences, Folder, TagColour } from './shared/contracts';
+import { SidebarSimpleIcon } from '@phosphor-icons/react';
+import { bootstrapSchema } from './shared/contracts';
+import type { Preferences, Folder } from './shared/contracts';
 import { LocaleContext, useI18n, errorKey } from './i18n/context';
-import { api, ApiError, okSchema } from './features/sync/api';
+import { api, ApiError } from './features/sync/api';
 import { createDraftStore } from './features/sync/draft-store';
 import { Login } from './features/auth/login';
-import { Sidebar, viewIcons } from './features/notes/sidebar';
+import { ConnectionScreen } from './features/auth/connection-screen';
+import { Sidebar } from './features/notes/sidebar';
 import type { Location } from './features/notes/sidebar';
 import { NoteList } from './features/notes/note-list';
 import { MoveFolderDialog } from './features/notes/organisation-dialogs';
 import { NotePanel } from './features/editor/note-panel';
-import type { NoteAction } from './features/editor/note-panel';
 import { SettingsDialog } from './features/settings/settings-dialog';
+import { usePreferences } from './features/settings/use-preferences';
+import type { PreferenceChange } from './features/settings/use-preferences';
 import { CommandPalette } from './features/notes/command-palette';
-import { folderPath } from './features/notes/switcher';
-import type { SwitcherItem } from './features/notes/switcher';
 import { BulkDialog } from './features/notes/bulk-dialog';
-import { DeleteForeverDialog } from './features/notes/delete-forever-dialog';
-import { Dialog } from './components/dialog';
 import { ShortcutsDialog } from './features/notes/shortcuts-dialog';
 import { useGlobalShortcuts } from './features/notes/use-global-shortcuts';
 import { ShortcutContext, resolveBindings } from './features/notes/shortcuts';
 import { useNoteList } from './features/notes/use-note-list';
 import { visibleNotes } from './features/notes/visible-notes';
-import { hasTag } from './shared/inline-tags';
-import { readUrl, urlFor } from './features/notes/url-state';
 import { Tooltip } from './components/tooltip';
-import { OpenTabsButton, TabStrip } from './features/editor/tab-strip';
-import type { TabStripProps } from './features/editor/tab-strip';
-import { closeTabs, keepTab, moveTab, openTab, togglePin } from './features/editor/tabs';
-import type { Tabs } from './features/editor/tabs';
+import { ToastRegion, useToast } from './components/toast';
+import { useMediaQuery } from './components/use-media-query';
+import { OpenTabsButton, SplitDrop, TabStrip } from './features/editor/tab-strip';
+import { signOut } from './features/auth/sign-out';
+import { viewHeading } from './features/notes/view-heading';
+import { useOpenNote } from './features/editor/use-open-note';
+import { useWorkspaceTabs } from './features/editor/use-workspace-tabs';
+import {
+  bootstrapKey,
+  loadCachedBootstrap,
+  useOrganisation,
+} from './features/notes/use-organisation';
+import { useNoteActions } from './features/notes/use-note-actions';
+import { useDrawer } from './features/notes/use-drawer';
+import { useStartup, useUrlSync } from './features/notes/use-url-sync';
+import { searchNotes, switcherItems, workspaceCommands } from './features/notes/workspace-commands';
+import { WorkspaceDialogs } from './features/notes/workspace-dialogs';
+import { MobileBottomNav, SkipLinks, SyncBanner } from './features/notes/workspace-chrome';
 
 type Bootstrap = z.infer<typeof bootstrapSchema>;
-const bootstrapKey = 'quickslate-bootstrap';
-const preferencesKey = 'quickslate-preferences';
-const colourScheme = matchMedia('(prefers-color-scheme: dark)');
-const narrowScreen = matchMedia('(max-width: 768px)');
-const isNarrow = () => narrowScreen.matches;
-const wideScreen = matchMedia('(min-width: 1280px)');
-const isWide = () => wideScreen.matches;
-function subscribeToWideScreen(onChange: () => void) {
-  wideScreen.addEventListener('change', onChange);
-  return () => wideScreen.removeEventListener('change', onChange);
-}
-function subscribeToNarrowScreen(onChange: () => void) {
-  narrowScreen.addEventListener('change', onChange);
-  return () => narrowScreen.removeEventListener('change', onChange);
-}
-const prefersDark = () => colourScheme.matches;
-function subscribeToColourScheme(onChange: () => void) {
-  colourScheme.addEventListener('change', onChange);
-  return () => colourScheme.removeEventListener('change', onChange);
-}
-function loadPreferences(): Preferences {
-  try {
-    return preferencesSchema.parse(
-      JSON.parse(localStorage.getItem(preferencesKey) ?? '{}') as unknown,
-    );
-  } catch {
-    return preferencesSchema.parse({
-      locale: navigator.language.startsWith('it') ? 'it-IT' : 'en-GB',
-    });
-  }
-}
-
-function loadCachedBootstrap(): Bootstrap | null {
-  try {
-    return bootstrapSchema.parse(
-      JSON.parse(localStorage.getItem(bootstrapKey) ?? 'null') as unknown,
-    );
-  } catch {
-    localStorage.removeItem(bootstrapKey);
-    return null;
-  }
-}
 
 export default function App() {
-  const [preferences, setPreferences] = useState(loadPreferences);
+  const [preferences, onPreferences] = usePreferences();
   const [bootstrap, setBootstrap] = useState<Bootstrap | null>(null);
   const [auth, setAuth] = useState<'loading' | 'setup' | 'login' | 'offline'>('loading');
-  const onPreferences = useCallback(
-    (changes: Partial<Preferences> | ((previous: Preferences) => Partial<Preferences>)) =>
-      setPreferences((previous) => {
-        const next = {
-          ...previous,
-          ...(typeof changes === 'function' ? changes(previous) : changes),
-        };
-        localStorage.setItem(preferencesKey, JSON.stringify(next));
-        return next;
-      }),
-    [],
-  );
   const load = useCallback(async () => {
     try {
       const data = await api('/bootstrap', bootstrapSchema);
@@ -147,7 +76,7 @@ export default function App() {
   useEffect(() => {
     void load();
   }, [load]);
-  const systemDark = useSyncExternalStore(subscribeToColourScheme, prefersDark);
+  const systemDark = useMediaQuery('(prefers-color-scheme: dark)');
   const theme =
     preferences.theme === 'system' ? (systemDark ? 'dark' : 'light') : preferences.theme;
   useEffect(() => {
@@ -191,18 +120,6 @@ export default function App() {
   );
 }
 
-function ConnectionScreen({ offline, retry }: { offline: boolean; retry: () => void }) {
-  const { t } = useI18n();
-  return (
-    <main className="connection-screen">
-      <img className="connection-logo" src="/icon.svg" alt="" />
-      <h1>{t('appName')}</h1>
-      <p role="status">{t(offline ? 'onlineRequired' : 'loading')}</p>
-      {offline && <button onClick={retry}>{t('retry')}</button>}
-    </main>
-  );
-}
-
 function Workspace({
   initial,
   preferences,
@@ -213,39 +130,51 @@ function Workspace({
   initial: Bootstrap;
   preferences: Preferences;
   dark: boolean;
-  onPreferences: (
-    changes: Partial<Preferences> | ((previous: Preferences) => Partial<Preferences>),
-  ) => void;
+  onPreferences: (changes: PreferenceChange) => void;
   onLoggedOut: () => void;
 }) {
   const { t } = useI18n();
   const bindings = useContext(ShortcutContext);
   const [store] = useState(() => createDraftStore(initial.user.id));
   const snapshot = useSyncExternalStore(store.subscribe, store.getSnapshot);
-  const [data, setData] = useState(initial);
   const [ready, setReady] = useState(false);
   const [location, setLocation] = useState<Location>({ view: 'inbox' });
-  const [selectedId, setSelectedId] = useState<string | null>(null);
   const [query, setQuery] = useState('');
   const [scopedTo, setScopedTo] = useState<string | null>(null);
   const [settings, setSettings] = useState(false);
   const [commandsOpen, setCommandsOpen] = useState(false);
   const [shortcuts, setShortcuts] = useState(false);
   const [mobileNav, setMobileNav] = useState(false);
-  const [editing, setEditing] = useState(false);
   const [movingFolder, setMovingFolder] = useState<Folder | null>(null);
-  const [deleting, setDeleting] = useState(false);
   const [shared, setShared] = useState<string | null>(null);
   const [clearingTrash, setClearingTrash] = useState(false);
   const [selected, setSelected] = useState(new Set<string>());
-  const [bulkDialog, setBulkDialog] = useState<'move' | 'tag' | null>(null);
-  const [toast, setToast] = useState<{
-    message: string;
-    undo?: () => void;
-    tone: 'success' | 'error';
-  } | null>(null);
-  const [toastHeld, setToastHeld] = useState(false);
+  const { toast, notify, dismiss } = useToast();
+  const fail = (error: unknown) => notify(t(errorKey(error)), undefined, 'error');
   const historyMode = useRef<'push' | 'replace'>('replace');
+  const { selectedId, selectedRef, editing, setEditing, openCount, setTabs, ...opening } =
+    useOpenNote({
+      store,
+      notify,
+      onPreferences,
+      historyMode,
+      onCreate: (folderId) => {
+        if (!folderId) setLocation({ view: 'inbox' });
+        setQuery('');
+        setMobileNav(false);
+      },
+    });
+  const { openNote, createIn, closeNote } = opening;
+  const organisation = useOrganisation({
+    initial,
+    store,
+    notify,
+    refresh: () => refresh(),
+    location,
+    setLocation,
+    saved: snapshot.status === 'saved',
+  });
+  const { data, loadOrganisation, reloadOrganisation, tagCounts } = organisation;
   const locationKey = `${location.view}:${location.folder ?? ''}`;
   const scopeName = location.folder
     ? data.folders.find((folder) => folder.id === location.folder)?.name
@@ -262,215 +191,15 @@ function Workspace({
       if (selectedId) void store.refresh(selectedId);
     },
   });
-  const notify = useCallback(
-    (message: string, undo?: () => void, tone: 'success' | 'error' = 'success') => {
-      setToastHeld(false);
-      setToast({ message, undo, tone });
-    },
-    [],
-  );
   const selectedNote = selectedId ? (snapshot.notes.get(selectedId) ?? null) : null;
-  const narrow = useSyncExternalStore(subscribeToNarrowScreen, isNarrow);
-  const wide = useSyncExternalStore(subscribeToWideScreen, isWide);
-  const [peek, setPeek] = useState(false);
-  const [splitId, setSplitId] = useState<string | null>(null);
-  const [draggingTab, setDraggingTab] = useState<string | null>(null);
+  const narrow = useMediaQuery('(max-width: 768px)');
+  const wide = useMediaQuery('(min-width: 1280px)');
   const compact = preferences.sidebarHidden && !narrow;
-  useEffect(() => {
-    if (!compact || !peek) return;
-    const leave = (event: PointerEvent) => {
-      const edge = Math.max(
-        ...[...document.querySelectorAll('.sidebar, .note-list-panel')].map(
-          (element) => element.getBoundingClientRect().right,
-        ),
-      );
-      if (event.clientX > edge + 24) setPeek(false);
-    };
-    const escape = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setPeek(false);
-    };
-    document.addEventListener('pointermove', leave);
-    document.addEventListener('keydown', escape);
-    return () => {
-      document.removeEventListener('pointermove', leave);
-      document.removeEventListener('keydown', escape);
-    };
-  }, [compact, peek]);
-  useEffect(() => {
-    if (!mobileNav) return;
-    const behind = document.querySelectorAll<HTMLElement>(
-      '.note-list-panel, .editor-panel, .mobile-bottom, .show-sidebar',
-    );
-    for (const element of behind) element.inert = true;
-    document.querySelector<HTMLElement>('.sidebar .nav-item')?.focus();
-    const listener = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && !document.querySelector('dialog[open]')) setMobileNav(false);
-    };
-    window.addEventListener('keydown', listener);
-    return () => {
-      window.removeEventListener('keydown', listener);
-      for (const element of behind) element.inert = false;
-      const focused = document.activeElement;
-      if (!focused || focused === document.body || focused.closest('.sidebar'))
-        document.querySelector<HTMLElement>('.mobile-menu')?.focus();
-    };
-  }, [mobileNav]);
-
-  const loadOrganisation = useCallback(
-    () =>
-      api('/bootstrap', bootstrapSchema).then((value) => {
-        setData(value);
-        localStorage.setItem(bootstrapKey, JSON.stringify(value));
-      }),
-    [],
-  );
-  const saveFolder = useCallback(
-    (folder: Folder) =>
-      api(`/folders/${folder.id}`, folderSchema, { method: 'PUT', body: JSON.stringify(folder) })
-        .then(loadOrganisation)
-        .then(refresh),
-    [loadOrganisation, refresh],
-  );
-  const loadFolderNotes = useCallback(
-    async (folderId: string | null, offset: number) => {
-      const key = `tree:${folderId ?? 'inbox'}`;
-      const scope: Record<string, string> = folderId
-        ? { view: 'all', folder: folderId }
-        : { view: 'inbox' };
-      try {
-        const result = await api(
-          `/notes?${new URLSearchParams({ ...scope, sort: 'name', offset: String(offset) })}`,
-          listSchema,
-        );
-        if (!offset) void store.setMetadata(key, result);
-        return result;
-      } catch (error) {
-        const cached = listSchema.safeParse(offset ? null : await store.metadata(key));
-        if (cached.success) return cached.data;
-        throw error;
-      }
-    },
-    [store],
-  );
-  const reloadOrganisation = useCallback(() => {
-    void loadOrganisation()
-      .then(refresh)
-      .catch(() => undefined);
-  }, [loadOrganisation, refresh]);
-  const afterTagChange = async (ids: string[]) => {
-    await Promise.all(ids.map((id) => store.refresh(id)));
-    await loadOrganisation().catch(() => undefined);
-    refresh();
-  };
-  const renameTag = async (name: string, replacement: string) => {
-    await store.flush();
-    try {
-      const result = await api('/tags', tagChangeSchema, {
-        method: 'PATCH',
-        body: JSON.stringify({ name, replacement }),
-      });
-      await afterTagChange(result.ids);
-      if (location.tags)
-        setLocation({
-          ...location,
-          tags: location.tags.map((tag) =>
-            hasTag([tag], name) ? `${replacement}${tag.slice(name.length)}` : tag,
-          ),
-        });
-      notify(t('tagRenamed_other', { count: result.ids.length }));
-    } catch (error) {
-      notify(t(errorKey(error)), undefined, 'error');
-      throw error;
-    }
-  };
-  const deleteTag = (name: string) => {
-    void (async () => {
-      await store.flush();
-      const removed = await api('/tags', tagRemovalSchema, {
-        method: 'DELETE',
-        body: JSON.stringify({ name }),
-      });
-      await afterTagChange(removed.notes.map((note) => note.id));
-      if (location.tags?.includes(name))
-        setLocation({ ...location, tags: location.tags.filter((tag) => tag !== name) });
-      notify(t('tagDeleted', { name }), () => {
-        void api('/tags/restore', tagChangeSchema, {
-          method: 'POST',
-          body: JSON.stringify(removed),
-        })
-          .then((result) => afterTagChange(result.ids))
-          .catch((error: unknown) => notify(t(errorKey(error)), undefined, 'error'));
-      });
-    })().catch((error: unknown) => notify(t(errorKey(error)), undefined, 'error'));
-  };
-  const colourTag = (name: string, colour: TagColour | null) => {
-    void api('/tags/colour', okSchema, { method: 'PUT', body: JSON.stringify({ name, colour }) })
-      .then(reloadOrganisation)
-      .catch((error: unknown) => notify(t(errorKey(error)), undefined, 'error'));
-  };
-  const remember = useCallback(
-    (id: string) =>
-      onPreferences((previous) => ({
-        lastNote: id,
-        recentNotes: [id, ...previous.recentNotes.filter((recent) => recent !== id)].slice(0, 8),
-      })),
-    [onPreferences],
-  );
-  const [openCount, setOpenCount] = useState(0);
-  const selectedRef = useRef(selectedId);
-  selectedRef.current = selectedId;
-  const setTabs = useCallback(
-    (change: (tabs: Tabs) => Tabs) =>
-      onPreferences((previous) => ({ tabs: change(previous.tabs) })),
-    [onPreferences],
-  );
-  const openNote = useCallback(
-    async (id: string, record = true, permanent = true) => {
-      try {
-        await store.open(id);
-        if (record) historyMode.current = 'push';
-        setTabs((tabs) => openTab(tabs, id, permanent, selectedRef.current));
-        setSelectedId(id);
-        setOpenCount((count) => count + 1);
-        setEditing(true);
-        remember(id);
-        void store.refresh(id);
-      } catch (error) {
-        notify(t(errorKey(error)), undefined, 'error');
-      }
-    },
-    [store, remember, notify, t, setTabs],
-  );
-  const createIn = useCallback(
-    (folderId?: string) => {
-      const note = store.create(folderId ? { folderId } : {});
-      if (!folderId) setLocation({ view: 'inbox' });
-      setQuery('');
-      setTabs((tabs) => openTab(tabs, note.id, true, selectedRef.current));
-      setSelectedId(note.id);
-      setEditing(true);
-      setMobileNav(false);
-      remember(note.id);
-      historyMode.current = 'push';
-    },
-    [store, remember, setTabs],
-  );
+  const [peek, setPeek] = useState(false);
+  useDrawer({ compact, peek, setPeek, mobileNav, setMobileNav });
   const create = useCallback(() => createIn(location.folder), [createIn, location.folder]);
-  const searchNotes = useCallback(
-    async (text: string): Promise<SwitcherItem[]> => {
-      const result = await api(
-        `/notes?${new URLSearchParams({ view: 'all', q: text })}`,
-        listSchema,
-      );
-      return result.notes.map((note) => ({
-        id: `note-${note.id}`,
-        kind: 'note',
-        label: noteTitle({ ...note, content: note.excerpt }, t('untitled')),
-        text: note.excerpt,
-        matched: true,
-        run: () => void openNote(note.id),
-      }));
-    },
+  const search = useCallback(
+    (text: string) => searchNotes(text, t, (id) => void openNote(id)),
     [openNote, t],
   );
   const filterTags = useCallback((tags: string[]) => {
@@ -482,82 +211,40 @@ function Workspace({
     });
     setSelected(new Set());
   }, []);
-  const navigate = useCallback((value: Location) => {
-    historyMode.current = 'push';
-    setLocation(value);
-    setQuery('');
-    setSelected(new Set());
-    setMobileNav(false);
-    setEditing(false);
-  }, []);
-  const startup = useRef({ lastNote: preferences.lastNote, openNote, notify, t });
-  useEffect(() => {
-    const { lastNote, openNote, notify, t } = startup.current;
-    let alive = true;
-    void store
-      .initialise()
-      .then(async () => {
-        if (!alive) return;
-        setReady(true);
-        const url = new URL(window.location.href);
-        if (url.pathname === '/share') {
-          const content = [
-            url.searchParams.get('title'),
-            url.searchParams.get('text'),
-            url.searchParams.get('url'),
-          ]
-            .filter(Boolean)
-            .join('\n\n');
-          history.replaceState(null, '', '/');
-          if (content) setShared(content);
-          return;
-        }
-        const fromUrl = readUrl(url.search);
-        setLocation(fromUrl.location);
-        if (fromUrl.note) await openNote(fromUrl.note, false);
-        else if (lastNote && z.uuid().safeParse(lastNote).success)
-          await store.open(lastNote).then(
-            () => openNote(lastNote, false),
-            () => undefined,
-          );
-      })
-      .catch(() => notify(t('storageError'), undefined, 'error'));
-    return () => {
-      alive = false;
-      store.dispose();
-    };
-  }, [store]);
-  useEffect(() => {
-    if (!toast || toastHeld) return;
-    const timer = setTimeout(() => setToast(null), toast.undo ? 10_000 : 5_000);
-    return () => clearTimeout(timer);
-  }, [toast, toastHeld]);
-  useEffect(() => {
-    if (!ready) return;
-    const url = urlFor(location, selectedId);
-    const mode = historyMode.current;
-    historyMode.current = 'replace';
-    if (url === `${window.location.pathname}${window.location.search}`) return;
-    if (mode === 'push') history.pushState(null, '', url);
-    else history.replaceState(null, '', url);
-  }, [ready, location, selectedId]);
-  useEffect(() => {
-    const restore = () => {
-      const { location: next, note } = readUrl(window.location.search);
-      historyMode.current = 'replace';
+  const navigate = useCallback(
+    (value: Location) => {
+      historyMode.current = 'push';
+      setLocation(value);
+      setQuery('');
+      setSelected(new Set());
+      setMobileNav(false);
+      setEditing(false);
+    },
+    [setEditing],
+  );
+  useStartup({
+    store,
+    lastNote: preferences.lastNote,
+    openNote,
+    notify,
+    onReady: () => setReady(true),
+    onShared: setShared,
+    onLocation: setLocation,
+  });
+  useUrlSync({
+    ready,
+    location,
+    selectedId,
+    historyMode,
+    onPopState: (next, note) => {
       setLocation(next);
       setQuery('');
       setSelected(new Set());
       setMobileNav(false);
       if (note) void openNote(note, false);
-      else {
-        setSelectedId(null);
-        setEditing(false);
-      }
-    };
-    window.addEventListener('popstate', restore);
-    return () => window.removeEventListener('popstate', restore);
-  }, [openNote]);
+      else closeNote();
+    },
+  });
   const lastConflict = useRef(0);
   useEffect(() => {
     if (snapshot.conflicts > lastConflict.current) {
@@ -566,9 +253,6 @@ function Workspace({
       refresh();
     }
   }, [snapshot.conflicts, notify, refresh, t]);
-  useEffect(() => {
-    if (snapshot.status === 'saved') void loadOrganisation().catch(() => undefined);
-  }, [snapshot.status, loadOrganisation]);
   const visible = useMemo(
     () =>
       visibleNotes(
@@ -582,399 +266,85 @@ function Workspace({
       ),
     [rows, snapshot.notes, location, query, data.folders, scoped, preferences.sort],
   );
-
-  async function trash(id: string) {
-    const note = await store.open(id);
-    store.edit(note, { deletedAt: new Date().toISOString() });
-    notify(t('movedToTrash'), () => {
-      const current = store.getSnapshot().notes.get(note.id);
-      if (current) store.edit(current, { deletedAt: null });
-    });
-  }
-  async function perform(action: NoteAction, id = selectedId) {
-    const note = id
-      ? (store.getSnapshot().notes.get(id) ?? (await store.open(id).catch(() => null)))
-      : null;
-    if (!note) return;
-    const now = new Date().toISOString();
-    const handlers: Record<NoteAction, () => Promise<void> | void> = {
-      deleteNote: () => trash(note.id),
-      restore: () => {
-        store.edit(note, { deletedAt: null });
-        notify(t('restored'));
-      },
-      archiveNote: () => {
-        store.edit(note, { archivedAt: now });
-        notify(t('noteArchived'), () => {
-          const current = store.getSnapshot().notes.get(note.id);
-          if (current) store.edit(current, { archivedAt: null });
-        });
-      },
-      unarchive: () => {
-        store.edit(note, { archivedAt: null });
-      },
-      pin: () => {
-        store.edit(note, { pinnedAt: note.pinnedAt ? null : now });
-      },
-      duplicate: async () => {
-        const copy = store.create();
-        store.edit(copy, {
-          title: note.title,
-          content: note.content,
-          folderId: note.folderId,
-          tags: note.tags,
-        });
-        await openNote(copy.id);
-        notify(t('duplicated'));
-      },
-      copyMarkdown: async () => {
-        await navigator.clipboard.writeText(note.content);
-        notify(t('copied'));
-      },
-      copyLink: async () => {
-        await navigator.clipboard.writeText(`${window.location.origin}/?note=${note.id}`);
-        notify(t('copied'));
-      },
-      deleteForever: () => setDeleting(true),
-    };
-    try {
-      await handlers[action]();
-    } catch (error) {
-      notify(t(errorKey(error)), undefined, 'error');
-    }
-  }
-
-  async function bulk(fields: Partial<NoteFields>) {
-    const previous: { id: string; fields: Partial<NoteFields> }[] = [];
-    for (const id of selected) {
-      const note = await store.open(id);
-      const changes = fields.tags ? { tags: [...new Set([...note.tags, ...fields.tags])] } : fields;
-      const before: Partial<NoteFields> = {};
-      for (const key of Object.keys(changes) as (keyof NoteFields)[])
-        Object.assign(before, { [key]: note[key] });
-      previous.push({ id, fields: before });
-      store.edit(note, changes);
-    }
-    setSelected(new Set());
-    setBulkDialog(null);
-    const message = fields.deletedAt
-      ? 'bulkTrashed_other'
-      : fields.archivedAt
-        ? 'bulkArchived_other'
-        : fields.tags
-          ? 'bulkTagged_other'
-          : 'bulkMoved_other';
-    notify(t(message, { count: previous.length }), () => {
-      for (const { id, fields: before } of previous) {
-        const current = store.getSnapshot().notes.get(id);
-        if (current) store.edit(current, before);
-      }
-    });
-  }
-  const onBulk = (action: 'move' | 'tag' | 'archive' | 'trash') => {
-    if (action === 'move' || action === 'tag') setBulkDialog(action);
-    else
-      void bulk(
-        action === 'archive'
-          ? { archivedAt: new Date().toISOString() }
-          : { deletedAt: new Date().toISOString() },
-      ).catch((error: unknown) => notify(t(errorKey(error)), undefined, 'error'));
-  };
-  const commandList: Omit<SwitcherItem, 'kind'>[] = [
-    { id: 'new', label: t('newNote'), icon: PlusIcon, shortcut: 'newNote', run: create },
-    {
-      id: 'mode',
-      icon: PencilSimpleIcon,
-      label: t('toggleEditor'),
-      shortcut: 'toggleEditor',
-      run: () => onPreferences({ mode: preferences.mode === 'visual' ? 'markdown' : 'visual' }),
-    },
-    {
-      id: 'theme',
-      icon: dark ? SunIcon : MoonIcon,
-      label: t('toggleTheme'),
-      run: () =>
-        onPreferences({
-          theme: dark ? 'light' : 'dark',
-        }),
-    },
-    {
-      id: 'settings',
-      label: t('settings'),
-      icon: GearSixIcon,
-      shortcut: 'settings',
-      run: () => setSettings(true),
-    },
-    {
-      id: 'shortcuts',
-      icon: KeyboardIcon,
-      label: t('shortcuts'),
-      shortcut: 'shortcuts',
-      run: () => setShortcuts(true),
-    },
-    ...(selectedNote
-      ? [
-          {
-            id: 'pin',
-            icon: PushPinIcon,
-            label: t(selectedNote.pinnedAt ? 'unpin' : 'pin'),
-            shortcut: 'pinNote' as const,
-            run: () => {
-              void perform('pin');
-            },
-          },
-          {
-            id: 'archive',
-            icon: ArchiveIcon,
-            label: t('archiveNote'),
-            run: () => {
-              void perform('archiveNote');
-            },
-          },
-          {
-            id: 'trash',
-            icon: TrashIcon,
-            label: t('deleteNote'),
-            run: () => {
-              void perform('deleteNote');
-            },
-          },
-          {
-            id: 'move',
-            icon: FolderIcon,
-            label: t('moveTo'),
-            run: () => {
-              setSelected(new Set([selectedNote.id]));
-              setBulkDialog('move');
-            },
-          },
-          {
-            id: 'tag',
-            icon: HashIcon,
-            label: t('addTag'),
-            run: () => {
-              setSelected(new Set([selectedNote.id]));
-              setBulkDialog('tag');
-            },
-          },
-        ]
-      : []),
-  ];
-  const switcherItems = (): SwitcherItem[] => {
-    const notes = [...snapshot.notes.values()].filter(
-      (note) => !note.deletedAt && !note.archivedAt,
-    );
-    const noteItem = (note: (typeof notes)[number], kind: 'recent' | 'note'): SwitcherItem => ({
-      id: `${kind}-${note.id}`,
-      kind,
-      label: noteTitle(note, t('untitled')),
-      detail: data.folders.find((folder) => folder.id === note.folderId)?.name,
-      text: note.content,
-      run: () => void openNote(note.id),
-    });
-    return [
-      ...preferences.recentNotes
-        .map((id) => notes.find((note) => note.id === id))
-        .filter((note) => note !== undefined)
-        .map((note) => noteItem(note, 'recent')),
-      ...notes.map((note) => noteItem(note, 'note')),
-      ...data.folders
-        .filter((folder) => !folder.deletedAt)
-        .map((folder) => ({
-          id: `folder-${folder.id}`,
-          kind: 'folder' as const,
-          label: folder.name,
-          detail: folderPath(folder, data.folders),
-          run: () => navigate({ view: 'all', folder: folder.id }),
-        })),
-      ...data.tags.map((tag) => ({
-        id: `tag-${tag}`,
-        kind: 'tag' as const,
-        label: `#${tag}`,
-        run: () => navigate({ view: 'all', tags: [tag] }),
-      })),
-      ...(['inbox', 'pinned', 'recent', 'all', 'archive', 'trash'] as const).map((view) => ({
-        id: `view-${view}`,
-        kind: 'view' as const,
-        label: t(view),
-        icon: viewIcons[view],
-        run: () => navigate({ view }),
-      })),
-      ...commandList.map((command) => ({ ...command, kind: 'action' as const })),
-    ];
-  };
-  const tabs = preferences.tabs;
-  const closeTab = (ids: string[]) => {
-    const result = closeTabs(tabs, ids, selectedRef.current);
-    setTabs(() => result.tabs);
-    if (result.next === selectedRef.current) return;
-    if (result.next) void openNote(result.next);
-    else {
+  const actions = useNoteActions({
+    store,
+    notify,
+    openNote,
+    selectedId,
+    selected,
+    setSelected,
+  });
+  const { perform } = actions;
+  const tabs = useWorkspaceTabs({
+    tabs: preferences.tabs,
+    setTabs,
+    store,
+    snapshot,
+    ready,
+    selectedId,
+    selectedRef,
+    openNote,
+    onCloseLast: () => {
       historyMode.current = 'push';
-      setSelectedId(null);
-      setEditing(false);
-    }
-  };
-  const tabShortcut = (command: 'closeTab' | 'nextTab' | 'previousTab' | number) => {
-    const active = selectedRef.current;
-    const index = active ? tabs.open.indexOf(active) : -1;
-    if (command === 'closeTab') {
-      if (active && index >= 0) closeTab([active]);
-      return;
-    }
-    const count = tabs.open.length;
-    if (!count) return;
-    const target =
-      typeof command === 'number'
-        ? tabs.open[command === 9 ? count - 1 : command - 1]
-        : tabs.open[(index + (command === 'nextTab' ? 1 : -1) + count) % count];
-    if (target) void openNote(target);
-  };
-  const command = (id: string) => () => commandList.find((item) => item.id === id)?.run();
+      closeNote();
+    },
+    wide,
+    narrow,
+    notify,
+    create,
+    perform,
+    onPreferences,
+  });
+  const commands = workspaceCommands({
+    t,
+    dark,
+    mode: preferences.mode,
+    selectedNote,
+    onPreferences,
+    create,
+    openSettings: () => setSettings(true),
+    openShortcuts: () => setShortcuts(true),
+    perform: (action) => perform(action),
+    organise: actions.organise,
+  });
+  const command = (id: string) => () => commands.find((item) => item.id === id)?.run();
   useGlobalShortcuts(bindings, {
     commands: () => setCommandsOpen((open) => !open),
     newNote: () => create(),
     search: () => setCommandsOpen(true),
-    closeTab: () => tabShortcut('closeTab'),
-    nextTab: () => tabShortcut('nextTab'),
-    previousTab: () => tabShortcut('previousTab'),
-    jumpTab: (event) => tabShortcut(Number(event.code.slice(5))),
+    closeTab: () => tabs.tabShortcut('closeTab'),
+    nextTab: () => tabs.tabShortcut('nextTab'),
+    previousTab: () => tabs.tabShortcut('previousTab'),
+    jumpTab: (event) => tabs.tabShortcut(Number(event.code.slice(5))),
     shortcuts: () => setShortcuts(true),
     toggleEditor: command('mode'),
     pinNote: command('pin'),
     settings: command('settings'),
     compact: () => onPreferences({ sidebarHidden: !preferences.sidebarHidden }),
   });
-  useEffect(() => {
-    if (!ready) return;
-    const missing = tabs.open.filter((id) => !snapshot.notes.has(id));
-    if (missing.length)
-      void Promise.all(
-        missing.map((id) =>
-          store.open(id).then(
-            () => null,
-            () => id,
-          ),
-        ),
-      ).then((failed) => {
-        const gone = failed.filter((id): id is string => id !== null);
-        if (gone.length) setTabs((current) => closeTabs(current, gone, null).tabs);
-      });
-  }, [ready, tabs.open, snapshot.notes, store, setTabs]);
-  useEffect(() => {
-    const trashed = tabs.open.filter(
-      (id) => id !== selectedId && snapshot.notes.get(id)?.deletedAt,
-    );
-    if (trashed.length) setTabs((current) => closeTabs(current, trashed, null).tabs);
-    if (tabs.preview && snapshot.queued.has(tabs.preview)) {
-      const preview = tabs.preview;
-      setTabs((current) => keepTab(current, preview));
-    }
-  }, [tabs, selectedId, snapshot.notes, snapshot.queued, setTabs]);
-  const tabProps: TabStripProps = {
-    tabs,
-    activeId: selectedId,
-    notes: snapshot.notes,
-    queued: snapshot.queued,
-    onActivate: (id) => void openNote(id),
-    onClose: closeTab,
-    onPin: (id) => setTabs((current) => togglePin(current, id)),
-    onMove: (id, index) => setTabs((current) => moveTab(current, id, index)),
-    onKeep: (id) => setTabs((current) => keepTab(current, id)),
+  const heading = viewHeading(location, data.folders, t);
+  const listTab = { label: heading.title, icon: heading.icon, onShow: () => setEditing(false) };
+  const panelProps = {
+    store,
+    status: snapshot.status,
+    folders: data.folders,
+    tagCounts,
+    preferences,
+    dark,
+    onPreferences,
     onNew: create,
-    onCopyLink: (id) => void perform('copyLink', id),
-    onReveal: (id) => {
-      onPreferences({ treeNotes: true, sidebarHidden: false });
-      void openNote(id);
-    },
-    onDragTab: setDraggingTab,
-    onSplit: wide ? (id) => openSplit(id) : undefined,
-  };
-  useEffect(() => {
-    for (const note of snapshot.notes.values()) {
-      if (note.version !== 0 || snapshot.queued.has(note.id)) continue;
-      if (note.id === selectedId || note.id === splitId) continue;
-      if (!narrow && tabs.open.includes(note.id)) continue;
-      void store.remove(note.id).catch(() => undefined);
-    }
-  }, [snapshot, selectedId, splitId, tabs.open, narrow, store]);
-  const splitNote = wide && splitId ? (snapshot.notes.get(splitId) ?? null) : null;
-  function openSplit(id: string) {
-    void store
-      .open(id)
-      .then(() => {
-        setSplitId(id);
-        if (id === selectedRef.current) {
-          const other = tabs.open.find((tab) => tab !== id);
-          if (other) void openNote(other);
-        }
-      })
-      .catch((error: unknown) => notify(t(errorKey(error)), undefined, 'error'));
-  }
-  useEffect(() => {
-    if (splitNote?.deletedAt) setSplitId(null);
-  }, [splitNote?.deletedAt]);
-  const tagCounts = {
-    ...Object.fromEntries(data.tags.map((tag) => [tag, 0])),
-    ...data.tagCounts,
-  };
-  const folderTrail: Folder[] = [];
-  for (
-    let folder = data.folders.find((item) => item.id === location.folder);
-    folder && !folderTrail.includes(folder);
-    folder = data.folders.find((item) => item.id === folder?.parentId)
-  )
-    folderTrail.unshift(folder);
-  const viewTitle = location.folder
-    ? (data.folders.find((folder) => folder.id === location.folder)?.name ?? t('folders'))
-    : location.tags?.length
-      ? location.tags.map((tag) => `# ${tag}`).join(', ')
-      : t(location.view);
-  const listTab = {
-    label: viewTitle,
-    icon: location.folder
-      ? FolderIcon
-      : location.tags?.length
-        ? HashIcon
-        : viewIcons[location.view],
-    onShow: () => setEditing(false),
+    notify,
   };
   return (
     <div
       className={`workspace ${mobileNav ? 'nav-open' : ''} ${editing ? 'editing-note' : ''} ${preferences.sidebarHidden ? 'sidebar-hidden' : ''} ${compact && peek ? 'peek' : ''}`}
     >
-      <div className="skip-links">
-        <a
-          href="#note-search"
-          onClick={(event) => {
-            event.preventDefault();
-            setEditing(false);
-            setTimeout(() =>
-              document
-                .querySelector<HTMLElement>('[role="option"][tabindex="0"], #note-search')
-                ?.focus(),
-            );
-          }}
-        >
-          {t('skipToNotes')}
-        </a>
-        <a
-          href="#editor"
-          onClick={(event) => {
-            event.preventDefault();
-            if (selectedId) setEditing(true);
-            setTimeout(() =>
-              document
-                .querySelector<HTMLElement>(
-                  '.markdown-editor, .prose-editor, .empty-editor .primary',
-                )
-                ?.focus(),
-            );
-          }}
-        >
-          {t('skipToEditor')}
-        </a>
-      </div>
+      <SkipLinks
+        onShowList={() => setEditing(false)}
+        onShowEditor={() => {
+          if (selectedId) setEditing(true);
+        }}
+      />
       {mobileNav && (
         <button
           className="nav-backdrop"
@@ -988,19 +358,7 @@ function Workspace({
         location={location}
         folders={data.folders}
         noteCounts={data.noteCounts}
-        tagTree={{
-          tags: Object.keys(tagCounts),
-          counts: tagCounts,
-          colours: data.tagColours,
-          collapsed: preferences.tagsCollapsed,
-          sort: preferences.tagSort,
-          onToggle: () => onPreferences({ tagsCollapsed: !preferences.tagsCollapsed }),
-          onSort: () =>
-            onPreferences({ tagSort: preferences.tagSort === 'count' ? 'name' : 'count' }),
-          onRename: renameTag,
-          onDelete: deleteTag,
-          onColour: colourTag,
-        }}
+        tagTree={organisation.tagTree(preferences, onPreferences)}
         collapsed={preferences.collapsedFolders}
         onCollapse={(id) =>
           onPreferences({
@@ -1011,21 +369,8 @@ function Workspace({
         }
         onNavigate={navigate}
         onNew={create}
-        onSaveFolder={saveFolder}
-        onTrashFolder={(folder) => {
-          void saveFolder({ ...folder, deletedAt: new Date().toISOString() })
-            .then(() =>
-              notify(t('folderTrashed'), () => {
-                void api(`/folders/${folder.id}/restore`, okSchema, {
-                  method: 'POST',
-                  body: '{}',
-                })
-                  .then(reloadOrganisation)
-                  .catch((error: unknown) => notify(t(errorKey(error)), undefined, 'error'));
-              }),
-            )
-            .catch((error: unknown) => notify(t(errorKey(error)), undefined, 'error'));
-        }}
+        onSaveFolder={organisation.saveFolder}
+        onTrashFolder={organisation.trashFolder}
         onMoveFolder={(folder) => {
           setMobileNav(false);
           setMovingFolder(folder);
@@ -1040,30 +385,15 @@ function Workspace({
           selectedNoteId: selectedId,
           openCount,
           refreshKey: refreshCount,
-          loadNotes: loadFolderNotes,
+          loadNotes: organisation.loadFolderNotes,
           onOpenNote: (id, permanent) => void openNote(id, true, permanent ?? false),
           onNoteAction: (action, id) => {
-            if (action === 'move') {
-              setSelected(new Set([id]));
-              setBulkDialog('move');
-            } else void perform(action, id);
+            if (action === 'move') actions.organise('move', id);
+            else void perform(action, id);
           },
-          onRenameNote: (id, title) => {
-            void store
-              .open(id)
-              .then((note) => store.edit(note, { title }))
-              .catch((error: unknown) => notify(t(errorKey(error)), undefined, 'error'));
-          },
+          onRenameNote: actions.rename,
         }}
-        onReorderFolder={(id, parentId, index) =>
-          api(`/folders/${id}/move`, okSchema, {
-            method: 'POST',
-            body: JSON.stringify({ parentId, index }),
-          })
-            .then(loadOrganisation)
-            .then(refresh)
-            .catch((error: unknown) => notify(t(errorKey(error)), undefined, 'error'))
-        }
+        onReorderFolder={organisation.reorderFolder}
         onSettings={() => {
           setMobileNav(false);
           setSettings(true);
@@ -1078,21 +408,8 @@ function Workspace({
           onPreferences({ sidebarHidden: true });
         }}
         onDrop={(kind, id, folderId) => {
-          if (kind === 'note')
-            void store
-              .open(id)
-              .then((note) => store.edit(note, { folderId }))
-              .catch((error: unknown) => notify(t(errorKey(error)), undefined, 'error'));
-          if (kind === 'folder') {
-            const folder = data.folders.find((folder) => folder.id === id);
-            if (folder)
-              void api(`/folders/${id}`, folderSchema, {
-                method: 'PUT',
-                body: JSON.stringify({ ...folder, parentId: folderId }),
-              })
-                .then(reloadOrganisation)
-                .catch((error: unknown) => notify(t(errorKey(error)), undefined, 'error'));
-          }
+          if (kind === 'note') actions.moveTo(id, folderId);
+          if (kind === 'folder') organisation.dropFolder(id, folderId);
         }}
       />
       {compact && <div className="edge-reveal" aria-hidden onPointerEnter={() => setPeek(true)} />}
@@ -1109,7 +426,7 @@ function Workspace({
         </button>
       )}
       <NoteList
-        title={viewTitle}
+        title={heading.title}
         view={location.view}
         notes={visible}
         selectedId={selectedId}
@@ -1126,195 +443,67 @@ function Workspace({
               }
             : undefined
         }
-        onOpen={(id, permanent) => {
-          void openNote(id, true, permanent ?? false);
-        }}
-        onTrash={(id) => {
-          void trash(id).catch((error: unknown) => notify(t(errorKey(error)), undefined, 'error'));
-        }}
+        onOpen={(id, permanent) => void openNote(id, true, permanent ?? false)}
+        onTrash={actions.trash}
         onNew={create}
         onMenu={() => setMobileNav(true)}
         loading={loading}
         more={next !== null}
-        onMore={() => {
-          void loadMore().catch((error: unknown) => notify(t(errorKey(error)), undefined, 'error'));
-        }}
+        onMore={() => void loadMore().catch(fail)}
         selected={selected}
         onSelectAll={(ids) => setSelected(new Set(ids))}
-        onSelect={(id) =>
-          setSelected((previous) => {
-            const next = new Set(previous);
-            if (next.has(id)) next.delete(id);
-            else next.add(id);
-            return next;
-          })
-        }
-        onBulk={onBulk}
+        onSelect={actions.toggle}
+        onBulk={actions.onBulk}
         offline={snapshot.status === 'offline'}
         folders={data.folders}
-        onRestoreFolder={(id) => {
-          void api(`/folders/${id}/restore`, okSchema, { method: 'POST', body: '{}' })
-            .then(() => {
-              reloadOrganisation();
-              notify(t('folderRestored'));
-            })
-            .catch((error: unknown) => notify(t(errorKey(error)), undefined, 'error'));
-        }}
+        onRestoreFolder={organisation.restoreTrashedFolder}
         onClearTrash={() => setClearingTrash(true)}
         layout={preferences.listLayout}
         sort={preferences.sort}
         onLayout={(listLayout) => onPreferences({ listLayout })}
         onSort={(sort) => onPreferences({ sort })}
-        trail={folderTrail}
-        subfolders={
-          location.folder
-            ? data.folders.filter(
-                (folder) => folder.parentId === location.folder && !folder.deletedAt,
-              )
-            : []
-        }
+        trail={heading.trail}
+        subfolders={heading.subfolders}
         noteCounts={data.noteCounts}
         onNavigate={navigate}
-        tabStrip={<TabStrip {...tabProps} activeId={null} list={{ ...listTab, active: true }} />}
+        tabStrip={
+          <TabStrip {...tabs.tabProps} activeId={null} list={{ ...listTab, active: true }} />
+        }
       />
-      <div className={`editor-split ${splitNote ? 'split' : ''}`}>
+      <div className={`editor-split ${tabs.splitNote ? 'split' : ''}`}>
         <NotePanel
+          {...panelProps}
           note={selectedNote}
-          store={store}
-          status={snapshot.status}
-          folders={data.folders}
-          tagCounts={tagCounts}
-          preferences={preferences}
-          dark={dark}
-          onPreferences={onPreferences}
-          tabStrip={<TabStrip {...tabProps} list={{ ...listTab, active: false }} />}
-          tabsButton={<OpenTabsButton {...tabProps} />}
-          overlay={
-            wide && draggingTab ? (
-              <div
-                className="split-drop"
-                onDragOver={(event) => event.preventDefault()}
-                onDragEnter={(event) => event.currentTarget.classList.add('over')}
-                onDragLeave={(event) => event.currentTarget.classList.remove('over')}
-                onDrop={(event) => {
-                  event.preventDefault();
-                  const id = draggingTab;
-                  setDraggingTab(null);
-                  openSplit(id);
-                }}
-              >
-                {t('dropToSide')}
-              </div>
-            ) : undefined
-          }
+          tabStrip={<TabStrip {...tabs.tabProps} list={{ ...listTab, active: false }} />}
+          tabsButton={<OpenTabsButton {...tabs.tabProps} />}
+          overlay={tabs.draggingTab ? <SplitDrop onDrop={tabs.dropTab} /> : undefined}
           onBack={() => setEditing(false)}
-          onAction={(action) => {
-            void perform(action);
-          }}
-          onNew={create}
-          notify={notify}
+          onAction={(action) => void perform(action)}
         />
-        {splitNote && (
+        {tabs.splitNote && (
           <NotePanel
-            key={splitNote.id}
-            note={splitNote}
-            store={store}
-            status={snapshot.status}
-            folders={data.folders}
-            tagCounts={tagCounts}
-            preferences={preferences}
-            dark={dark}
-            onPreferences={onPreferences}
-            onBack={() => setSplitId(null)}
-            onAction={(action) => {
-              void perform(action, splitNote.id);
-            }}
-            onNew={create}
-            notify={notify}
-            onClose={() => setSplitId(null)}
+            {...panelProps}
+            key={tabs.splitNote.id}
+            note={tabs.splitNote}
+            onBack={tabs.closeSplit}
+            onAction={(action) => void perform(action, tabs.splitNote?.id)}
+            onClose={tabs.closeSplit}
           />
         )}
       </div>
-      <nav className="mobile-bottom">
-        <button
-          className={location.view === 'inbox' ? 'active' : ''}
-          aria-current={location.view === 'inbox' ? 'page' : undefined}
-          onClick={() => navigate({ view: 'inbox' })}
-        >
-          <TrayIcon />
-          {t('inbox')}
-        </button>
-        <button
-          onClick={() => {
-            setMobileNav(true);
-            requestAnimationFrame(() =>
-              document
-                .querySelector<HTMLElement>('.folder-tree [tabindex="0"], .section-label button')
-                ?.focus(),
-            );
-          }}
-        >
-          <FolderIcon />
-          {t('folders')}
-        </button>
-        <button onClick={() => setCommandsOpen(true)}>
-          <MagnifyingGlassIcon />
-          {t('search')}
-        </button>
-        <button className="mobile-capture" aria-label={t('newNote')} onClick={create}>
-          <PlusIcon />
-        </button>
-      </nav>
-      <div className="toast-region" role="status">
-        {toast && (
-          <div
-            className="toast"
-            onPointerEnter={() => setToastHeld(true)}
-            onPointerLeave={() => setToastHeld(false)}
-            onFocus={() => setToastHeld(true)}
-            onBlur={(event) => {
-              if (!event.currentTarget.contains(event.relatedTarget)) setToastHeld(false);
-            }}
-            onKeyDown={(event) => {
-              if (event.key === 'Escape') setToast(null);
-            }}
-          >
-            {toast.tone === 'error' ? (
-              <WarningCircleIcon className="toast-icon error" aria-hidden />
-            ) : (
-              <CheckCircleIcon className="toast-icon" aria-hidden />
-            )}
-            <span>{toast.message}</span>
-            {toast.undo && (
-              <button
-                onClick={() => {
-                  toast.undo?.();
-                  setToast(null);
-                }}
-              >
-                <ArrowUUpLeftIcon aria-hidden />
-                {t('undo')}
-              </button>
-            )}
-            <button className="icon-button" aria-label={t('close')} onClick={() => setToast(null)}>
-              <XIcon />
-            </button>
-          </div>
-        )}
-      </div>
-      {['syncError', 'sessionExpired', 'storageError'].includes(snapshot.status) && (
-        <div className="sync-banner" role="alert">
-          <WarningCircleIcon aria-hidden />
-          {t(snapshot.status)}
-          <button
-            onClick={() =>
-              snapshot.status === 'sessionExpired' ? onLoggedOut() : void store.sync()
-            }
-          >
-            {t(snapshot.status === 'sessionExpired' ? 'login' : 'retry')}
-          </button>
-        </div>
-      )}
+      <MobileBottomNav
+        inbox={location.view === 'inbox'}
+        onInbox={() => navigate({ view: 'inbox' })}
+        onFolders={() => setMobileNav(true)}
+        onSearch={() => setCommandsOpen(true)}
+        onNew={create}
+      />
+      <ToastRegion toast={toast} onDismiss={dismiss} />
+      <SyncBanner
+        status={snapshot.status}
+        onLogin={onLoggedOut}
+        onRetry={() => void store.sync()}
+      />
       {settings && (
         <SettingsDialog
           preferences={preferences}
@@ -1323,26 +512,25 @@ function Workspace({
           notify={notify}
           onImported={reloadOrganisation}
           onLogout={() => {
-            void store
-              .flush()
-              .then(async (saved) => {
-                if (!saved) {
-                  notify(t('pendingLogout'));
-                  return;
-                }
-                await api('/auth/logout', okSchema, { method: 'POST', body: '{}' });
-                await store.erase();
-                localStorage.removeItem(bootstrapKey);
-                onLoggedOut();
-              })
-              .catch((error: unknown) => notify(t(errorKey(error)), undefined, 'error'));
+            void signOut(store)
+              .then((done) => (done ? onLoggedOut() : notify(t('pendingLogout'))))
+              .catch(fail);
           }}
         />
       )}
       {commandsOpen && (
         <CommandPalette
-          items={switcherItems()}
-          search={searchNotes}
+          items={switcherItems({
+            t,
+            notes: snapshot.notes.values(),
+            recentNotes: preferences.recentNotes,
+            folders: data.folders,
+            tags: data.tags,
+            commands,
+            openNote: (id) => void openNote(id),
+            navigate,
+          })}
+          search={search}
           onClose={() => setCommandsOpen(false)}
         />
       )}
@@ -1351,96 +539,42 @@ function Workspace({
           folder={movingFolder}
           folders={data.folders}
           onClose={() => setMovingFolder(null)}
-          onMove={saveFolder}
+          onMove={organisation.saveFolder}
         />
       )}
-      {shared !== null && (
-        <Dialog title={t('sharedTitle')} onClose={() => setShared(null)}>
-          <div className="revision-preview">
-            <pre>{shared}</pre>
-          </div>
-          <div className="dialog-actions">
-            <button data-dialog-close>{t('cancel')}</button>
-            <button
-              data-autofocus
-              className="primary"
-              onClick={() => {
-                const note = store.create({ content: shared });
-                setShared(null);
-                historyMode.current = 'push';
-                setSelectedId(note.id);
-                setEditing(true);
-              }}
-            >
-              {t('sharedCreate')}
-            </button>
-          </div>
-        </Dialog>
-      )}
-      {deleting && selectedNote && (
-        <DeleteForeverDialog
-          onCancel={() => setDeleting(false)}
-          onConfirm={() => {
-            void store
-              .flushOrThrow()
-              .then(async () => {
-                const note = store.getSnapshot().notes.get(selectedNote.id);
-                if (!note) return;
-                await api(`/notes/${note.id}`, okSchema, {
-                  method: 'DELETE',
-                  body: JSON.stringify({ confirmation: 'DELETE', version: note.version }),
-                });
-                await store.remove(note.id);
-                setSelectedId(null);
-                setDeleting(false);
-                setEditing(false);
-                refresh();
-              })
-              .catch((error: unknown) => notify(t(errorKey(error)), undefined, 'error'));
-          }}
-        />
-      )}
-      {clearingTrash && (
-        <DeleteForeverDialog
-          title={t('clearTrashTitle')}
-          body={t('clearTrashBody')}
-          confirmLabel={t('clearTrash')}
-          onCancel={() => setClearingTrash(false)}
-          onConfirm={() => {
-            void store
-              .flushOrThrow()
-              .then(async () => {
-                const result = await api('/trash', z.object({ ids: z.array(z.string().uuid()) }), {
-                  method: 'DELETE',
-                  body: JSON.stringify({ confirmation: 'DELETE' }),
-                });
-                setClearingTrash(false);
-                for (const id of result.ids) await store.remove(id);
-                if (selectedId && result.ids.includes(selectedId)) {
-                  setSelectedId(null);
-                  setEditing(false);
-                }
-                setSelected(new Set());
-                reset();
-                reloadOrganisation();
-                refresh();
-                notify(t('trashCleared'));
-              })
-              .catch((error: unknown) => notify(t(errorKey(error)), undefined, 'error'));
-          }}
-        />
-      )}
-      {bulkDialog && (
+      <WorkspaceDialogs
+        store={store}
+        notify={notify}
+        shared={shared}
+        onSharedClose={() => setShared(null)}
+        onSharedCreate={(content) => {
+          setShared(null);
+          opening.showNote(store.create({ content }).id);
+        }}
+        deleting={actions.deleting ? selectedNote : null}
+        onDeleteCancel={() => actions.setDeleting(false)}
+        onDeleted={() => {
+          actions.setDeleting(false);
+          closeNote();
+          refresh();
+        }}
+        clearingTrash={clearingTrash}
+        onClearCancel={() => setClearingTrash(false)}
+        onCleared={(ids) => {
+          if (selectedId && ids.includes(selectedId)) closeNote();
+          setSelected(new Set());
+          reset();
+          reloadOrganisation();
+          refresh();
+        }}
+      />
+      {actions.bulkDialog && (
         <BulkDialog
-          kind={bulkDialog}
+          kind={actions.bulkDialog}
           folders={data.folders}
           tags={data.tags}
-          onClose={() => setBulkDialog(null)}
-          onSubmit={(fields) => {
-            void bulk(fields).catch((error: unknown) =>
-              notify(t(errorKey(error)), undefined, 'error'),
-            );
-          }}
+          onClose={() => actions.setBulkDialog(null)}
+          onSubmit={actions.bulk}
         />
       )}
       {shortcuts && (

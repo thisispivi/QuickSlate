@@ -1,0 +1,229 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import type { Dispatch, SetStateAction } from 'react';
+import type { z } from 'zod';
+import {
+  bootstrapSchema,
+  folderSchema,
+  listSchema,
+  tagChangeSchema,
+  tagRemovalSchema,
+} from '../../shared/contracts';
+import type { Folder, Preferences, TagColour } from '../../shared/contracts';
+import { hasTag } from '../../shared/inline-tags';
+import { errorKey, useI18n } from '../../i18n/context';
+import { api, okSchema } from '../sync/api';
+import type { DraftStore } from '../sync/draft-store';
+import type { Notify } from '../../components/toast';
+import type { Location } from './sidebar';
+
+export const bootstrapKey = 'quickslate-bootstrap';
+
+type Bootstrap = z.infer<typeof bootstrapSchema>;
+
+/** The bootstrap saved by the last successful load; an unreadable entry is removed. */
+export function loadCachedBootstrap(): Bootstrap | null {
+  try {
+    return bootstrapSchema.parse(
+      JSON.parse(localStorage.getItem(bootstrapKey) ?? 'null') as unknown,
+    );
+  } catch {
+    localStorage.removeItem(bootstrapKey);
+    return null;
+  }
+}
+
+/**
+ * Folders, tags and counts from the bootstrap, the folder-tree note cache, and the folder and
+ * tag actions that change them. Every change reloads the bootstrap and refreshes the list.
+ */
+export function useOrganisation({
+  initial,
+  store,
+  notify,
+  refresh,
+  location,
+  setLocation,
+  saved,
+}: {
+  initial: Bootstrap;
+  store: DraftStore;
+  notify: Notify;
+  refresh: () => void;
+  location: Location;
+  setLocation: Dispatch<SetStateAction<Location>>;
+  saved: boolean;
+}) {
+  const { t } = useI18n();
+  const [data, setData] = useState(initial);
+  const refreshRef = useRef(refresh);
+  refreshRef.current = refresh;
+  const fail = (error: unknown) => notify(t(errorKey(error)), undefined, 'error');
+
+  const loadOrganisation = useCallback(
+    () =>
+      api('/bootstrap', bootstrapSchema).then((value) => {
+        setData(value);
+        localStorage.setItem(bootstrapKey, JSON.stringify(value));
+      }),
+    [],
+  );
+  const saveFolder = useCallback(
+    (folder: Folder) =>
+      api(`/folders/${folder.id}`, folderSchema, { method: 'PUT', body: JSON.stringify(folder) })
+        .then(loadOrganisation)
+        .then(() => refreshRef.current()),
+    [loadOrganisation],
+  );
+  const loadFolderNotes = useCallback(
+    async (folderId: string | null, offset: number) => {
+      const key = `tree:${folderId ?? 'inbox'}`;
+      const scope: Record<string, string> = folderId
+        ? { view: 'all', folder: folderId }
+        : { view: 'inbox' };
+      try {
+        const result = await api(
+          `/notes?${new URLSearchParams({ ...scope, sort: 'name', offset: String(offset) })}`,
+          listSchema,
+        );
+        if (!offset) void store.setMetadata(key, result);
+        return result;
+      } catch (error) {
+        const cached = listSchema.safeParse(offset ? null : await store.metadata(key));
+        if (cached.success) return cached.data;
+        throw error;
+      }
+    },
+    [store],
+  );
+  useEffect(() => {
+    if (saved) void loadOrganisation().catch(() => undefined);
+  }, [saved, loadOrganisation]);
+  const reloadOrganisation = useCallback(() => {
+    void loadOrganisation()
+      .then(() => refreshRef.current())
+      .catch(() => undefined);
+  }, [loadOrganisation]);
+  const afterTagChange = async (ids: string[]) => {
+    await Promise.all(ids.map((id) => store.refresh(id)));
+    await loadOrganisation().catch(() => undefined);
+    refresh();
+  };
+  const renameTag = async (name: string, replacement: string) => {
+    await store.flush();
+    try {
+      const result = await api('/tags', tagChangeSchema, {
+        method: 'PATCH',
+        body: JSON.stringify({ name, replacement }),
+      });
+      await afterTagChange(result.ids);
+      if (location.tags)
+        setLocation({
+          ...location,
+          tags: location.tags.map((tag) =>
+            hasTag([tag], name) ? `${replacement}${tag.slice(name.length)}` : tag,
+          ),
+        });
+      notify(t('tagRenamed_other', { count: result.ids.length }));
+    } catch (error) {
+      fail(error);
+      throw error;
+    }
+  };
+  const deleteTag = (name: string) => {
+    void (async () => {
+      await store.flush();
+      const removed = await api('/tags', tagRemovalSchema, {
+        method: 'DELETE',
+        body: JSON.stringify({ name }),
+      });
+      await afterTagChange(removed.notes.map((note) => note.id));
+      if (location.tags?.includes(name))
+        setLocation({ ...location, tags: location.tags.filter((tag) => tag !== name) });
+      notify(t('tagDeleted', { name }), () => {
+        void api('/tags/restore', tagChangeSchema, {
+          method: 'POST',
+          body: JSON.stringify(removed),
+        })
+          .then((result) => afterTagChange(result.ids))
+          .catch(fail);
+      });
+    })().catch(fail);
+  };
+  const colourTag = (name: string, colour: TagColour | null) => {
+    void api('/tags/colour', okSchema, { method: 'PUT', body: JSON.stringify({ name, colour }) })
+      .then(reloadOrganisation)
+      .catch(fail);
+  };
+  const restoreFolder = (id: string) =>
+    api(`/folders/${id}/restore`, okSchema, { method: 'POST', body: '{}' });
+  const trashFolder = (folder: Folder) => {
+    void saveFolder({ ...folder, deletedAt: new Date().toISOString() })
+      .then(() =>
+        notify(t('folderTrashed'), () => {
+          void restoreFolder(folder.id).then(reloadOrganisation).catch(fail);
+        }),
+      )
+      .catch(fail);
+  };
+  const restoreTrashedFolder = (id: string) => {
+    void restoreFolder(id)
+      .then(() => {
+        reloadOrganisation();
+        notify(t('folderRestored'));
+      })
+      .catch(fail);
+  };
+  const reorderFolder = (id: string, parentId: string | null, index: number) =>
+    api(`/folders/${id}/move`, okSchema, {
+      method: 'POST',
+      body: JSON.stringify({ parentId, index }),
+    })
+      .then(loadOrganisation)
+      .then(() => refreshRef.current())
+      .catch(fail);
+  const dropFolder = (id: string, parentId: string | null) => {
+    const folder = data.folders.find((folder) => folder.id === id);
+    if (folder)
+      void api(`/folders/${id}`, folderSchema, {
+        method: 'PUT',
+        body: JSON.stringify({ ...folder, parentId }),
+      })
+        .then(reloadOrganisation)
+        .catch(fail);
+  };
+  const tagCounts = {
+    ...Object.fromEntries(data.tags.map((tag) => [tag, 0])),
+    ...data.tagCounts,
+  };
+  const tagTree = (
+    preferences: Preferences,
+    onPreferences: (changes: Partial<Preferences>) => void,
+  ) => ({
+    tags: Object.keys(tagCounts),
+    counts: tagCounts,
+    colours: data.tagColours,
+    collapsed: preferences.tagsCollapsed,
+    sort: preferences.tagSort,
+    onToggle: () => onPreferences({ tagsCollapsed: !preferences.tagsCollapsed }),
+    onSort: () => onPreferences({ tagSort: preferences.tagSort === 'count' ? 'name' : 'count' }),
+    onRename: renameTag,
+    onDelete: deleteTag,
+    onColour: colourTag,
+  });
+  return {
+    data,
+    tagCounts,
+    tagTree,
+    loadOrganisation,
+    reloadOrganisation,
+    saveFolder,
+    loadFolderNotes,
+    renameTag,
+    deleteTag,
+    colourTag,
+    trashFolder,
+    restoreTrashedFolder,
+    reorderFolder,
+    dropFolder,
+  };
+}
