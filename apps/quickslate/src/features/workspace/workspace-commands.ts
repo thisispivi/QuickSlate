@@ -16,10 +16,10 @@ import type { Folder, Note, Preferences } from '../../shared/contracts';
 import type { translator } from '../../i18n/context';
 import type { NoteAction } from '../editor/note-panel';
 import { api } from '../sync/api';
-import { viewIcons } from './sidebar';
-import type { Location } from './sidebar';
-import { folderPath } from './switcher';
-import type { SwitcherItem } from './switcher';
+import { viewIcons } from '../notes/sidebar';
+import type { NoteLocation } from '../notes/note-location';
+import { folderPath } from '../notes/switcher';
+import type { SwitcherItem } from '../notes/switcher';
 
 type Translate = ReturnType<typeof translator>;
 export type Command = Omit<SwitcherItem, 'kind'>;
@@ -133,7 +133,7 @@ export function switcherItems({
   tags: string[];
   commands: Command[];
   openNote: (id: string) => void;
-  navigate: (location: Location) => void;
+  navigate: (location: NoteLocation) => void;
 }): SwitcherItem[] {
   const notes = [...all].filter((note) => !note.deletedAt && !note.archivedAt);
   const noteItem = (note: Note, kind: 'recent' | 'note'): SwitcherItem => ({

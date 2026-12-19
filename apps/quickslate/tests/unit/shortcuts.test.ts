@@ -4,7 +4,7 @@ import {
   conflictOf,
   resolveBindings,
   shortcutProblem,
-} from '../../src/features/notes/shortcuts';
+} from '../../src/features/workspace/shortcuts';
 
 const press = (key: string, code: string, modifiers: Partial<KeyboardEvent> = {}) => ({
   key,

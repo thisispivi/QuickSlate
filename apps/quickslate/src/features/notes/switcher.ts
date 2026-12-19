@@ -1,6 +1,6 @@
 import type { ComponentType } from 'react';
 import type { Folder } from '../../shared/contracts';
-import type { ShortcutId } from './shortcuts';
+import type { ShortcutId } from '../workspace/shortcuts';
 
 export type SwitcherKind = 'recent' | 'note' | 'folder' | 'tag' | 'view' | 'action';
 

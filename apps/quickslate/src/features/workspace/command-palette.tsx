@@ -14,8 +14,8 @@ import { ResultStatus } from '../../components/result-status';
 import { useI18n } from '../../i18n/context';
 import type { MessageKey } from '../../i18n/messages';
 import { Shortcut } from './shortcut';
-import { rankItems, snippet } from './switcher';
-import type { SwitcherItem, SwitcherKind } from './switcher';
+import { rankItems, snippet } from '../notes/switcher';
+import type { SwitcherItem, SwitcherKind } from '../notes/switcher';
 
 const groups: Record<SwitcherKind, { label: MessageKey; Icon: typeof FileTextIcon }> = {
   recent: { label: 'recentNotes', Icon: ClockCounterClockwiseIcon },

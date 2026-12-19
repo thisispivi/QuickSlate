@@ -1,6 +1,6 @@
 import { summarise } from '../../shared/contracts';
 import type { Folder, Note, NoteSort, NoteSummary } from '../../shared/contracts';
-import type { Location } from './sidebar';
+import type { NoteLocation } from './note-location';
 import { hasTag } from '../../shared/inline-tags';
 
 /**
@@ -30,7 +30,7 @@ function descendants(folderId: string, folders: Folder[]) {
 }
 
 function belongsTo(
-  location: Location,
+  location: NoteLocation,
   query: string,
   scoped: boolean,
   folders: Folder[],
@@ -67,7 +67,7 @@ function belongsTo(
 export function visibleNotes(
   rows: NoteSummary[],
   drafts: Iterable<Note>,
-  location: Location,
+  location: NoteLocation,
   query: string,
   folders: Folder[],
   scoped = false,

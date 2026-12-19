@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { Location } from './sidebar';
+import type { NoteLocation } from './note-location';
 import { limits } from '../../shared/contracts';
 
 const urlSchema = z.object({
@@ -10,7 +10,7 @@ const urlSchema = z.object({
 });
 
 /** Reads the view, folder, tags and open note from a query string, ignoring invalid values. */
-export function readUrl(search: string): { location: Location; note: string | null } {
+export function readUrl(search: string): { location: NoteLocation; note: string | null } {
   const params = new URLSearchParams(search);
   const { view, folder, tags, note } = urlSchema.parse({
     view: params.get('view') ?? (params.has('folder') || params.has('tag') ? 'all' : undefined),
@@ -18,7 +18,7 @@ export function readUrl(search: string): { location: Location; note: string | nu
     tags: params.getAll('tag'),
     note: params.get('note') ?? undefined,
   });
-  const location: Location = {
+  const location: NoteLocation = {
     view: folder ? 'all' : view,
     ...(folder && { folder }),
     ...(tags.length && { tags }),
@@ -26,7 +26,7 @@ export function readUrl(search: string): { location: Location; note: string | nu
   return { location, note: note ?? null };
 }
 
-export function urlFor(location: Location, note: string | null): string {
+export function urlFor(location: NoteLocation, note: string | null): string {
   const params = new URLSearchParams();
   if (location.folder) params.set('folder', location.folder);
   for (const tag of location.tags ?? []) params.append('tag', tag);

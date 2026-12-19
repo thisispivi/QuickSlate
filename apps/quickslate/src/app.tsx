@@ -18,18 +18,18 @@ import { Login } from './features/auth/login';
 import { ConnectionScreen } from './features/auth/connection-screen';
 import { Sidebar } from './features/notes/sidebar';
 import { SidebarResizer } from './features/notes/sidebar-resizer';
-import type { Location } from './features/notes/sidebar';
+import type { NoteLocation } from './features/notes/note-location';
 import { NoteList } from './features/notes/note-list';
 import { MoveFolderDialog } from './features/notes/organisation-dialogs';
 import { NotePanel } from './features/editor/note-panel';
 import { SettingsDialog } from './features/settings/settings-dialog';
 import { usePreferences } from './features/settings/use-preferences';
 import type { PreferenceChange } from './features/settings/use-preferences';
-import { CommandPalette } from './features/notes/command-palette';
+import { CommandPalette } from './features/workspace/command-palette';
 import { BulkDialog } from './features/notes/bulk-dialog';
-import { ShortcutsDialog } from './features/notes/shortcuts-dialog';
-import { useGlobalShortcuts } from './features/notes/use-global-shortcuts';
-import { ShortcutContext, resolveBindings } from './features/notes/shortcuts';
+import { ShortcutsDialog } from './features/workspace/shortcuts-dialog';
+import { useGlobalShortcuts } from './features/workspace/use-global-shortcuts';
+import { ShortcutContext, resolveBindings } from './features/workspace/shortcuts';
 import { useNoteList } from './features/notes/use-note-list';
 import { visibleNotes } from './features/notes/visible-notes';
 import { Tooltip } from './components/tooltip';
@@ -46,11 +46,15 @@ import {
   useOrganisation,
 } from './features/notes/use-organisation';
 import { useNoteActions } from './features/notes/use-note-actions';
-import { useDrawer } from './features/notes/use-drawer';
-import { useStartup, useUrlSync } from './features/notes/use-url-sync';
-import { searchNotes, switcherItems, workspaceCommands } from './features/notes/workspace-commands';
-import { WorkspaceDialogs } from './features/notes/workspace-dialogs';
-import { MobileBottomNav, SkipLinks, SyncBanner } from './features/notes/workspace-chrome';
+import { useDrawer } from './features/workspace/use-drawer';
+import { useStartup, useUrlSync } from './features/workspace/use-url-sync';
+import {
+  searchNotes,
+  switcherItems,
+  workspaceCommands,
+} from './features/workspace/workspace-commands';
+import { WorkspaceDialogs } from './features/workspace/workspace-dialogs';
+import { MobileBottomNav, SkipLinks, SyncBanner } from './features/workspace/workspace-chrome';
 
 type Bootstrap = z.infer<typeof bootstrapSchema>;
 
@@ -139,7 +143,7 @@ function Workspace({
   const [store] = useState(() => createDraftStore(initial.user.id));
   const snapshot = useSyncExternalStore(store.subscribe, store.getSnapshot);
   const [ready, setReady] = useState(false);
-  const [location, setLocation] = useState<Location>({ view: 'inbox' });
+  const [location, setLocation] = useState<NoteLocation>({ view: 'inbox' });
   const [query, setQuery] = useState('');
   const [scopedTo, setScopedTo] = useState<string | null>(null);
   const [settings, setSettings] = useState(false);
@@ -213,7 +217,7 @@ function Workspace({
     setSelected(new Set());
   }, []);
   const navigate = useCallback(
-    (value: Location) => {
+    (value: NoteLocation) => {
       historyMode.current = 'push';
       setLocation(value);
       setQuery('');

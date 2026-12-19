@@ -1,4 +1,4 @@
-import { Shortcut } from '../notes/shortcut';
+import { Shortcut } from '../workspace/shortcut';
 import {
   lazy,
   Suspense,

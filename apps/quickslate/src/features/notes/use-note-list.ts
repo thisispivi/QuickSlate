@@ -2,10 +2,10 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { listSchema } from '../../shared/contracts';
 import type { NoteSummary, Preferences } from '../../shared/contracts';
 import { api } from '../sync/api';
-import type { Location } from './sidebar';
+import type { NoteLocation } from './note-location';
 
 interface ListScope {
-  location: Location;
+  location: NoteLocation;
   query: string;
   scoped: boolean;
   sort: Preferences['sort'];

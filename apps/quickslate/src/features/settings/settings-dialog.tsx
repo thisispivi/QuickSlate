@@ -19,7 +19,7 @@ import italy from 'circle-flags/flags/it.svg';
 import { Dialog } from '../../components/dialog';
 import { LoadError } from '../../components/load-error';
 import { Select } from '../../components/select';
-import { ShortcutEditor } from '../notes/shortcut-editor';
+import { ShortcutEditor } from '../workspace/shortcut-editor';
 import { deviceName } from './device-name';
 import { AboutProject } from './about-project';
 import type { BackupStatus, DeviceSession, Preferences } from '../../shared/contracts';

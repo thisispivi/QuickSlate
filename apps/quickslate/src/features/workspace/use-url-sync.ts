@@ -4,8 +4,8 @@ import { z } from 'zod';
 import { useI18n } from '../../i18n/context';
 import type { DraftStore } from '../sync/draft-store';
 import type { Notify } from '../../components/toast';
-import type { Location } from './sidebar';
-import { readUrl, urlFor } from './url-state';
+import type { NoteLocation } from '../notes/note-location';
+import { readUrl, urlFor } from '../notes/url-state';
 
 /**
  * Writes the location and open note to the address bar, pushing a history entry when
@@ -19,10 +19,10 @@ export function useUrlSync({
   onPopState,
 }: {
   ready: boolean;
-  location: Location;
+  location: NoteLocation;
   selectedId: string | null;
   historyMode: RefObject<'push' | 'replace'>;
-  onPopState: (location: Location, note: string | null) => void;
+  onPopState: (location: NoteLocation, note: string | null) => void;
 }) {
   const popState = useRef(onPopState);
   popState.current = onPopState;
@@ -65,7 +65,7 @@ export function useStartup({
   notify: Notify;
   onReady: () => void;
   onShared: (content: string) => void;
-  onLocation: (location: Location) => void;
+  onLocation: (location: NoteLocation) => void;
 }) {
   const { t } = useI18n();
   const startup = useRef({ lastNote, openNote, notify, t, onReady, onShared, onLocation });

@@ -26,7 +26,7 @@ import { useI18n, errorKey } from '../../i18n/context';
 import { moveFocus } from '../../components/roving';
 import { ContextMenu } from '../../components/context-menu';
 import type { MenuItem } from '../../components/context-menu';
-import type { Location } from './sidebar';
+import type { NoteLocation } from './note-location';
 
 type Zone = 'before' | 'inside' | 'after';
 type Editing =
@@ -91,9 +91,9 @@ export function FolderTree({
   folders: Folder[];
   noteCounts: Record<string, number>;
   collapsed: string[];
-  location: Location;
+  location: NoteLocation;
   onCollapse: (id: string) => void;
-  onNavigate: (location: Location) => void;
+  onNavigate: (location: NoteLocation) => void;
   onSave: (folder: Folder) => Promise<void>;
   onTrash: (folder: Folder) => void;
   onMove: (folder: Folder) => void;

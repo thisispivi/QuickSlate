@@ -5,7 +5,7 @@ import { api, okSchema } from '../sync/api';
 import type { DraftStore } from '../sync/draft-store';
 import type { Notify } from '../../components/toast';
 import { Dialog } from '../../components/dialog';
-import { DeleteForeverDialog } from './delete-forever-dialog';
+import { DeleteForeverDialog } from '../notes/delete-forever-dialog';
 
 /**
  * The confirmations that permanently delete (one note, or all of Trash) after flushing every
