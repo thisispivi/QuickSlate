@@ -2006,6 +2006,7 @@ test('narrow screens reach every toolbar button, and the palette and folder head
     expect(fits).toBe(true);
   }
   await page.setViewportSize({ width: 1280, height: 844 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.keyboard.press('Control+k');
   const input = page.getByRole('dialog').getByRole('combobox');
   const before = (await input.boundingBox())?.y;
