@@ -316,3 +316,22 @@ export function OpenTabsButton(props: TabStripProps) {
     </>
   );
 }
+
+/** Shown over the editor while a tab is dragged at wide widths; dropping opens it to the side. */
+export function SplitDrop({ onDrop }: { onDrop: () => void }) {
+  const { t } = useI18n();
+  return (
+    <div
+      className="split-drop"
+      onDragOver={(event) => event.preventDefault()}
+      onDragEnter={(event) => event.currentTarget.classList.add('over')}
+      onDragLeave={(event) => event.currentTarget.classList.remove('over')}
+      onDrop={(event) => {
+        event.preventDefault();
+        onDrop();
+      }}
+    >
+      {t('dropToSide')}
+    </div>
+  );
+}
