@@ -23,6 +23,10 @@ export const en = {
   syncError: 'Could not sync. Your changes are on this device.',
   sessionExpired: 'Session expired. Sign in to sync your drafts.',
   storageError: 'Device storage is full or unavailable. Keep this page open and export your note.',
+  storageUnreadable:
+    'Some changes saved on this device could not be read, so they were not synced. They stay in this browser’s storage.',
+  noteRejected:
+    'The server refused this note, so it is saved on this device only. Copy or export it to keep it safe.',
   untitled: 'Untitled note',
   titlePlaceholder: 'Give it a title, if you like',
   editorPlaceholder: 'Start writing. Everything is saved as you go.',
@@ -141,6 +145,7 @@ export const en = {
   tagKeys:
     'Arrow keys move between tags. Ctrl Enter adds or removes the tag filter, F2 renames, Delete deletes, Shift F10 opens actions.',
   notes_other: '{count} notes',
+  notesMore: '{count}+ notes',
   words_one: '{count} word',
   words_other: '{count} words',
   edited: 'Edited {date}',
@@ -357,6 +362,8 @@ export const en = {
   error_unauthorised: 'Sign in to continue.',
   error_notFound: 'This item is no longer available.',
   error_server: 'The server could not complete the request. Please try again.',
+  error_timeout: 'The server took too long to answer. Please try again.',
+  error_network: 'Could not reach the server. Check your connection and try again.',
   error_rateLimit: 'Too many attempts. Please try again later.',
   error_folderMissing: 'That folder is no longer available.',
   error_folderCycle: 'A folder cannot be moved inside itself.',
@@ -398,6 +405,10 @@ export const it: Record<MessageKey, string> = {
   sessionExpired: 'Sessione scaduta. Accedi per sincronizzare le bozze.',
   storageError:
     'Memoria locale piena o non disponibile. Tieni aperta la pagina ed esporta la nota.',
+  storageUnreadable:
+    'Alcune modifiche salvate su questo dispositivo non sono leggibili e non sono state sincronizzate. Restano nella memoria di questo browser.',
+  noteRejected:
+    'Il server ha rifiutato questa nota, quindi è salvata solo su questo dispositivo. Copiala o esportala per non perderla.',
   untitled: 'Nota senza titolo',
   titlePlaceholder: 'Aggiungi un titolo, se vuoi',
   editorPlaceholder: 'Inizia a scrivere. Ogni modifica viene salvata.',
@@ -469,6 +480,7 @@ export const it: Record<MessageKey, string> = {
   tagKeys:
     'Le frecce spostano tra i tag. Ctrl Invio aggiunge o toglie il filtro del tag, F2 rinomina, Canc elimina, Maiusc F10 apre le azioni.',
   notes_other: '{count} note',
+  notesMore: '{count}+ note',
   words_one: '{count} parola',
   words_other: '{count} parole',
   edited: 'Modificato il {date}',
@@ -734,6 +746,8 @@ export const it: Record<MessageKey, string> = {
   error_unauthorised: 'Accedi per continuare.',
   error_notFound: 'Questo elemento non è più disponibile.',
   error_server: 'Il server non ha completato la richiesta. Riprova.',
+  error_timeout: 'Il server ha impiegato troppo tempo a rispondere. Riprova.',
+  error_network: 'Impossibile raggiungere il server. Controlla la connessione e riprova.',
   error_rateLimit: 'Troppi tentativi. Riprova più tardi.',
   error_folderMissing: 'Questa cartella non è più disponibile.',
   error_folderCycle: 'Una cartella non può essere spostata dentro sé stessa.',

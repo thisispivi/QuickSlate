@@ -43,22 +43,40 @@ export function useNoteList({
   const [refreshCount, setRefreshCount] = useState(0);
   const refresh = useCallback(() => setRefreshCount((value) => value + 1), []);
   const reset = useCallback(() => {
+    loaded.current = 0;
     setRows([]);
     setNext(null);
   }, []);
   const listed = useRef('');
+  const loaded = useRef(0);
   useEffect(() => {
     if (!ready) return;
     let cancelled = false;
-    const params = listParams({ location, query, scoped, sort });
+    const scope = { location, query, scoped, sort };
+    const params = listParams(scope);
     const changed = listed.current !== String(params);
     listed.current = String(params);
     if (changed) setLoading(true);
+    const wanted = changed ? 0 : loaded.current;
+    const load = async () => {
+      const notes: NoteSummary[] = [];
+      let offset: number | null = 0;
+      do {
+        const result: { notes: NoteSummary[]; next: number | null } = await api(
+          `/notes?${listParams(scope, offset)}`,
+          listSchema,
+        );
+        notes.push(...result.notes);
+        offset = result.next;
+      } while (offset !== null && notes.length < wanted);
+      return { notes, next: offset };
+    };
     const timeout = setTimeout(
       () => {
-        void api(`/notes?${params}`, listSchema)
+        void load()
           .then((result) => {
             if (!cancelled) {
+              loaded.current = result.notes.length;
               setRows(result.notes);
               setNext(result.next);
             }
@@ -95,7 +113,10 @@ export function useNoteList({
       `/notes?${listParams({ location, query, scoped, sort }, next ?? 0)}`,
       listSchema,
     );
-    setRows((previous) => [...previous, ...result.notes]);
+    setRows((previous) => {
+      loaded.current = previous.length + result.notes.length;
+      return [...previous, ...result.notes];
+    });
     setNext(result.next);
   };
   return { rows, next, loading, refreshCount, refresh, reset, loadMore };

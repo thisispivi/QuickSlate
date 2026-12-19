@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { blankNote, summarise } from '../../src/shared/contracts';
 import type { Note } from '../../src/shared/contracts';
-import { visibleNotes } from '../../src/features/notes/visible-notes';
+import { sortName, visibleNotes } from '../../src/features/notes/visible-notes';
 
 function note(fields: Partial<Note>): Note {
   return { ...blankNote(), ...fields };
@@ -102,5 +102,24 @@ describe('visibleNotes', () => {
     expect(ids(visibleNotes(rows, [], { view: 'all' }, 'is:archived plan', folders))).toEqual(
       ids([archived]),
     );
+  });
+
+  it('names untitled notes like the server and breaks ties by id', () => {
+    const summary = (content: string, title = '') => summarise(note({ title, content }));
+    expect(sortName(summary('intro\n# Heading'))).toBe('intro\n# heading');
+    expect(sortName(summary('- [ ] list item'))).toBe('[ ] list item');
+    expect(sortName(summary('> quoted'))).toBe('quoted');
+    expect(sortName(summary('ignored', '  Title '))).toBe('title');
+    const [a, b] = [note({ id: 'a', content: 'same' }), note({ id: 'b', content: 'same' })];
+    const ids = visibleNotes(
+      [summarise(b), summarise(a)],
+      [],
+      { view: 'all' },
+      '',
+      [],
+      false,
+      'name',
+    ).map((row) => row.id);
+    expect(ids).toEqual(['a', 'b']);
   });
 });

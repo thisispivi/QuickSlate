@@ -1,14 +1,19 @@
-import { noteTitle, summarise } from '../../shared/contracts';
+import { summarise } from '../../shared/contracts';
 import type { Folder, Note, NoteSort, NoteSummary } from '../../shared/contracts';
 import type { Location } from './sidebar';
 import { hasTag } from '../../shared/inline-tags';
 
-const nameOf = (note: NoteSummary) =>
-  noteTitle({ ...note, content: note.excerpt }, '').toLocaleLowerCase();
+/**
+ * The name the list sorts by, the same rule as the server's `sort=name`: the trimmed title,
+ * otherwise the first 200 characters of the content without leading `#`, `>`, `*`, `-` and
+ * whitespace, compared case-insensitively, with the note id breaking ties.
+ */
+export const sortName = (note: Pick<NoteSummary, 'title' | 'excerpt'>) =>
+  (note.title.trim() || note.excerpt.slice(0, 200).replace(/^[#>*\s-]+/, '')).toLowerCase();
 const comparators: Record<NoteSort, (a: NoteSummary, b: NoteSummary) => number> = {
   modified: (a, b) => b.updatedAt.localeCompare(a.updatedAt),
   created: (a, b) => b.createdAt.localeCompare(a.createdAt),
-  name: (a, b) => nameOf(a).localeCompare(nameOf(b)),
+  name: (a, b) => sortName(a).localeCompare(sortName(b)) || a.id.localeCompare(b.id),
 };
 
 function descendants(folderId: string, folders: Folder[]) {

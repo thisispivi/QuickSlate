@@ -2,6 +2,7 @@ import { test, expect } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import type { Cookie, Locator, Page, Route } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
+import { blankNote } from '../../src/shared/contracts';
 
 const username = process.env.E2E_USERNAME ?? 'verification';
 const password = process.env.E2E_PASSWORD ?? 'verification-password-only';
@@ -1968,4 +1969,48 @@ test('a corrupt cached bootstrap shows Retry and stale list caches are cleared',
   await page.unroute('**/api/bootstrap');
   await page.getByRole('button', { name: 'Retry', exact: true }).click();
   await expect(page.locator('.workspace')).toBeVisible();
+});
+
+test('a link to a list opens the list, and Load more survives the background refresh', async ({
+  page,
+}) => {
+  await page.clock.install();
+  await login(page);
+  await newMarkdownNote(page, `Last opened ${Date.now()}`, 'Reopens only from a bare address.');
+  await page.goto('/?view=trash');
+  await expect(page.locator('.note-list-panel')).toBeVisible();
+  expect(new URL(page.url()).searchParams.has('note')).toBe(false);
+  await page.goto('/');
+  await expect(page.getByRole('textbox', { name: 'Markdown', exact: true })).toHaveValue(
+    'Reopens only from a bare address.',
+  );
+  const headers = { Origin: new URL(page.url()).origin, 'X-QuickSlate': '1' };
+  const folder = (await (
+    await page.request.post('/api/folders', { headers, data: { name: `Many ${Date.now()}` } })
+  ).json()) as { id: string };
+  for (let index = 0; index < 55; index += 1) {
+    const id = crypto.randomUUID();
+    const response = await page.request.put(`/api/notes/${id}`, {
+      headers,
+      data: {
+        ...blankNote(),
+        id,
+        title: `Bulk ${String(index).padStart(2, '0')}`,
+        folderId: folder.id,
+        baseVersion: 0,
+        mutationId: crypto.randomUUID(),
+      },
+    });
+    expect(response.ok()).toBe(true);
+  }
+  await page.goto(`/?folder=${folder.id}`);
+  const rows = page.locator('.note-list-panel').getByRole('option');
+  await expect(rows).toHaveCount(50);
+  await expect(page.locator('.list-caption')).toContainText('55 notes');
+  await page.getByRole('button', { name: 'Load more', exact: true }).click();
+  await expect(rows).toHaveCount(55);
+  const refreshed = page.waitForResponse((response) => response.url().includes('/api/notes?'));
+  await page.clock.fastForward(21_000);
+  await refreshed;
+  await expect(rows).toHaveCount(55);
 });
