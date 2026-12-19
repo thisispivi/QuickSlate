@@ -44,6 +44,7 @@ To use another port, change both `QUICKSLATE_PORT` and the port in `APP_URL`. Fo
 | `BACKUP_RETENTION_DAYS` | Completed backup retention                                   | `14`                                      |
 | `TRUST_PROXY`           | Comma-separated proxy IPs/CIDRs; required behind a proxy     | empty                                     |
 | `BUGSINK_DSN`           | Optional Bugsink project DSN for server error reports        | empty                                     |
+| `HEALTH_CHECK_TOKEN`    | Optional token (16+ characters) for detailed health answers  | empty                                     |
 
 Outside Compose, the application also reads `DATABASE_URL`, `PORT`, `UPLOAD_DIR`, `BACKUP_DIR`, and `NODE_ENV`. Compose and the image set these for you. Startup stops when a required setting is missing or unsafe.
 
@@ -87,6 +88,6 @@ docker compose build
 docker compose up -d
 ```
 
-The health endpoint checks PostgreSQL. SIGTERM closes the HTTP listener and the database pool. Runtime files live on host bind mounts, so replacing the container keeps notes and attachments. Backups leave out the secrets in `.env`, so store that file securely with your deployment configuration.
+The health endpoint checks PostgreSQL and answers 503 when it is down. Set `HEALTH_CHECK_TOKEN` and send it as a bearer token to also get the version and the database check, as described in [SECURITY.md](docs/SECURITY.md). SIGTERM closes the HTTP listener and the database pool. Runtime files live on host bind mounts, so replacing the container keeps notes and attachments. Backups leave out the secrets in `.env`, so store that file securely with your deployment configuration.
 
 See [backup and restore](docs/BACKUP_AND_RESTORE.md), [development](docs/DEVELOPMENT.md), [architecture](docs/ARCHITECTURE.md), [security](docs/SECURITY.md), and [engineering notes](docs/ENGINEERING_NOTES.md).

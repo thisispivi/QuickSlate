@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { applicationVersion, expiredBackups } from '../../scripts/backup';
+import { expiredBackups } from '../../scripts/backup';
+import { applicationVersion } from '../../src/server/config';
 import pkg from '../../package.json' with { type: 'json' };
 
 describe('backups', () => {

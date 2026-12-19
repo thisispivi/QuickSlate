@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 
 const environmentSchema = z.object({
@@ -14,7 +15,16 @@ const environmentSchema = z.object({
   BACKUP_RETENTION_DAYS: z.coerce.number().int().min(1).default(14),
   TRUST_PROXY: z.string().trim().default(''),
   BUGSINK_DSN: z.union([z.literal(''), z.url()]).default(''),
+  HEALTH_CHECK_TOKEN: z.union([z.literal(''), z.string().min(16)]).default(''),
 });
+
+/** Reads the application version from package.json in the working directory. */
+export async function applicationVersion() {
+  const pkg = z
+    .object({ version: z.string() })
+    .parse(JSON.parse(await readFile(resolve('package.json'), 'utf8')) as unknown);
+  return pkg.version;
+}
 
 export type Config = ReturnType<typeof readConfig>;
 

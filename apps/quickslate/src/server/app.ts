@@ -7,7 +7,9 @@ import fastifyStatic from '@fastify/static';
 import { mkdir, readFile } from 'node:fs/promises';
 import { resolve, join } from 'node:path';
 import { ZodError } from 'zod';
+import { createHash, timingSafeEqual } from 'node:crypto';
 import type { Config } from './config.js';
+import { applicationVersion } from './config.js';
 import { backupStatusSchema } from '../shared/contracts.js';
 import type { BackupStatus } from '../shared/contracts.js';
 import type { Database } from './db.js';
@@ -20,11 +22,24 @@ import { transferRoutes } from './transfer-routes.js';
 import { HttpError } from './http-error.js';
 import { reportError } from './observability.js';
 
-export async function buildApp(config: Config, db: Database, serveStatic = true) {
+/**
+ * Builds the Fastify application. Logging is off when `NODE_ENV` is `test` unless `logStream`
+ * is given, which then receives every JSON log line.
+ */
+export async function buildApp(
+  config: Config,
+  db: Database,
+  serveStatic = true,
+  logStream?: { write: (line: string) => void },
+) {
   const app = Fastify({
     logger:
-      config.NODE_ENV !== 'test'
-        ? { level: 'info', redact: ['req.headers.cookie', 'req.headers.authorization', 'req.body'] }
+      config.NODE_ENV !== 'test' || logStream
+        ? {
+            level: 'info',
+            redact: ['req.headers.cookie', 'req.headers.authorization', 'req.body'],
+            ...(logStream && { stream: logStream }),
+          }
         : false,
     logController: new LogController({ disableRequestLogging: true }),
     bodyLimit: 4_000_000,
@@ -95,9 +110,29 @@ export async function buildApp(config: Config, db: Database, serveStatic = true)
       .send({ error: status === 413 ? 'fileTooLarge' : status === 429 ? 'rateLimit' : 'server' });
   });
   await authRoutes(app, db, config);
-  app.get('/api/health', async () => {
-    await db.query('SELECT 1');
-    return { status: 'ok' };
+  const version = await applicationVersion();
+  const digest = (value: string) => createHash('sha256').update(value).digest();
+  const healthToken = config.HEALTH_CHECK_TOKEN ? digest(config.HEALTH_CHECK_TOKEN) : null;
+  let database = { up: false, checkedAt: 0 };
+  app.get('/api/health', async (request, reply) => {
+    if (Date.now() - database.checkedAt > 5000) {
+      const up = await db.query('SELECT 1').then(
+        () => true,
+        () => false,
+      );
+      database = { up, checkedAt: Date.now() };
+    }
+    const [scheme, token] = (request.headers.authorization ?? '').split(' ');
+    const detailed =
+      healthToken !== null &&
+      scheme === 'Bearer' &&
+      token !== undefined &&
+      timingSafeEqual(digest(token), healthToken);
+    const status = database.up ? 'ok' : 'unavailable';
+    reply.code(database.up ? 200 : 503);
+    return detailed
+      ? { status, version, checks: { database: database.up ? 'up' : 'down' } }
+      : { status };
   });
   noteRoutes(app, db, config);
   organisationRoutes(app, db);
