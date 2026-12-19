@@ -1342,4 +1342,172 @@ describe.skipIf(!databaseUrl)('real PostgreSQL API', () => {
     });
     await rm(join(uploads, 'status.json'));
   });
+
+  it('expires a session left idle for seven days and refreshes active ones hourly', async () => {
+    const idle = await signIn('correct horse battery staple', '198.51.100.21');
+    const active = await signIn('correct horse battery staple', '198.51.100.22');
+    const hash = (session: string) =>
+      createHash('sha256')
+        .update(session.split('=')[1] ?? '')
+        .digest('hex');
+    await db.query("UPDATE sessions SET last_seen_at=now() - interval '8 days' WHERE id=$1", [
+      hash(idle.cookie),
+    ]);
+    await db.query("UPDATE sessions SET last_seen_at=now() - interval '2 hours' WHERE id=$1", [
+      hash(active.cookie),
+    ]);
+    expect(await sessionStatus(idle.cookie)).toBe(401);
+    expect(await sessionStatus(active.cookie)).toBe(200);
+    const seen = await db.query<{ recent: boolean }>(
+      "SELECT last_seen_at > now() - interval '1 minute' AS recent FROM sessions WHERE id=$1",
+      [hash(active.cookie)],
+    );
+    expect(seen.rows[0]?.recent).toBe(true);
+  });
+
+  describe('behind HTTPS with logging and a health token', () => {
+    const secureOrigin = 'https://notes.example.test';
+    const healthToken = 'health-check-token-0123456789';
+    const lines: string[] = [];
+    let secure: FastifyInstance;
+    const events = () =>
+      lines.map((line) => JSON.parse(line) as Record<string, unknown>).filter((line) => line.event);
+    const post = (url: string, payload: object, extra: Record<string, string> = {}) =>
+      secure.inject({
+        method: 'POST',
+        url,
+        headers: { origin: secureOrigin, 'x-quickslate': '1', ...extra },
+        remoteAddress: '192.0.2.40',
+        payload,
+      });
+
+    beforeAll(async () => {
+      secure = await buildApp(
+        readConfig({
+          NODE_ENV: 'test',
+          DATABASE_URL: databaseUrl,
+          APP_URL: secureOrigin,
+          SETUP_TOKEN: 'test-setup-token-long-enough',
+          UPLOAD_DIR: uploads,
+          HEALTH_CHECK_TOKEN: healthToken,
+        }),
+        db,
+        false,
+        { write: (line) => lines.push(line) },
+      );
+    });
+    afterAll(async () => {
+      await secure.close();
+    });
+
+    it('names the cookie __Host-quickslate_session and clears it on sign-out', async () => {
+      const login = await post('/api/auth/login', {
+        username: 'tester',
+        password: 'correct horse battery staple',
+      });
+      expect(login.statusCode).toBe(200);
+      const [set] = login.cookies;
+      expect(set).toMatchObject({ name: '__Host-quickslate_session', path: '/', secure: true });
+      expect(set?.domain).toBeUndefined();
+      const session = `${set?.name}=${set?.value}`;
+      const logout = await post('/api/auth/logout', {}, { cookie: session });
+      expect(logout.statusCode).toBe(200);
+      expect(logout.cookies[0]).toMatchObject({ name: '__Host-quickslate_session', secure: true });
+      const after = await secure.inject({ url: '/api/notes', headers: { cookie: session } });
+      expect(after.statusCode).toBe(401);
+    });
+
+    it('logs each kind of auth failure with the client address and no credentials', async () => {
+      lines.length = 0;
+      await post('/api/auth/login', { username: 'tester', password: 'wrong password here' });
+      await post('/api/auth/setup', {
+        username: 'tester',
+        password: 'another long password',
+        token: 'not-the-setup-token-at-all',
+      });
+      const login = await post('/api/auth/login', {
+        username: 'tester',
+        password: 'correct horse battery staple',
+      });
+      const session = login.cookies.map((value) => `${value.name}=${value.value}`).join('; ');
+      await post(
+        '/api/auth/password',
+        { current: 'not my password at all', password: 'a brand new passphrase' },
+        { cookie: session },
+      );
+      for (let attempt = 0; attempt < 10; attempt++)
+        await post('/api/auth/login', { username: 'tester', password: 'wrong password here' });
+      const seen = events();
+      for (const event of [
+        'authentication_failed',
+        'setup_token_rejected',
+        'password_change_failed',
+        'auth_rate_limited',
+      ])
+        expect(seen).toContainEqual(expect.objectContaining({ event, ip: '192.0.2.40' }));
+      expect(seen).toContainEqual(
+        expect.objectContaining({ event: 'auth_rate_limited', route: '/api/auth/login' }),
+      );
+      const text = lines.join('\n');
+      for (const secret of [
+        'wrong password here',
+        'correct horse battery staple',
+        'not-the-setup-token-at-all',
+        'not my password at all',
+        'tester',
+        login.cookies[0]?.value ?? 'missing',
+      ])
+        expect(text).not.toContain(secret);
+    });
+
+    it('gives the version and checks only to holders of the health token', async () => {
+      const health = (authorization?: string) =>
+        secure.inject({ url: '/api/health', headers: authorization ? { authorization } : {} });
+      for (const authorization of [undefined, 'Bearer wrong-token-0123456789', healthToken]) {
+        const response = await health(authorization);
+        expect(response.statusCode).toBe(200);
+        expect(response.json()).toEqual({ status: 'ok' });
+        expect(response.headers['cache-control']).toBe('no-store');
+      }
+      const detailed = await health(`Bearer ${healthToken}`);
+      expect(detailed.json()).toEqual({
+        status: 'ok',
+        version: expect.stringMatching(/^\d+\.\d+\.\d+$/) as unknown,
+        checks: { database: 'up' },
+      });
+    });
+  });
+
+  it('answers 503 from the health route when the database is unreachable', async () => {
+    const unreachable = createPool('postgres://nobody:nothing@127.0.0.1:1/missing_test');
+    const down = await buildApp(
+      readConfig({
+        NODE_ENV: 'test',
+        DATABASE_URL: databaseUrl,
+        APP_URL: origin,
+        SETUP_TOKEN: 'test-setup-token-long-enough',
+        UPLOAD_DIR: uploads,
+        HEALTH_CHECK_TOKEN: 'health-check-token-0123456789',
+      }),
+      unreachable,
+      false,
+    );
+    try {
+      const anonymous = await down.inject({ url: '/api/health' });
+      expect(anonymous.statusCode).toBe(503);
+      expect(anonymous.json()).toEqual({ status: 'unavailable' });
+      const detailed = await down.inject({
+        url: '/api/health',
+        headers: { authorization: 'Bearer health-check-token-0123456789' },
+      });
+      expect(detailed.statusCode).toBe(503);
+      expect(detailed.json()).toMatchObject({
+        status: 'unavailable',
+        checks: { database: 'down' },
+      });
+    } finally {
+      await down.close();
+      await unreachable.end();
+    }
+  });
 });

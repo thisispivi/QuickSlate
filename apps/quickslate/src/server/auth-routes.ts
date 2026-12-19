@@ -20,7 +20,6 @@ const credentials = z.object({
   username: z.string().trim().min(1).max(limits.username),
   password: z.string().min(12).max(200),
 });
-const sessionCookie = 'quickslate_session';
 const passwordOptions = { memoryCost: 19456, timeCost: 2, parallelism: 1 };
 const tokenHash = (token: string) => createHash('sha256').update(token).digest('hex');
 
@@ -28,14 +27,20 @@ export async function authRoutes(app: FastifyInstance, db: Database, config: Con
   app.decorateRequest('userId', '');
   app.decorateRequest('sessionHash', '');
   const dummyHash = await hash(randomBytes(32), passwordOptions);
-  const cookieOptions = {
-    httpOnly: true,
-    sameSite: 'strict' as const,
-    secure: config.APP_URL.startsWith('https:'),
-    path: '/',
-    maxAge: 60 * 60 * 24 * 30,
+  const secure = config.APP_URL.startsWith('https:');
+  const sessionCookie = secure ? '__Host-quickslate_session' : 'quickslate_session';
+  const clearOptions = { httpOnly: true, sameSite: 'strict' as const, secure, path: '/' };
+  const cookieOptions = { ...clearOptions, maxAge: 60 * 60 * 24 * 30 };
+  const rateLimit = {
+    max: 10,
+    timeWindow: '15 minutes',
+    onExceeded: (request: FastifyRequest) =>
+      request.log.warn({
+        event: 'auth_rate_limited',
+        ip: request.ip,
+        route: request.routeOptions.url,
+      }),
   };
-  const rateLimit = { max: 10, timeWindow: '15 minutes' };
 
   async function createSession(userId: string, request: FastifyRequest, reply: FastifyReply) {
     const token = randomBytes(32).toString('base64url');
@@ -43,7 +48,9 @@ export async function authRoutes(app: FastifyInstance, db: Database, config: Con
       "INSERT INTO sessions(id, user_id, expires_at, agent) VALUES($1,$2,now() + interval '30 days',$3)",
       [tokenHash(token), userId, (request.headers['user-agent'] ?? '').slice(0, 250)],
     );
-    await db.query('DELETE FROM sessions WHERE expires_at < now()');
+    await db.query(
+      "DELETE FROM sessions WHERE expires_at < now() OR last_seen_at < now() - interval '7 days'",
+    );
     reply.setCookie(sessionCookie, token, cookieOptions);
     return { ok: true };
   }
@@ -60,12 +67,15 @@ export async function authRoutes(app: FastifyInstance, db: Database, config: Con
       return;
     const token = request.cookies[sessionCookie];
     if (!token) throw new HttpError(401, 'unauthorised');
-    const session = await db.query<{ user_id: string }>(
-      'SELECT user_id FROM sessions WHERE id=$1 AND expires_at > now()',
+    const session = await db.query<{ user_id: string; stale: boolean }>(
+      `SELECT user_id, last_seen_at < now() - interval '1 hour' AS stale FROM sessions
+       WHERE id=$1 AND expires_at > now() AND last_seen_at > now() - interval '7 days'`,
       [tokenHash(token)],
     );
     const user = session.rows[0];
     if (!user) throw new HttpError(401, 'unauthorised');
+    if (user.stale)
+      await db.query('UPDATE sessions SET last_seen_at=now() WHERE id=$1', [tokenHash(token)]);
     request.userId = user.user_id;
     request.sessionHash = tokenHash(token);
   });
@@ -79,7 +89,10 @@ export async function authRoutes(app: FastifyInstance, db: Database, config: Con
     const input = credentials.extend({ token: z.string() }).parse(request.body);
     const supplied = Buffer.from(tokenHash(input.token));
     const expected = Buffer.from(tokenHash(config.SETUP_TOKEN));
-    if (!timingSafeEqual(supplied, expected)) throw new HttpError(403, 'setupToken');
+    if (!timingSafeEqual(supplied, expected)) {
+      request.log.warn({ event: 'setup_token_rejected', ip: request.ip });
+      throw new HttpError(403, 'setupToken');
+    }
     const passwordHash = await hash(input.password, passwordOptions);
     const userId = await transaction(db, async (client) => {
       await client.query('SELECT pg_advisory_xact_lock($1)', [locks.setup]);
@@ -105,7 +118,7 @@ export async function authRoutes(app: FastifyInstance, db: Database, config: Con
     const user = result.rows[0];
     const valid = await verify(user?.password_hash ?? dummyHash, input.password);
     if (!user || !valid) {
-      app.log.warn({ event: 'authentication_failed' });
+      request.log.warn({ event: 'authentication_failed', ip: request.ip });
       throw new HttpError(401, 'credentials');
     }
     return createSession(user.id, request, reply);
@@ -113,13 +126,13 @@ export async function authRoutes(app: FastifyInstance, db: Database, config: Con
 
   app.post('/api/auth/logout', async (request, reply) => {
     await db.query('DELETE FROM sessions WHERE id=$1', [request.sessionHash]);
-    reply.clearCookie(sessionCookie, { path: '/' });
+    reply.clearCookie(sessionCookie, clearOptions);
     return { ok: true };
   });
 
   app.get('/api/auth/sessions', async (request) => {
     const result = await db.query<DeviceSession>(
-      'SELECT id=$2 AS current, created_at AS "createdAt", expires_at AS "expiresAt", agent FROM sessions WHERE user_id=$1 AND expires_at > now() ORDER BY created_at DESC',
+      `SELECT id=$2 AS current, created_at AS "createdAt", expires_at AS "expiresAt", agent FROM sessions WHERE user_id=$1 AND expires_at > now() AND last_seen_at > now() - interval '7 days' ORDER BY created_at DESC`,
       [request.userId, request.sessionHash],
     );
     return result.rows;
@@ -141,8 +154,10 @@ export async function authRoutes(app: FastifyInstance, db: Database, config: Con
       'SELECT password_hash FROM users WHERE id=$1',
       [request.userId],
     );
-    if (!(await verify(result.rows[0]?.password_hash ?? dummyHash, input.current)))
+    if (!(await verify(result.rows[0]?.password_hash ?? dummyHash, input.current))) {
+      request.log.warn({ event: 'password_change_failed', ip: request.ip });
       throw new HttpError(400, 'credentials');
+    }
     const passwordHash = await hash(input.password, passwordOptions);
     await transaction(db, async (client) => {
       await client.query('UPDATE users SET password_hash=$2 WHERE id=$1', [

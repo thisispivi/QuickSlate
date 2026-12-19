@@ -21,6 +21,7 @@ services:
       BACKUP_RETENTION_DAYS: ${BACKUP_RETENTION_DAYS:-14}
       TRUST_PROXY: ${TRUST_PROXY:-}
       BUGSINK_DSN: ${BUGSINK_DSN:-}
+      HEALTH_CHECK_TOKEN: ${HEALTH_CHECK_TOKEN:-}
     volumes:
       - ${UPLOAD_PATH:-./data/uploads}:/uploads
       - ${BACKUP_PATH:-./backups}:/backups:ro

@@ -1,21 +1,10 @@
 import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { createReadStream } from 'node:fs';
-import {
-  cp,
-  mkdir,
-  mkdtemp,
-  readdir,
-  readFile,
-  rename,
-  rm,
-  stat,
-  writeFile,
-} from 'node:fs/promises';
-import { join, resolve } from 'node:path';
+import { cp, mkdir, mkdtemp, readdir, rename, rm, stat, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { z } from 'zod';
-import { readConfig } from '../src/server/config.js';
+import { applicationVersion, readConfig } from '../src/server/config.js';
 import type { Config } from '../src/server/config.js';
 import { createPool, locks } from '../src/server/db.js';
 
@@ -60,13 +49,6 @@ export function databaseEnvironment(url: string) {
     PGPASSWORD: decodeURIComponent(parsed.password),
     PGDATABASE: parsed.pathname.slice(1),
   };
-}
-
-export async function applicationVersion() {
-  const pkg = z
-    .object({ version: z.string() })
-    .parse(JSON.parse(await readFile(resolve('package.json'), 'utf8')) as unknown);
-  return pkg.version;
 }
 
 /** Publishes a complete checksummed snapshot before removing expired archives. */
