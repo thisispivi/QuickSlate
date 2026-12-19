@@ -1,10 +1,10 @@
-import { randomUUID, createHash } from 'node:crypto';
-import { fileTypeFromBuffer } from 'file-type';
-import { readFile, writeFile, unlink } from 'node:fs/promises';
+import { randomUUID } from 'node:crypto';
+import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { zip, unzipSync, strToU8, strFromU8 } from 'fflate';
 import { z } from 'zod';
 import type { FastifyInstance } from 'fastify';
+import type { PoolClient } from 'pg';
 import type { Database } from './db.js';
 import type { Config } from './config.js';
 import type { Note, Folder, Attachment } from '../shared/contracts.js';
@@ -17,7 +17,8 @@ import {
   uuid,
 } from '../shared/contracts.js';
 import { transaction } from './db.js';
-import { keepNotes } from './keep-import.js';
+import { importKeep } from './keep-import.js';
+import { removeAttachmentFiles, sha256, storeAttachment } from './attachments.js';
 import { noteColumns, folderColumns, attachmentColumns, HttpError } from './rows.js';
 import { limits } from '../shared/contracts.js';
 
@@ -30,6 +31,15 @@ const safeName = (name: string) =>
     .replace(/[<>:"/\\|?*]/g, '_')
     .replace(/^\.+|\.+$/g, '')
     .slice(0, 100) || 'Untitled';
+
+/** One import inside its transaction; `written` collects stored attachment ids for cleanup. */
+export interface ImportRun {
+  client: PoolClient;
+  userId: string;
+  files: Record<string, Uint8Array>;
+  written: string[];
+  uploadDir: string;
+}
 
 export function unpackArchive(data: Uint8Array) {
   let total = 0;
@@ -48,6 +58,131 @@ export function unpackArchive(data: Uint8Array) {
       return true;
     },
   });
+}
+
+async function importWorkspace({ client, userId, files, written, uploadDir }: ImportRun) {
+  const manifest = workspaceSchema.parse(
+    JSON.parse(strFromU8(files['quickslate.json'] ?? new Uint8Array())) as unknown,
+  );
+  const folderIds = new Map(manifest.folders.map((folder) => [folder.id, randomUUID()]));
+  const notes = manifest.notes.filter(
+    (note) => note.kind !== 'scratchpad' || note.title.trim() || note.content.trim(),
+  );
+  const noteIds = new Map(notes.map((note) => [note.id, randomUUID()]));
+  const newAttachmentIds = new Map(
+    manifest.attachments.map((attachment) => [attachment.id, randomUUID()]),
+  );
+  const remaining = [...manifest.folders];
+  const inserted = new Set<string>();
+  while (remaining.length) {
+    const index = remaining.findIndex(
+      (folder) => !folder.parentId || inserted.has(folder.parentId),
+    );
+    if (index < 0) throw new HttpError(400, 'invalidArchive');
+    const folder = remaining.splice(index, 1)[0];
+    if (!folder) throw new HttpError(400, 'invalidArchive');
+    await client.query(
+      'INSERT INTO folders(id,user_id,name,parent_id,position,deleted_at) VALUES($1,$2,$3,$4,$5,$6)',
+      [
+        folderIds.get(folder.id),
+        userId,
+        folder.name,
+        folder.parentId ? folderIds.get(folder.parentId) : null,
+        folder.position,
+        folder.deletedAt,
+      ],
+    );
+    inserted.add(folder.id);
+  }
+  for (const note of notes) {
+    if (note.folderId && !folderIds.has(note.folderId)) throw new HttpError(400, 'invalidArchive');
+    const content = replaceAttachmentReferences(note.content, (id) =>
+      attachmentPath(newAttachmentIds.get(id) ?? id),
+    );
+    await client.query(
+      'INSERT INTO notes(id,user_id,title,content,folder_id,tags,pinned_at,archived_at,deleted_at,created_at,updated_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)',
+      [
+        noteIds.get(note.id),
+        userId,
+        note.kind === 'scratchpad' && !note.title.trim() ? 'Scratchpad' : note.title,
+        content,
+        note.folderId ? folderIds.get(note.folderId) : null,
+        note.tags,
+        note.pinnedAt,
+        note.archivedAt,
+        note.deletedAt,
+        note.createdAt,
+        note.updatedAt,
+      ],
+    );
+    for (const tag of note.tags)
+      await client.query('INSERT INTO tags(user_id,name) VALUES($1,$2) ON CONFLICT DO NOTHING', [
+        userId,
+        tag,
+      ]);
+  }
+  for (const attachment of manifest.attachments) {
+    const bytes = files[`attachments/${attachment.id}`];
+    const id = newAttachmentIds.get(attachment.id);
+    if (!bytes || !id || bytes.length !== attachment.size || sha256(bytes) !== attachment.checksum)
+      throw new HttpError(400, 'invalidArchive');
+    await storeAttachment(client, uploadDir, written, {
+      id,
+      userId,
+      noteId: attachment.noteId ? (noteIds.get(attachment.noteId) ?? null) : null,
+      links: notes
+        .filter(
+          (note) =>
+            note.id === attachment.noteId || attachmentIds(note.content).includes(attachment.id),
+        )
+        .flatMap((note) => noteIds.get(note.id) ?? []),
+      name: attachment.name,
+      bytes,
+      createdAt: attachment.createdAt,
+    });
+  }
+  return { count: notes.length };
+}
+
+async function importMarkdown({ client, userId, files }: ImportRun) {
+  const folderIds = new Map<string, string>();
+  let count = 0;
+  for (const [path, bytes] of Object.entries(files)) {
+    if (!path.toLowerCase().endsWith('.md')) continue;
+    if (bytes.length > 2_000_000) throw new HttpError(413, 'fileTooLarge');
+    const parts = path.split('/').filter(Boolean);
+    const filename = parts.pop() ?? 'Untitled.md';
+    let parent: string | null = null;
+    let prefix = '';
+    for (const part of parts) {
+      prefix += `/${part}`;
+      let id = folderIds.get(prefix);
+      if (!id) {
+        id = randomUUID();
+        await client.query('INSERT INTO folders(id,user_id,name,parent_id) VALUES($1,$2,$3,$4)', [
+          id,
+          userId,
+          part.slice(0, limits.folderName),
+          parent,
+        ]);
+        folderIds.set(prefix, id);
+      }
+      parent = id;
+    }
+    await client.query(
+      'INSERT INTO notes(id,user_id,title,content,folder_id) VALUES($1,$2,$3,$4,$5)',
+      [
+        randomUUID(),
+        userId,
+        filename.replace(/\.md$/i, '').slice(0, limits.title),
+        strFromU8(bytes),
+        parent,
+      ],
+    );
+    count++;
+  }
+  if (!count) throw new HttpError(400, 'invalidArchive');
+  return { count };
 }
 
 export function transferRoutes(app: FastifyInstance, db: Database, config: Config) {
@@ -140,212 +275,22 @@ export function transferRoutes(app: FastifyInstance, db: Database, config: Confi
     const files: Record<string, Uint8Array> = file.filename.toLowerCase().endsWith('.zip')
       ? unpackArchive(data)
       : { [safeName(file.filename)]: data };
-    const manifestFile = files['quickslate.json'];
     const written: string[] = [];
     try {
       return await transaction(db, async (client) => {
-        if (manifestFile) {
-          const manifest = workspaceSchema.parse(JSON.parse(strFromU8(manifestFile)) as unknown);
-          const folderIds = new Map(manifest.folders.map((folder) => [folder.id, randomUUID()]));
-          const notes = manifest.notes.filter(
-            (note) => note.kind !== 'scratchpad' || note.title.trim() || note.content.trim(),
-          );
-          const noteIds = new Map(notes.map((note) => [note.id, randomUUID()]));
-          const newAttachmentIds = new Map(
-            manifest.attachments.map((attachment) => [attachment.id, randomUUID()]),
-          );
-          const remaining = [...manifest.folders];
-          const inserted = new Set<string>();
-          while (remaining.length) {
-            const index = remaining.findIndex(
-              (folder) => !folder.parentId || inserted.has(folder.parentId),
-            );
-            if (index < 0) throw new HttpError(400, 'invalidArchive');
-            const folder = remaining.splice(index, 1)[0];
-            if (!folder) throw new HttpError(400, 'invalidArchive');
-            await client.query(
-              'INSERT INTO folders(id,user_id,name,parent_id,position,deleted_at) VALUES($1,$2,$3,$4,$5,$6)',
-              [
-                folderIds.get(folder.id),
-                request.userId,
-                folder.name,
-                folder.parentId ? folderIds.get(folder.parentId) : null,
-                folder.position,
-                folder.deletedAt,
-              ],
-            );
-            inserted.add(folder.id);
-          }
-          for (const note of notes) {
-            if (note.folderId && !folderIds.has(note.folderId))
-              throw new HttpError(400, 'invalidArchive');
-            const content = replaceAttachmentReferences(note.content, (id) =>
-              attachmentPath(newAttachmentIds.get(id) ?? id),
-            );
-            await client.query(
-              'INSERT INTO notes(id,user_id,title,content,folder_id,tags,pinned_at,archived_at,deleted_at,created_at,updated_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)',
-              [
-                noteIds.get(note.id),
-                request.userId,
-                note.kind === 'scratchpad' && !note.title.trim() ? 'Scratchpad' : note.title,
-                content,
-                note.folderId ? folderIds.get(note.folderId) : null,
-                note.tags,
-                note.pinnedAt,
-                note.archivedAt,
-                note.deletedAt,
-                note.createdAt,
-                note.updatedAt,
-              ],
-            );
-            for (const tag of note.tags)
-              await client.query(
-                'INSERT INTO tags(user_id,name) VALUES($1,$2) ON CONFLICT DO NOTHING',
-                [request.userId, tag],
-              );
-          }
-          for (const attachment of manifest.attachments) {
-            const bytes = files[`attachments/${attachment.id}`];
-            const id = newAttachmentIds.get(attachment.id);
-            if (
-              !bytes ||
-              !id ||
-              bytes.length !== attachment.size ||
-              createHash('sha256').update(bytes).digest('hex') !== attachment.checksum
-            )
-              throw new HttpError(400, 'invalidArchive');
-            const path = join(config.UPLOAD_DIR, id);
-            await writeFile(path, bytes, { flag: 'wx' });
-            written.push(path);
-            await client.query(
-              'INSERT INTO attachments(id,user_id,note_id,name,mime,size,checksum,created_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8)',
-              [
-                id,
-                request.userId,
-                attachment.noteId ? (noteIds.get(attachment.noteId) ?? null) : null,
-                attachment.name,
-                attachment.mime,
-                attachment.size,
-                attachment.checksum,
-                attachment.createdAt,
-              ],
-            );
-            for (const note of notes.filter(
-              (note) =>
-                note.id === attachment.noteId ||
-                attachmentIds(note.content).includes(attachment.id),
-            ))
-              await client.query(
-                'INSERT INTO attachment_links(note_id,attachment_id) VALUES($1,$2)',
-                [noteIds.get(note.id), id],
-              );
-          }
-          return { count: notes.length };
-        }
-        const keep = keepNotes(files);
-        if (keep.length) {
-          for (const note of keep) {
-            const id = randomUUID();
-            const stored = note.attachments.flatMap((path) => {
-              const bytes = files[path];
-              return bytes
-                ? [
-                    {
-                      id: randomUUID(),
-                      name: safeName(path.split('/').pop() ?? 'attachment'),
-                      bytes,
-                    },
-                  ]
-                : [];
-            });
-            const content = stored.reduce(
-              (value, file) => `${value}\n\n![${file.name}](${attachmentPath(file.id)})\n`,
-              note.content,
-            );
-            await client.query(
-              'INSERT INTO notes(id,user_id,title,content,tags,pinned_at,archived_at,deleted_at,created_at,updated_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)',
-              [
-                id,
-                request.userId,
-                note.title,
-                content,
-                note.tags,
-                note.pinnedAt,
-                note.archivedAt,
-                note.deletedAt,
-                note.createdAt,
-                note.updatedAt,
-              ],
-            );
-            for (const tag of note.tags)
-              await client.query(
-                'INSERT INTO tags(user_id,name) VALUES($1,$2) ON CONFLICT DO NOTHING',
-                [request.userId, tag],
-              );
-            for (const file of stored) {
-              const target = join(config.UPLOAD_DIR, file.id);
-              await writeFile(target, file.bytes, { flag: 'wx' });
-              written.push(target);
-              const detected = await fileTypeFromBuffer(file.bytes);
-              await client.query(
-                'INSERT INTO attachments(id,user_id,note_id,name,mime,size,checksum) VALUES($1,$2,$3,$4,$5,$6,$7)',
-                [
-                  file.id,
-                  request.userId,
-                  id,
-                  file.name,
-                  detected?.mime ?? 'application/octet-stream',
-                  file.bytes.length,
-                  createHash('sha256').update(file.bytes).digest('hex'),
-                ],
-              );
-              await client.query(
-                'INSERT INTO attachment_links(note_id,attachment_id) VALUES($1,$2)',
-                [id, file.id],
-              );
-            }
-          }
-          return { count: keep.length };
-        }
-        const folderIds = new Map<string, string>();
-        let count = 0;
-        for (const [path, bytes] of Object.entries(files)) {
-          if (!path.toLowerCase().endsWith('.md')) continue;
-          if (bytes.length > 2_000_000) throw new HttpError(413, 'fileTooLarge');
-          const parts = path.split('/').filter(Boolean);
-          const filename = parts.pop() ?? 'Untitled.md';
-          let parent: string | null = null;
-          let prefix = '';
-          for (const part of parts) {
-            prefix += `/${part}`;
-            let id = folderIds.get(prefix);
-            if (!id) {
-              id = randomUUID();
-              await client.query(
-                'INSERT INTO folders(id,user_id,name,parent_id) VALUES($1,$2,$3,$4)',
-                [id, request.userId, part.slice(0, limits.folderName), parent],
-              );
-              folderIds.set(prefix, id);
-            }
-            parent = id;
-          }
-          await client.query(
-            'INSERT INTO notes(id,user_id,title,content,folder_id) VALUES($1,$2,$3,$4,$5)',
-            [
-              randomUUID(),
-              request.userId,
-              filename.replace(/\.md$/i, '').slice(0, limits.title),
-              strFromU8(bytes),
-              parent,
-            ],
-          );
-          count++;
-        }
-        if (!count) throw new HttpError(400, 'invalidArchive');
-        return { count };
+        const run = {
+          client,
+          userId: request.userId,
+          files,
+          written,
+          uploadDir: config.UPLOAD_DIR,
+        };
+        if (files['quickslate.json']) return importWorkspace(run);
+        const keep = await importKeep(run);
+        return keep.count ? keep : importMarkdown(run);
       });
     } catch (error) {
-      await Promise.all(written.map((path) => unlink(path).catch(() => undefined)));
+      await removeAttachmentFiles(config.UPLOAD_DIR, written);
       throw error;
     }
   });

@@ -1,8 +1,6 @@
-import { createHash, randomUUID } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 import { createReadStream } from 'node:fs';
-import { writeFile, unlink } from 'node:fs/promises';
 import { join } from 'node:path';
-import { fileTypeFromBuffer } from 'file-type';
 import { z } from 'zod';
 import type { FastifyInstance } from 'fastify';
 import type { Database } from './db.js';
@@ -11,6 +9,7 @@ import type { Attachment } from '../shared/contracts.js';
 import { attachmentPath, uuid } from '../shared/contracts.js';
 import { transaction, withBackupLock } from './db.js';
 import { HttpError, attachmentColumns } from './rows.js';
+import { removeAttachmentFiles, storeAttachment } from './attachments.js';
 
 export function attachmentRoutes(app: FastifyInstance, db: Database, config: Config) {
   app.get('/api/notes/:id/attachments', async (request) => {
@@ -28,18 +27,7 @@ export function attachmentRoutes(app: FastifyInstance, db: Database, config: Con
     if (!file) throw new HttpError(400, 'fileMissing');
     const data = await file.toBuffer();
     if (file.file.truncated) throw new HttpError(413, 'fileTooLarge');
-    const id = randomUUID();
-    const detected = await fileTypeFromBuffer(data);
-    const mime = detected?.mime ?? 'application/octet-stream';
-    const name =
-      file.filename
-        .split(/[\\/]/)
-        .pop()
-        ?.split('')
-        .filter((character) => character.charCodeAt(0) >= 32 && character.charCodeAt(0) !== 127)
-        .join('')
-        .slice(0, 200) || 'attachment';
-    const checksum = createHash('sha256').update(data).digest('hex');
+    const written: string[] = [];
     try {
       return await transaction(db, async (client) => {
         const note = await client.query(
@@ -47,19 +35,17 @@ export function attachmentRoutes(app: FastifyInstance, db: Database, config: Con
           [noteId, request.userId],
         );
         if (!note.rowCount) throw new HttpError(404, 'notFound');
-        await writeFile(join(config.UPLOAD_DIR, id), data, { flag: 'wx' });
-        const result = await client.query<Attachment>(
-          `INSERT INTO attachments(id,note_id,user_id,name,mime,size,checksum) VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING ${attachmentColumns}`,
-          [id, noteId, request.userId, name, mime, data.length, checksum],
-        );
-        await client.query('INSERT INTO attachment_links(note_id,attachment_id) VALUES($1,$2)', [
+        return storeAttachment(client, config.UPLOAD_DIR, written, {
+          id: randomUUID(),
+          userId: request.userId,
           noteId,
-          id,
-        ]);
-        return result.rows[0];
+          links: [noteId],
+          name: file.filename,
+          bytes: data,
+        });
       });
     } catch (error) {
-      await unlink(join(config.UPLOAD_DIR, id)).catch(() => undefined);
+      await removeAttachmentFiles(config.UPLOAD_DIR, written);
       throw error;
     }
   });
@@ -80,7 +66,7 @@ export function attachmentRoutes(app: FastifyInstance, db: Database, config: Con
         if (used.rowCount) throw new HttpError(409, 'attachmentInUse');
         await client.query('DELETE FROM attachments WHERE id=$1', [id]);
       });
-      await unlink(join(config.UPLOAD_DIR, id)).catch(() => undefined);
+      await removeAttachmentFiles(config.UPLOAD_DIR, [id]);
     });
     return { ok: true };
   });
