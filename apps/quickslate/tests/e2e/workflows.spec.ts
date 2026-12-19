@@ -2007,10 +2007,7 @@ test('one main landmark, announced results and shortcut names that start with th
     .analyze();
   expect(results.violations.map((violation) => violation.id)).toEqual([]);
   await page.getByRole('button', { name: 'Settings', exact: true }).click();
-  await page
-    .getByRole('dialog')
-    .getByRole('tab', { name: 'Keyboard shortcuts', exact: true })
-    .click();
+  await page.getByRole('dialog').getByRole('tab', { name: 'Appearance', exact: true }).click();
   await expect(
     page.getByRole('button', { name: /, change the shortcut for / }).first(),
   ).toBeVisible();
