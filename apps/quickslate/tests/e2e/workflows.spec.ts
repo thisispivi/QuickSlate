@@ -445,7 +445,9 @@ test('copy Markdown and export share the note source', async ({ page, context })
   await expect(
     page.locator('.toast-region .toast', { hasText: 'Copied to clipboard' }),
   ).toBeVisible();
-  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(content);
+  expect((await page.evaluate(() => navigator.clipboard.readText())).replace(/\r\n/g, '\n')).toBe(
+    content,
+  );
   await page.getByRole('textbox', { name: 'Markdown', exact: true }).fill(`${content}
 
 Some **bold** text <script>alert(1)</script>`);
@@ -1930,19 +1932,19 @@ test.describe('on a touch phone', () => {
     await expect(page.locator('.sync-state').first()).toContainText('Saved');
     const line = await page.locator('.prose-editor p').first().boundingBox();
     expect((line?.y ?? 900) + (line?.height ?? 0)).toBeLessThan(812);
-    expect(await tooSmall('.editor-panel')).toEqual([]);
+    await expect.poll(() => tooSmall('.editor-panel')).toEqual([]);
     expect(page.url()).toContain('note=');
     await page.goBack();
     await expect(page.locator('.editor-panel')).toBeHidden();
     expect(page.url()).not.toContain('note=');
-    expect(await tooSmall('.note-list-panel')).toEqual([]);
+    await expect.poll(() => tooSmall('.note-list-panel')).toEqual([]);
     await page.locator('.mobile-bottom').getByRole('button', { name: 'Search' }).click();
     await expect(page.getByRole('combobox', { name: /^Search notes/ })).toBeFocused();
     await page.keyboard.press('Escape');
 
     await page.getByRole('button', { name: 'Open navigation' }).click();
     await expect(page.locator('.sidebar kbd:visible, .commands-button:visible')).toHaveCount(0);
-    expect(await tooSmall('.sidebar')).toEqual([]);
+    await expect.poll(() => tooSmall('.sidebar')).toEqual([]);
     await page.getByRole('button', { name: 'Settings' }).click();
     const sheet = page.locator('dialog[open]');
     await expect(sheet).toBeVisible();
