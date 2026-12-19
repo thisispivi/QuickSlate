@@ -41,7 +41,7 @@ export function SkipLinks({
         onClick={(event) => {
           event.preventDefault();
           onShowEditor();
-          focusWhenVisible('.markdown-editor, .prose-editor, .empty-editor .primary');
+          focusWhenVisible('.markdown-editor, .prose-editor, .empty-editor .primary, #note-search');
         }}
       >
         {t('skipToEditor')}
