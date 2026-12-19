@@ -2,6 +2,8 @@
 
 Compose runs a backup scheduler using the same application image. It backs up on startup, then every 24 hours by default, and keeps archives for 14 days. `BACKUP_INTERVAL_HOURS` changes the interval and `BACKUP_RETENTION_DAYS` the retention. Retention never touches Trash.
 
+The snapshot is assembled in `BACKUP_WORK_PATH` (default `./data/backup-work`), next to the database and uploads, so `BACKUP_PATH` only ever receives finished archives. The scheduler removes folders that an interrupted run left there when it starts. The working folder needs free space for one dump and one copy of the uploads.
+
 Set `BACKUP_PATH` to a directory on another disk or a mounted NAS so a failure of the application disk does not take the backups with it. Backups on the same disk protect against application mistakes but cannot recover a failed disk. Copy completed archives and their `.sha256` files to your independent backup system.
 
 ## Create a backup
@@ -10,7 +12,7 @@ Set `BACKUP_PATH` to a directory on another disk or a mounted NAS so a failure o
 docker compose run --rm backup node dist/server/scripts/backup.js
 ```
 
-The backup takes a PostgreSQL advisory lock shared with all note mutations, writes a custom-format database dump, copies attachment storage, writes a versioned manifest, compresses the snapshot, and produces a SHA-256 sidecar. It publishes the archive and checksum before deleting expired complete archives. Partial or failed runs do not trigger retention cleanup. The Settings screen shows the latest completed backup. Archives, checksums, and the status file are readable only by the container user (mode `0600`); read them on the host as root or that user (UID 10001).
+The backup takes a PostgreSQL advisory lock shared with all note mutations. It holds the lock only while it writes a custom-format database dump and copies attachment storage, so saves wait seconds, not the whole run. It then writes a versioned manifest, compresses the snapshot, and produces a SHA-256 sidecar. It publishes the archive and checksum before deleting expired complete archives. Partial or failed runs do not trigger retention cleanup. A failed run logs `{"event":"backup_failed","step":…,"code":…}` with the step that failed (`pg_dump`, `copy_uploads`, `tar`, `encrypt`, …) and an exit or system error code such as `ENOSPC`, never error text. The Settings screen shows the latest completed backup. Archives, checksums, and the status file are readable only by the container user (mode `0600`); read them on the host as root or that user (UID 10001).
 
 Archives contain `database.dump`, `manifest.json`, and `uploads/`. No plaintext account passwords or `.env` secrets are included; the database does contain password hashes and session hashes and should be treated as private.
 

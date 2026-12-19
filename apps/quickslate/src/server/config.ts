@@ -10,6 +10,7 @@ const environmentSchema = z.object({
   PORT: z.coerce.number().int().min(1).max(65535).default(3000),
   UPLOAD_DIR: z.string().default('./data/uploads'),
   BACKUP_DIR: z.string().default('./backups'),
+  BACKUP_WORK_DIR: z.string().default('./data/backup-work'),
   MAX_UPLOAD_MB: z.coerce.number().int().min(1).max(500).default(25),
   BACKUP_INTERVAL_HOURS: z.coerce.number().int().min(1).default(24),
   BACKUP_RETENTION_DAYS: z.coerce.number().int().min(1).default(14),
@@ -66,5 +67,6 @@ export function readConfig(environment = process.env) {
     APP_URL: url.origin,
     UPLOAD_DIR: resolve(config.UPLOAD_DIR),
     BACKUP_DIR: resolve(config.BACKUP_DIR),
+    BACKUP_WORK_DIR: resolve(config.BACKUP_WORK_DIR),
   };
 }

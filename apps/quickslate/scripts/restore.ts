@@ -45,7 +45,8 @@ export async function restore(
   const expected = (await readFile(`${source}.sha256`, 'utf8')).split(/\s+/)[0];
   if (!expected || expected !== (await checksum(source)))
     throw new Error('Backup checksum does not match');
-  const temporary = await mkdtemp(join(config.BACKUP_DIR, '.restore-'));
+  await mkdir(config.BACKUP_WORK_DIR, { recursive: true });
+  const temporary = await mkdtemp(join(config.BACKUP_WORK_DIR, '.restore-'));
   try {
     const archive = encrypted ? join(temporary, 'archive.tar.gz') : source;
     if (encrypted && identity)

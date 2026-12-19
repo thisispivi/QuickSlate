@@ -8,15 +8,44 @@ import { applicationVersion, readConfig } from '../src/server/config.js';
 import type { Config } from '../src/server/config.js';
 import { createPool, locks } from '../src/server/db.js';
 
+export class CommandError extends Error {
+  constructor(
+    readonly program: string,
+    readonly exitCode: number | null,
+  ) {
+    super(`${program} failed with exit code ${exitCode}`);
+  }
+}
+
 export async function command(program: string, args: string[], environment = process.env) {
   await new Promise<void>((resolve, reject) => {
     const child = spawn(program, args, { env: environment, stdio: ['ignore', 'ignore', 'pipe'] });
     child.stderr.resume();
     child.on('error', reject);
-    child.on('exit', (code) =>
-      code === 0 ? resolve() : reject(new Error(`${program} failed with exit code ${code}`)),
-    );
+    child.on('exit', (code) => (code === 0 ? resolve() : reject(new CommandError(program, code))));
   });
+}
+
+/** The structured log line for a failed backup: the step and an exit or error code, never error text. */
+export function backupFailure(step: string, error: unknown) {
+  const code =
+    error instanceof CommandError
+      ? error.exitCode
+      : error instanceof Error && 'code' in error && typeof error.code === 'string'
+        ? error.code
+        : error instanceof Error
+          ? error.name
+          : 'unknown';
+  return { event: 'backup_failed', step, code };
+}
+
+/** Removes working folders that an interrupted backup or restore left behind. */
+export async function removeStaleWork(directories: string[]) {
+  for (const directory of directories) {
+    const names = await readdir(directory).catch(() => []);
+    for (const name of names.filter((entry) => /^\.(working|restore)-/.test(entry)))
+      await rm(join(directory, name), { recursive: true, force: true });
+  }
 }
 
 export async function checksum(path: string) {
@@ -54,11 +83,14 @@ export function databaseEnvironment(url: string) {
 /**
  * Publishes a complete checksummed snapshot before removing expired archives. With
  * `BACKUP_AGE_RECIPIENT` set, the archive is encrypted to that age recipient as `.tar.gz.age`
- * and the checksum covers the encrypted file.
+ * and the checksum covers the encrypted file. The snapshot is staged in `BACKUP_WORK_DIR`, so
+ * `BACKUP_DIR` only ever receives finished archives. The backup lock is held for the database
+ * dump and the uploads copy only. `progress.step` names the step running when it throws.
  */
-export async function backup(config: Config) {
+export async function backup(config: Config, progress = { step: 'prepare' }) {
   await mkdir(config.BACKUP_DIR, { recursive: true });
-  const temporary = await mkdtemp(join(config.BACKUP_DIR, '.working-'));
+  await mkdir(config.BACKUP_WORK_DIR, { recursive: true });
+  const temporary = await mkdtemp(join(config.BACKUP_WORK_DIR, '.working-'));
   const db = createPool(config.DATABASE_URL);
   const client = await db.connect();
   const started = new Date();
@@ -66,17 +98,31 @@ export async function backup(config: Config) {
   const basename = `quickslate-${started.toISOString().replace(/[:.]/g, '-')}.tar.gz${recipient ? '.age' : ''}`;
   const archive = join(config.BACKUP_DIR, basename);
   const bundle = recipient ? join(temporary, 'archive.tar.gz') : `${archive}.partial`;
+  let unlocked = false;
   try {
+    progress.step = 'lock';
     await client.query('SELECT pg_advisory_lock($1)', [locks.backup]);
-    await command(
-      'pg_dump',
-      ['--format=custom', '--no-owner', '--no-acl', `--file=${join(temporary, 'database.dump')}`],
-      databaseEnvironment(config.DATABASE_URL),
-    );
-    await cp(config.UPLOAD_DIR, join(temporary, 'uploads'), { recursive: true });
-    const migrations = await client.query<{ name: string }>(
-      'SELECT name FROM migrations ORDER BY name',
-    );
+    let migrations;
+    try {
+      progress.step = 'pg_dump';
+      await command(
+        'pg_dump',
+        ['--format=custom', '--no-owner', '--no-acl', `--file=${join(temporary, 'database.dump')}`],
+        databaseEnvironment(config.DATABASE_URL),
+      );
+      progress.step = 'copy_uploads';
+      await cp(config.UPLOAD_DIR, join(temporary, 'uploads'), { recursive: true });
+      progress.step = 'migrations';
+      migrations = await client.query<{ name: string }>(
+        'SELECT name FROM migrations ORDER BY name',
+      );
+    } finally {
+      unlocked = await client.query('SELECT pg_advisory_unlock($1)', [locks.backup]).then(
+        () => true,
+        () => false,
+      );
+    }
+    progress.step = 'manifest';
     await writeFile(
       join(temporary, 'manifest.json'),
       JSON.stringify(
@@ -91,6 +137,7 @@ export async function backup(config: Config) {
         2,
       ),
     );
+    progress.step = 'tar';
     await command('tar', [
       '-czf',
       bundle,
@@ -100,7 +147,9 @@ export async function backup(config: Config) {
       'uploads',
       'manifest.json',
     ]);
+    progress.step = 'encrypt';
     if (recipient) await command('age', ['-r', recipient, '-o', `${archive}.partial`, bundle]);
+    progress.step = 'publish';
     const digest = await checksum(`${archive}.partial`);
     await writeFile(`${archive}.sha256.partial`, `${digest}  ${basename}\n`);
     await rename(`${archive}.partial`, archive);
@@ -115,6 +164,7 @@ export async function backup(config: Config) {
       join(config.BACKUP_DIR, 'status.json.partial'),
       join(config.BACKUP_DIR, 'status.json'),
     );
+    progress.step = 'retention';
     const entries = await Promise.all(
       (await readdir(config.BACKUP_DIR)).map(async (name) => ({
         name,
@@ -128,8 +178,7 @@ export async function backup(config: Config) {
     console.log(JSON.stringify({ event: 'backup_completed', archive: basename }));
     return archive;
   } finally {
-    await client.query('SELECT pg_advisory_unlock($1)', [locks.backup]);
-    client.release();
+    client.release(!unlocked);
     await db.end();
     await rm(temporary, { recursive: true, force: true });
   }
@@ -139,13 +188,16 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   process.umask(0o077);
   const config = readConfig();
   const run = async () => {
+    const progress = { step: 'prepare' };
     try {
-      await backup(config);
-    } catch {
-      console.error(JSON.stringify({ event: 'backup_failed' }));
+      await backup(config, progress);
+    } catch (error) {
+      console.error(JSON.stringify(backupFailure(progress.step, error)));
       if (!process.argv.includes('--schedule')) process.exitCode = 1;
     }
   };
+  if (process.argv.includes('--schedule'))
+    await removeStaleWork([config.BACKUP_DIR, config.BACKUP_WORK_DIR]);
   await run();
   if (process.argv.includes('--schedule')) {
     const interval = setInterval(() => {
