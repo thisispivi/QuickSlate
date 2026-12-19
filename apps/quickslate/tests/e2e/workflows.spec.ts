@@ -36,6 +36,18 @@ async function login(page: Page) {
   cookies = await page.context().cookies();
 }
 
+async function journalled(page: Page, text: string) {
+  return page.evaluate(
+    (needle) =>
+      Object.keys(localStorage).some(
+        (key) =>
+          key.startsWith('quickslate-journal:') &&
+          (key.endsWith(`:${needle}`) || (localStorage.getItem(key) ?? '').includes(needle)),
+      ),
+    text,
+  );
+}
+
 async function showList(page: Page) {
   const list = page.locator('.note-list-panel');
   if (!(await list.isVisible())) await page.locator('.list-tab[aria-pressed="false"]').click();
@@ -140,7 +152,7 @@ test('an abandoned empty note leaves nothing behind and a written one is kept', 
   await page.locator('.new-note').click();
   await expect.poll(noteId).not.toBe('');
   const empty = noteId();
-  await page.waitForTimeout(1200);
+  expect(await journalled(page, empty)).toBe(false);
   expect((await page.request.get(`/api/notes/${empty}`)).status()).toBe(404);
   await page.keyboard.press('Alt+w');
   await expect(page.locator(`[data-tab="${empty}"]`)).toHaveCount(0);
@@ -322,6 +334,29 @@ test('wide tables stay readable and scroll within the editor', async ({ page }) 
   expect(markdownWidth).toBeGreaterThan(1200);
 });
 
+test('tables and checklists in the visual editor have accessible names', async ({ page }) => {
+  await login(page);
+  await newMarkdownNote(
+    page,
+    `Accessible table ${Date.now()}`,
+    '| Day | Plan |\n| --- | --- |\n| Monday | Train |\n\n- [ ] Pack\n- [x] Book',
+  );
+  await page.getByRole('button', { name: 'Visual', exact: true }).click();
+  const editor = page.locator('.editor-panel .visual-editor');
+  await expect(editor.getByRole('button', { name: 'Add column' })).toBeVisible();
+  await expect(editor.getByRole('button', { name: 'Add row' })).toBeVisible();
+  await expect(editor.getByRole('textbox', { name: 'Row 2, column 2' })).toBeVisible();
+  await expect(editor.getByRole('group').getByRole('checkbox')).toHaveCount(2);
+  const results = await new AxeBuilder({ page }).include('.editor-panel .visual-editor').analyze();
+  expect(
+    results.violations
+      .filter((violation) => violation.impact === 'critical' || violation.impact === 'serious')
+      .flatMap((violation) =>
+        violation.nodes.map((node) => `${violation.id} ${node.target.join(' ')}`),
+      ),
+  ).toEqual([]);
+});
+
 test('the sidebar resizes by drag and keyboard and keeps its width', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await login(page);
@@ -444,11 +479,10 @@ test('shared text becomes a note only after confirmation', async ({ page }) => {
   const dialog = page.getByRole('dialog', { name: 'Create a note from shared text?' });
   await page.goto(`/share?text=${encodeURIComponent(text)}`);
   await expect(dialog).toContainText(text);
-  await page.waitForTimeout(1500);
-  expect(saves).toHaveLength(0);
+  expect(await journalled(page, text)).toBe(false);
   await dialog.getByRole('button', { name: 'Cancel', exact: true }).click();
   await expect(dialog).toBeHidden();
-  await page.waitForTimeout(1500);
+  expect(await journalled(page, text)).toBe(false);
   expect(saves).toHaveLength(0);
   await page.goto(`/share?text=${encodeURIComponent(text)}`);
   await dialog.getByRole('button', { name: 'Create note', exact: true }).click();
@@ -937,6 +971,7 @@ test('keyboard users reach every area quickly and assistive technology hears nam
 test('back and forward move between notes and views, and changes can be undone', async ({
   page,
 }) => {
+  await page.clock.install();
   await login(page);
   const word = `hist${Date.now()}`;
   const title = page.getByLabel('Give it a title, if you like');
@@ -966,7 +1001,7 @@ test('back and forward move between notes and views, and changes can be undone',
   await page.getByRole('menuitem', { name: 'Archive note', exact: true }).click();
   await expect(toast).toContainText('Note archived');
   await toast.hover();
-  await page.waitForTimeout(10_500);
+  await page.clock.runFor(10_500);
   await expect(toast).toBeVisible();
   await toast.getByRole('button', { name: 'Undo', exact: true }).click();
   await expect(toast).toBeHidden();
@@ -1035,6 +1070,7 @@ test('motion stays quiet: no list replay, delayed tooltips, an editor skeleton w
     await new Promise((resolve) => setTimeout(resolve, 800));
     await route.continue();
   });
+  await page.clock.install();
   await login(page);
   await page.evaluate(() => {
     (window as unknown as { layoutShift: number }).layoutShift = 0;
@@ -1067,13 +1103,13 @@ test('motion stays quiet: no list replay, delayed tooltips, an editor skeleton w
   await page.locator('.note-list-panel').getByRole('tab').first().click();
   const history = page.getByRole('button', { name: 'Version history', exact: true });
   await page.mouse.move(0, 0);
-  await page.waitForTimeout(500);
+  await page.clock.runFor(500);
   await history.hover();
-  await page.waitForTimeout(200);
+  await page.clock.runFor(200);
   await expect(page.getByRole('tooltip')).toHaveCount(0);
   await expect(page.getByRole('tooltip')).toHaveText('Version history');
   await page.mouse.move(0, 0);
-  await page.waitForTimeout(500);
+  await page.clock.runFor(500);
   await page.getByRole('button', { name: 'More actions', exact: true }).focus();
   await expect(page.getByRole('tooltip')).toHaveText('More actions', { timeout: 300 });
   await page.emulateMedia({ reducedMotion: 'reduce' });
@@ -1618,6 +1654,7 @@ test('compact mode reveals navigation from the edge and split view shows two not
 });
 
 test('tags are picked from a combobox and typed inline with # autocomplete', async ({ page }) => {
+  await page.clock.install();
   await login(page);
   const word = `tg${Date.now()}`;
   const title = page.getByLabel('Give it a title, if you like');
@@ -1674,7 +1711,7 @@ test('tags are picked from a combobox and typed inline with # autocomplete', asy
   await expect(menu).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(menu).toHaveCount(0);
-  await page.waitForTimeout(300);
+  await page.clock.runFor(300);
   await expect(menu).toHaveCount(0);
   await page.getByRole('button', { name: 'Markdown', exact: true }).click();
   await expect(source).toHaveValue(new RegExp(`^Plan without tags #${word}alpha #${word}$`));

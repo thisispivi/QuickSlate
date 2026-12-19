@@ -252,6 +252,35 @@ export default function VisualEditor({
       root.removeAttribute('aria-activedescendant');
     }
   }, [open, active, tagMenuId]);
+  useEffect(() => {
+    const root = wrapper.current;
+    if (!root) return;
+    const label = (element: Element, name: string) => {
+      if (element.getAttribute('aria-label') !== name) element.setAttribute('aria-label', name);
+    };
+    const apply = () => {
+      for (const button of root.querySelectorAll('button[class*="addColumnButton"]'))
+        label(button, t('tableAddColumn'));
+      for (const button of root.querySelectorAll('button[class*="addRowButton"]'))
+        label(button, t('tableAddRow'));
+      for (const body of root.querySelectorAll<HTMLTableSectionElement>('table > tbody'))
+        [...body.rows].forEach((row, rowIndex) =>
+          [...row.cells]
+            .filter((cell) => !cell.hasAttribute('data-tool-cell'))
+            .forEach((cell, columnIndex) => {
+              const editable = cell.querySelector('[contenteditable]');
+              if (editable)
+                label(editable, t('tableCell', { row: rowIndex + 1, column: columnIndex + 1 }));
+            }),
+        );
+      for (const list of root.querySelectorAll('ul:has(> li[role="checkbox"])'))
+        if (list.getAttribute('role') !== 'group') list.setAttribute('role', 'group');
+    };
+    apply();
+    const observer = new MutationObserver(apply);
+    observer.observe(root, { childList: true, subtree: true });
+    return () => observer.disconnect();
+  }, [t]);
   const [codeExtensions] = useState(() => [
     syntaxHighlighting(classHighlighter),
     copyButton(t('copyCode'), t('codeCopied')),
