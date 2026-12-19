@@ -1996,6 +1996,7 @@ test('one main landmark, announced results and shortcut names that start with th
   await page.getByRole('combobox').fill('Settings');
   await expect(page.getByRole('dialog').getByRole('status')).toHaveText(/^\d+ results?$/);
   await page.keyboard.press('Escape');
+  await expect(page.locator('dialog')).toHaveCount(0);
   const results = await new AxeBuilder({ page })
     .withRules([
       'skip-link',
@@ -2005,14 +2006,18 @@ test('one main landmark, announced results and shortcut names that start with th
       'label-content-name-mismatch',
     ])
     .analyze();
-  expect(results.violations.map((violation) => violation.id)).toEqual([]);
+  expect(
+    results.violations.flatMap((violation) =>
+      violation.nodes.map((node) => `${violation.id} ${node.target.join(' ')}`),
+    ),
+  ).toEqual([]);
   await page.getByRole('button', { name: 'Settings', exact: true }).click();
   await page.getByRole('dialog').getByRole('tab', { name: 'Appearance', exact: true }).click();
   await expect(
     page.getByRole('button', { name: /, change the shortcut for / }).first(),
   ).toBeVisible();
   const shortcuts = await new AxeBuilder({ page })
-    .include('[role="dialog"]')
+    .include('dialog[open]')
     .withRules(['label-content-name-mismatch'])
     .analyze();
   expect(shortcuts.violations).toEqual([]);
