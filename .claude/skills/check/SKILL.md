@@ -22,6 +22,20 @@ Run every command from the repository root, in this order, with the committed lo
 
 Record each exit code and the unit test count. Compare against the previous run or the baseline you took before changing anything; a lower test count is a regression even when everything passes.
 
+## Security scans while CI is paused
+
+The CI and Release workflows are disabled until Actions minutes return, so the `security` job does not run. Before merging, run its two scans from the repository root with Docker, and treat any finding as a failed check:
+
+```sh
+docker run --rm -v "$PWD:/repo:ro" zricethezav/gitleaks:v8.30.1@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f git /repo --redact
+```
+
+```sh
+docker run --rm -v "$PWD:/src" -w /src semgrep/semgrep:1.187.0@sha256:0c8dfa7aa1ca8c50233ec9110e8cd88d139dedd603d56507493f74c6f4b3e062 semgrep scan --metrics=off --error --config p/typescript --config p/nodejsscan --config p/owasp-top-ten --config p/react --config p/github-actions --config p/dockerfile --exclude-rule ajinabraham.njsscan.xss.xss_node.express_xss --exclude-rule javascript.express.security.audit.xss.direct-response-write.direct-response-write --exclude-rule dockerfile.security.missing-user.missing-user --exclude-rule dockerfile.security.missing-user-entrypoint.missing-user-entrypoint --exclude-rule yaml.github-actions.security.workflow-run-target-code-checkout.workflow-run-target-code-checkout apps/quickslate/src apps/quickslate/scripts .github
+```
+
+Keep these in step with the `security` job in `.github/workflows/ci.yml`. When minutes return, re-enable the CI and Release workflows, restore the three required checks on the `main` ruleset, and drop this section.
+
 ## Hard rules
 
 - Never claim a check passed unless you ran it and read the output.

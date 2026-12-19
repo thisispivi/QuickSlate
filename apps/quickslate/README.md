@@ -15,7 +15,7 @@ Open <http://localhost:15555> and create the first account with the `SETUP_TOKEN
 
 Node is needed only to generate `.env` outside Docker. You can instead copy `.env.example` to `.env` and fill it in yourself, with at least 32 random bytes for `POSTGRES_PASSWORD` and 24 for `SETUP_TOKEN`. Write the database password in hexadecimal so the connection URL needs no escaping.
 
-To use another port, change both `QUICKSLATE_PORT` and the port in `APP_URL`. For public access, set `APP_URL` to the exact HTTPS origin and put a reverse proxy in front of the app. If the proxy runs on the same host, set `QUICKSLATE_PORT=127.0.0.1:15555` so the app accepts connections only through it. The production Compose file publishes no PostgreSQL port.
+To use another port, change both `QUICKSLATE_PORT` and the port in `APP_URL`. For public access, set `APP_URL` to the exact HTTPS origin and put a reverse proxy in front of the app. The default `QUICKSLATE_PORT=127.0.0.1:15555` accepts connections only from this host, so a proxy on the same host is the only way in. To reach the app from other machines without a proxy, set `QUICKSLATE_PORT=15555` to publish it on every interface. The production Compose file publishes no PostgreSQL port.
 
 ## What is included
 
@@ -35,7 +35,7 @@ To use another port, change both `QUICKSLATE_PORT` and the port in `APP_URL`. Fo
 | `APP_URL`               | Exact browser origin; mandatory; HTTPS for remote production | local setup uses `http://localhost:15555` |
 | `POSTGRES_PASSWORD`     | Database password; mandatory, randomly generated             | none                                      |
 | `SETUP_TOKEN`           | First-account setup token; mandatory                         | none                                      |
-| `QUICKSLATE_PORT`       | Published port, optionally bound to an address               | `15555`                                   |
+| `QUICKSLATE_PORT`       | Published port, optionally bound to an address               | `127.0.0.1:15555`                         |
 | `POSTGRES_PATH`         | Host database directory                                      | `./data/postgres`                         |
 | `UPLOAD_PATH`           | Host attachment directory                                    | `./data/uploads`                          |
 | `BACKUP_PATH`           | Host backup directory, suitable for a NAS or separate disk   | `./backups`                               |
