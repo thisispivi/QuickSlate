@@ -10,9 +10,16 @@ export const escape = (text: string) =>
  */
 export function safeUrl(href: string, image = false) {
   const value = [...href].filter((char) => char > ' ' && char !== '\u007f').join('');
-  const scheme = /^([a-z][a-z\d+.-]*):/i.exec(value)?.[1]?.toLowerCase();
-  if (!scheme || scheme === 'http' || scheme === 'https') return true;
-  return image ? /^data:image\//i.test(value) : scheme === 'mailto';
+  const colon = value.indexOf(':');
+  const scheme = value.slice(0, Math.max(colon, 0)).toLowerCase();
+  const letter = (char: string) => char >= 'a' && char <= 'z';
+  const isScheme =
+    letter(scheme.charAt(0)) &&
+    [...scheme].every(
+      (char) => letter(char) || (char >= '0' && char <= '9') || '+.-'.includes(char),
+    );
+  if (!isScheme || scheme === 'http' || scheme === 'https') return true;
+  return image ? value.toLowerCase().startsWith('data:image/') : scheme === 'mailto';
 }
 
 /** Renders a link with an unsafe URL as its text and an unsafe image as its alt text. */
