@@ -90,9 +90,19 @@ export function databaseEnvironment(url: string) {
 export async function backup(config: Config, progress = { step: 'prepare' }) {
   await mkdir(config.BACKUP_DIR, { recursive: true });
   await mkdir(config.BACKUP_WORK_DIR, { recursive: true });
-  const temporary = await mkdtemp(join(config.BACKUP_WORK_DIR, '.working-'));
   const db = createPool(config.DATABASE_URL);
-  const client = await db.connect();
+  progress.step = 'connect';
+  const client = await db.connect().catch(async (error: unknown) => {
+    await db.end();
+    throw error;
+  });
+  const temporary = await mkdtemp(join(config.BACKUP_WORK_DIR, '.working-')).catch(
+    async (error: unknown) => {
+      client.release();
+      await db.end();
+      throw error;
+    },
+  );
   const started = new Date();
   const recipient = config.BACKUP_AGE_RECIPIENT;
   const basename = `quickslate-${started.toISOString().replace(/[:.]/g, '-')}.tar.gz${recipient ? '.age' : ''}`;
