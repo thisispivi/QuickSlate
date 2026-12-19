@@ -8,14 +8,16 @@ import { mkdir, readFile } from 'node:fs/promises';
 import { resolve, join } from 'node:path';
 import { ZodError } from 'zod';
 import type { Config } from './config.js';
+import { backupStatusSchema } from '../shared/contracts.js';
+import type { BackupStatus } from '../shared/contracts.js';
 import type { Database } from './db.js';
-import { authRoutes } from './auth.js';
+import { authRoutes } from './auth-routes.js';
 import { noteRoutes } from './note-routes.js';
 import { organisationRoutes } from './organisation-routes.js';
 import { tagRoutes } from './tag-routes.js';
 import { attachmentRoutes } from './attachment-routes.js';
 import { transferRoutes } from './transfer-routes.js';
-import { HttpError } from './rows.js';
+import { HttpError } from './http-error.js';
 import { reportError } from './observability.js';
 
 export async function buildApp(config: Config, db: Database, serveStatic = true) {
@@ -102,10 +104,12 @@ export async function buildApp(config: Config, db: Database, serveStatic = true)
   tagRoutes(app, db);
   attachmentRoutes(app, db, config);
   transferRoutes(app, db, config);
-  app.get('/api/backup-status', async () => {
-    const text = await readFile(join(config.BACKUP_DIR, 'status.json'), 'utf8').catch(() => null);
+  app.get('/api/backup-status', async (): Promise<BackupStatus> => {
+    const last = await readFile(join(config.BACKUP_DIR, 'status.json'), 'utf8')
+      .then((text) => backupStatusSchema.shape.last.parse(JSON.parse(text)))
+      .catch(() => null);
     return {
-      last: text ? (JSON.parse(text) as unknown) : null,
+      last,
       retentionDays: config.BACKUP_RETENTION_DAYS,
       intervalHours: config.BACKUP_INTERVAL_HOURS,
     };

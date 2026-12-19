@@ -3,7 +3,11 @@ import { readdir, readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import type { PoolClient } from 'pg';
 
-export const BACKUP_LOCK = 73415555;
+/** Fixed advisory lock keys: backups and restores, migrations, and first-run setup. */
+export const locks = { backup: 73415555, migrations: 73415556, setup: 73415557 } as const;
+
+/** Seeds for per-key transaction locks taken with `hashtextextended(key, scope)`. */
+export const lockScopes = { mutation: 0, note: 1, folders: 2, tags: 3 } as const;
 
 export function createPool(connectionString: string) {
   pg.types.setTypeParser(1184, (value) => new Date(value).toISOString());
@@ -20,7 +24,7 @@ export async function transaction<T>(
   const client = await db.connect();
   try {
     await client.query('BEGIN');
-    await client.query('SELECT pg_advisory_xact_lock_shared($1)', [BACKUP_LOCK]);
+    await client.query('SELECT pg_advisory_xact_lock_shared($1)', [locks.backup]);
     const result = await operation(client);
     await client.query('COMMIT');
     return result;
@@ -35,17 +39,17 @@ export async function transaction<T>(
 export async function withBackupLock<T>(db: Database, operation: () => Promise<T>): Promise<T> {
   const lock = await db.connect();
   try {
-    await lock.query('SELECT pg_advisory_lock_shared($1)', [BACKUP_LOCK]);
+    await lock.query('SELECT pg_advisory_lock_shared($1)', [locks.backup]);
     return await operation();
   } finally {
-    await lock.query('SELECT pg_advisory_unlock_shared($1)', [BACKUP_LOCK]);
+    await lock.query('SELECT pg_advisory_unlock_shared($1)', [locks.backup]);
     lock.release();
   }
 }
 
 export async function migrate(db: Database) {
   await transaction(db, async (client) => {
-    await client.query('SELECT pg_advisory_xact_lock(73415556)');
+    await client.query('SELECT pg_advisory_xact_lock($1)', [locks.migrations]);
     await client.query(
       'CREATE TABLE IF NOT EXISTS migrations (name text PRIMARY KEY, applied_at timestamptz NOT NULL DEFAULT now())',
     );

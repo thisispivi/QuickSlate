@@ -8,12 +8,3 @@ export const summaryColumns = noteColumns.replace(
 );
 export const folderColumns = `id, name, parent_id AS "parentId", position, deleted_at AS "deletedAt"`;
 export const attachmentColumns = `id, note_id AS "noteId", name, mime, size, checksum, created_at AS "createdAt"`;
-
-export class HttpError extends Error {
-  constructor(
-    public statusCode: number,
-    public code: string,
-  ) {
-    super(code);
-  }
-}

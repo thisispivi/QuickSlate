@@ -2,9 +2,10 @@ import { createHash } from 'node:crypto';
 import { unlink, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fileTypeFromBuffer } from 'file-type';
+import type { FastifyBaseLogger } from 'fastify';
 import type { PoolClient } from 'pg';
 import type { Attachment } from '../shared/contracts.js';
-import { attachmentColumns } from './rows.js';
+import { attachmentColumns } from './sql-columns.js';
 
 /** Drops C0 controls and DEL, strips any directory part and keeps at most 200 characters. */
 export function attachmentName(raw: string) {
@@ -70,5 +71,18 @@ export async function deleteUnlinkedAttachments(client: PoolClient, userId: stri
   return removed.rows.map((row) => row.id);
 }
 
-export const removeAttachmentFiles = (uploadDir: string, ids: string[]) =>
-  Promise.all(ids.map((id) => unlink(join(uploadDir, id)).catch(() => undefined)));
+/**
+ * Deletes stored upload files. A missing file is ignored; any other failure is logged as
+ * `upload_unlink_failed` with the attachment id and error code when `log` is given, and
+ * never thrown, so callers can run it after their transaction has committed.
+ */
+export const removeAttachmentFiles = (uploadDir: string, ids: string[], log?: FastifyBaseLogger) =>
+  Promise.all(
+    ids.map((id) =>
+      unlink(join(uploadDir, id)).catch((error: unknown) => {
+        const code =
+          error && typeof error === 'object' && 'code' in error ? String(error.code) : 'unknown';
+        if (code !== 'ENOENT') log?.warn({ event: 'upload_unlink_failed', attachmentId: id, code });
+      }),
+    ),
+  );

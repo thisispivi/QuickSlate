@@ -17,7 +17,7 @@ import { pathToFileURL } from 'node:url';
 import { z } from 'zod';
 import { readConfig } from '../src/server/config.js';
 import type { Config } from '../src/server/config.js';
-import { BACKUP_LOCK, createPool } from '../src/server/db.js';
+import { createPool, locks } from '../src/server/db.js';
 
 export async function command(program: string, args: string[], environment = process.env) {
   await new Promise<void>((resolve, reject) => {
@@ -79,7 +79,7 @@ export async function backup(config: Config) {
   const basename = `quickslate-${started.toISOString().replace(/[:.]/g, '-')}.tar.gz`;
   const archive = join(config.BACKUP_DIR, basename);
   try {
-    await client.query('SELECT pg_advisory_lock($1)', [BACKUP_LOCK]);
+    await client.query('SELECT pg_advisory_lock($1)', [locks.backup]);
     await command(
       'pg_dump',
       ['--format=custom', '--no-owner', '--no-acl', `--file=${join(temporary, 'database.dump')}`],
@@ -139,7 +139,7 @@ export async function backup(config: Config) {
     console.log(JSON.stringify({ event: 'backup_completed', archive: basename }));
     return archive;
   } finally {
-    await client.query('SELECT pg_advisory_unlock($1)', [BACKUP_LOCK]);
+    await client.query('SELECT pg_advisory_unlock($1)', [locks.backup]);
     client.release();
     await db.end();
     await rm(temporary, { recursive: true, force: true });

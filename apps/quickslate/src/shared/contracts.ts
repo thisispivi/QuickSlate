@@ -8,13 +8,14 @@ export const limits = {
   folderName: 100,
   username: 100,
   excerpt: 220,
+  content: 2_000_000,
 } as const;
 
 export const uuid = z.uuid();
 const timestamp = z.iso.datetime();
 const noteFields = z.object({
   title: z.string().max(limits.title),
-  content: z.string().max(2_000_000),
+  content: z.string().max(limits.content),
   folderId: uuid.nullable(),
   tags: z.array(z.string().trim().min(1).max(limits.tag)).max(limits.tags),
   pinnedAt: timestamp.nullable(),
@@ -108,7 +109,23 @@ export const preferencesSchema = z.object({
     .catch({ open: [], pinned: [], preview: null })
     .default({ open: [], pinned: [], preview: null }),
 });
-export const tagChangeSchema = z.object({ ids: z.array(uuid) });
+export const idsSchema = z.object({ ids: z.array(uuid) });
+export const importResultSchema = z.object({ count: z.number() });
+export const backupStatusSchema = z.object({
+  last: z.looseObject({ completedAt: z.string(), nextAt: z.string().optional() }).nullable(),
+  retentionDays: z.number(),
+  intervalHours: z.number(),
+});
+export type BackupStatus = z.infer<typeof backupStatusSchema>;
+export const sessionsSchema = z.array(
+  z.object({
+    current: z.boolean(),
+    createdAt: z.string(),
+    expiresAt: z.string(),
+    agent: z.string(),
+  }),
+);
+export type DeviceSession = z.infer<typeof sessionsSchema>[number];
 export const tagRemovalSchema = z.object({
   name: z.string(),
   colour: tagColourSchema.nullable(),

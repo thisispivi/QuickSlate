@@ -19,7 +19,8 @@ import {
 import { transaction } from './db.js';
 import { importKeep } from './keep-import.js';
 import { removeAttachmentFiles, sha256, storeAttachment } from './attachments.js';
-import { noteColumns, folderColumns, attachmentColumns, HttpError } from './rows.js';
+import { noteColumns, folderColumns, attachmentColumns } from './sql-columns.js';
+import { HttpError } from './http-error.js';
 import { limits } from '../shared/contracts.js';
 
 const MAX_ARCHIVE_BYTES = 250 * 1024 * 1024;
@@ -168,7 +169,7 @@ async function importMarkdown({ client, userId, files }: ImportRun) {
   let count = 0;
   for (const [path, bytes] of Object.entries(files)) {
     if (!path.toLowerCase().endsWith('.md')) continue;
-    if (bytes.length > 2_000_000) throw new HttpError(413, 'fileTooLarge');
+    if (bytes.length > limits.content) throw new HttpError(413, 'fileTooLarge');
     const parts = path.split('/').filter(Boolean);
     const filename = parts.pop() ?? 'Untitled.md';
     let parent: string | null = null;

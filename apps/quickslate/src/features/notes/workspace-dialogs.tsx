@@ -1,5 +1,5 @@
-import { z } from 'zod';
 import type { Note } from '../../shared/contracts';
+import { idsSchema } from '../../shared/contracts';
 import { errorKey, useI18n } from '../../i18n/context';
 import { api, okSchema } from '../sync/api';
 import type { DraftStore } from '../sync/draft-store';
@@ -83,7 +83,7 @@ export function WorkspaceDialogs({
             void store
               .flushOrThrow()
               .then(async () => {
-                const result = await api('/trash', z.object({ ids: z.array(z.string().uuid()) }), {
+                const result = await api('/trash', idsSchema, {
                   method: 'DELETE',
                   body: JSON.stringify({ confirmation: 'DELETE' }),
                 });

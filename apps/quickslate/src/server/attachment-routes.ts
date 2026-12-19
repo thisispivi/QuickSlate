@@ -8,7 +8,8 @@ import type { Config } from './config.js';
 import type { Attachment } from '../shared/contracts.js';
 import { attachmentPath, uuid } from '../shared/contracts.js';
 import { transaction, withBackupLock } from './db.js';
-import { HttpError, attachmentColumns } from './rows.js';
+import { attachmentColumns } from './sql-columns.js';
+import { HttpError } from './http-error.js';
 import { removeAttachmentFiles, storeAttachment } from './attachments.js';
 
 export function attachmentRoutes(app: FastifyInstance, db: Database, config: Config) {
@@ -66,7 +67,7 @@ export function attachmentRoutes(app: FastifyInstance, db: Database, config: Con
         if (used.rowCount) throw new HttpError(409, 'attachmentInUse');
         await client.query('DELETE FROM attachments WHERE id=$1', [id]);
       });
-      await removeAttachmentFiles(config.UPLOAD_DIR, [id]);
+      await removeAttachmentFiles(config.UPLOAD_DIR, [id], request.log);
     });
     return { ok: true };
   });

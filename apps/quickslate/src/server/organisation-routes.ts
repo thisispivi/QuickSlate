@@ -2,10 +2,15 @@ import { z } from 'zod';
 import { randomUUID } from 'node:crypto';
 import type { FastifyInstance } from 'fastify';
 import type { Database } from './db.js';
-import { transaction } from './db.js';
+import { lockScopes, transaction } from './db.js';
 import { folderSchema, limits, uuid } from '../shared/contracts.js';
 import type { Folder } from '../shared/contracts.js';
-import { folderColumns, HttpError } from './rows.js';
+import { folderColumns } from './sql-columns.js';
+import { HttpError } from './http-error.js';
+
+/** Selects folder $1 of user $2 and every folder below it as `children`. */
+const folderSubtree =
+  'WITH RECURSIVE children AS(SELECT id FROM folders WHERE id=$1 AND user_id=$2 UNION ALL SELECT f.id FROM folders f JOIN children c ON f.parent_id=c.id WHERE f.user_id=$2)';
 
 export function organisationRoutes(app: FastifyInstance, db: Database) {
   app.get('/api/bootstrap', async (request) => {
@@ -46,7 +51,10 @@ export function organisationRoutes(app: FastifyInstance, db: Database) {
     const { id } = z.object({ id: uuid }).parse(request.params);
     const input = folderSchema.omit({ id: true }).parse(request.body);
     return transaction(db, async (client) => {
-      await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1,2))', [request.userId]);
+      await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1,$2))', [
+        request.userId,
+        lockScopes.folders,
+      ]);
       await checkParent(client, request.userId, id, input.parentId);
       const result = await client.query<Folder>(
         `INSERT INTO folders(id,user_id,name,parent_id,position,deleted_at) VALUES($1,$2,$3,$4,$5,$6) ON CONFLICT(id) DO UPDATE SET name=EXCLUDED.name,parent_id=EXCLUDED.parent_id,position=EXCLUDED.position,deleted_at=EXCLUDED.deleted_at WHERE folders.user_id=$2 RETURNING ${folderColumns}`,
@@ -55,11 +63,11 @@ export function organisationRoutes(app: FastifyInstance, db: Database) {
       if (!result.rows[0]) throw new HttpError(404, 'notFound');
       if (input.deletedAt) {
         await client.query(
-          'WITH RECURSIVE children AS(SELECT id FROM folders WHERE id=$1 AND user_id=$2 UNION ALL SELECT f.id FROM folders f JOIN children c ON f.parent_id=c.id WHERE f.user_id=$2) UPDATE folders SET deleted_at=$3 WHERE id IN(SELECT id FROM children)',
+          `${folderSubtree} UPDATE folders SET deleted_at=$3 WHERE id IN(SELECT id FROM children)`,
           [id, request.userId, input.deletedAt],
         );
         await client.query(
-          'WITH RECURSIVE children AS(SELECT id FROM folders WHERE id=$1 AND user_id=$2 UNION ALL SELECT f.id FROM folders f JOIN children c ON f.parent_id=c.id WHERE f.user_id=$2) UPDATE notes SET deleted_at=$3,version=version+1,updated_at=now() WHERE user_id=$2 AND folder_id IN(SELECT id FROM children) AND deleted_at IS NULL',
+          `${folderSubtree} UPDATE notes SET deleted_at=$3,version=version+1,updated_at=now() WHERE user_id=$2 AND folder_id IN(SELECT id FROM children) AND deleted_at IS NULL`,
           [id, request.userId, input.deletedAt],
         );
       }
@@ -70,11 +78,13 @@ export function organisationRoutes(app: FastifyInstance, db: Database) {
   app.post('/api/folders/:id/move', async (request) => {
     const { id } = z.object({ id: uuid }).parse(request.params);
     const input = z
-      .object({ parentId: uuid.nullable(), index: z.number().int().min(0) })
-      .strict()
+      .strictObject({ parentId: uuid.nullable(), index: z.number().int().min(0) })
       .parse(request.body);
     return transaction(db, async (client) => {
-      await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1,2))', [request.userId]);
+      await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1,$2))', [
+        request.userId,
+        lockScopes.folders,
+      ]);
       const folder = await client.query(
         'SELECT id FROM folders WHERE id=$1 AND user_id=$2 AND deleted_at IS NULL FOR UPDATE',
         [id, request.userId],
@@ -109,11 +119,11 @@ export function organisationRoutes(app: FastifyInstance, db: Database) {
         [id],
       );
       await client.query(
-        'WITH RECURSIVE children AS(SELECT id FROM folders WHERE id=$1 AND user_id=$2 UNION ALL SELECT f.id FROM folders f JOIN children c ON f.parent_id=c.id WHERE f.user_id=$2) UPDATE notes SET deleted_at=NULL,version=version+1,updated_at=now() WHERE user_id=$2 AND folder_id IN(SELECT id FROM children) AND deleted_at=$3',
+        `${folderSubtree} UPDATE notes SET deleted_at=NULL,version=version+1,updated_at=now() WHERE user_id=$2 AND folder_id IN(SELECT id FROM children) AND deleted_at=$3`,
         [id, request.userId, folder.deleted_at],
       );
       await client.query(
-        'WITH RECURSIVE children AS(SELECT id FROM folders WHERE id=$1 AND user_id=$2 UNION ALL SELECT f.id FROM folders f JOIN children c ON f.parent_id=c.id WHERE f.user_id=$2) UPDATE folders SET deleted_at=NULL WHERE id IN(SELECT id FROM children) AND deleted_at=$3',
+        `${folderSubtree} UPDATE folders SET deleted_at=NULL WHERE id IN(SELECT id FROM children) AND deleted_at=$3`,
         [id, request.userId, folder.deleted_at],
       );
       return { ok: true };

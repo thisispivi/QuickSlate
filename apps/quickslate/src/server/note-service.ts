@@ -2,7 +2,9 @@ import { randomUUID } from 'node:crypto';
 import type { PoolClient } from 'pg';
 import type { Note, SaveNote, SaveResult } from '../shared/contracts.js';
 import { attachmentIds } from '../shared/contracts.js';
-import { noteColumns, HttpError } from './rows.js';
+import { noteColumns } from './sql-columns.js';
+import { HttpError } from './http-error.js';
+import { lockScopes } from './db.js';
 
 export async function getNote(client: PoolClient, userId: string, id: string, lock = false) {
   const result = await client.query<Note>(
@@ -46,15 +48,19 @@ export async function saveNote(
   id: string,
   input: SaveNote,
 ): Promise<SaveResult> {
-  await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))', [
+  await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1,$2))', [
     userId + input.mutationId,
+    lockScopes.mutation,
   ]);
   const replay = await client.query<{ result: SaveResult }>(
     'SELECT result FROM mutations WHERE id=$1 AND user_id=$2',
     [input.mutationId, userId],
   );
   if (replay.rows[0]) return replay.rows[0].result;
-  await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1,1))', [id]);
+  await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1,$2))', [
+    id,
+    lockScopes.note,
+  ]);
   const existing = await getNote(client, userId, id, true);
   if (input.folderId) {
     const folder = await client.query('SELECT id FROM folders WHERE id=$1 AND user_id=$2', [
@@ -71,7 +77,6 @@ export async function saveNote(
   } else if (!existing || existing.version !== input.baseVersion) {
     const conflict = await insertNote(client, userId, randomUUID(), {
       ...input,
-      title: input.title,
       archivedAt: null,
       deletedAt: null,
     });
