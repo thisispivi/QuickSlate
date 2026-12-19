@@ -15,14 +15,16 @@ describe('configuration', () => {
     expect(() => readConfig({})).toThrow('Invalid configuration');
     expect(preferencesSchema.parse({}).theme).toBe('system');
   });
-  it('accepts only an age X25519 recipient for backup encryption', () => {
+  it('accepts only an age recipient for backup encryption', () => {
     const base = {
       DATABASE_URL: 'postgres://user:pass@localhost/db',
       APP_URL: 'http://localhost:15555',
       SETUP_TOKEN: 'x'.repeat(30),
     };
     const recipient = 'age1ql3z7hjy54pw3hyww5ayyfg7zqgvc7w3j2elw8zmrj2kg5sfn9aqmcac8p';
+    const hybrid = `age1pq1${'q'.repeat(1950)}`;
     expect(readConfig(base).BACKUP_AGE_RECIPIENT).toBe('');
+    expect(readConfig({ ...base, BACKUP_AGE_RECIPIENT: hybrid }).BACKUP_AGE_RECIPIENT).toBe(hybrid);
     expect(readConfig({ ...base, BACKUP_AGE_RECIPIENT: recipient }).BACKUP_AGE_RECIPIENT).toBe(
       recipient,
     );

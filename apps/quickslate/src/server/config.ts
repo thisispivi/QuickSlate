@@ -16,7 +16,13 @@ const environmentSchema = z.object({
   TRUST_PROXY: z.string().trim().default(''),
   BUGSINK_DSN: z.union([z.literal(''), z.url()]).default(''),
   BACKUP_AGE_RECIPIENT: z
-    .union([z.literal(''), z.string().regex(/^age1[02-9ac-hj-np-z]{58}$/)])
+    .union([
+      z.literal(''),
+      z
+        .string()
+        .max(4096)
+        .regex(/^age1(?:pq1)?[02-9ac-hj-np-z]{58,}$/),
+    ])
     .default(''),
   HEALTH_CHECK_TOKEN: z.union([z.literal(''), z.string().min(16)]).default(''),
 });

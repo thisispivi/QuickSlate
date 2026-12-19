@@ -22,7 +22,7 @@ To encrypt archives before they reach the backup disk, create an [age](https://a
 age-keygen -o quickslate-backup.key
 ```
 
-Set `BACKUP_AGE_RECIPIENT` in `.env` to the public key it prints (`age1…`) and restart the backup service. Archives are then named `quickslate-TIMESTAMP.tar.gz.age`, hold no readable `database.dump`, and the `.sha256` sidecar covers the encrypted file. The server only ever holds the public key, so it cannot read its own backups; losing the identity file makes every encrypted archive unrecoverable. An empty `BACKUP_AGE_RECIPIENT` keeps archives unencrypted.
+Set `BACKUP_AGE_RECIPIENT` in `.env` to the public key it prints. Current age releases create a post-quantum hybrid key (`age1pq1…`); a classic X25519 key from `age-keygen -pq=false` (`age1…`) works too. Restart the backup service after the change. Archives are then named `quickslate-TIMESTAMP.tar.gz.age`, hold no readable `database.dump`, and the `.sha256` sidecar covers the encrypted file. The server only ever holds the public key, so it cannot read its own backups; losing the identity file makes every encrypted archive unrecoverable. An empty `BACKUP_AGE_RECIPIENT` keeps archives unencrypted.
 
 ## Restore
 
