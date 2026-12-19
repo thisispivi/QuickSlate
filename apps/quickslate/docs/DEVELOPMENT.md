@@ -8,7 +8,7 @@ pnpm run setup
 docker compose -f compose.yml -f compose.test.yml up -d postgres
 ```
 
-The test override exposes PostgreSQL only on `127.0.0.1:15432`. Never use this override for production. It uses the same Compose project and `POSTGRES_PATH` as a deployed instance in this directory, so on a machine that also runs your real QuickSlate, use a separate checkout or set a different `-p` project name and `POSTGRES_PATH`. To run the app on the host, add `DATABASE_URL=postgres://quickslate:YOUR_PASSWORD@127.0.0.1:15432/quickslate` to `.env`, matching the generated database password. `APP_URL=http://localhost:15555` matches the Vite development server. Then run `pnpm dev`. Fastify uses port 3000 and Vite proxies `/api` requests.
+The test override exposes PostgreSQL only on `127.0.0.1:15432`. Never use this override for production. It uses the same Compose project and `POSTGRES_PATH` as a deployed instance in this directory, so on a machine that also runs your real QuickSlate, use a separate checkout or set a different `-p` project name and `POSTGRES_PATH`. To run the app on the host, add `DATABASE_URL=postgres://quickslate:YOUR_PASSWORD@127.0.0.1:15432/quickslate` to `.env`, matching the generated database password. `APP_URL=http://localhost:15555` matches the Vite development server. The generated `QUICKSLATE_PORT=127.0.0.1:15555` publishes the Compose app on loopback only; set `QUICKSLATE_PORT=15555` to reach it from other machines when no reverse proxy runs on the host. Then run `pnpm dev`. Fastify uses port 3000 and Vite proxies `/api` requests.
 
 ## Checks
 
