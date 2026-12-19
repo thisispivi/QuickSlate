@@ -1,6 +1,4 @@
 import { z } from 'zod';
-import { unlink } from 'node:fs/promises';
-import { join } from 'node:path';
 import type { FastifyInstance } from 'fastify';
 import type { PoolClient } from 'pg';
 import type { Config } from './config.js';
@@ -10,6 +8,7 @@ import { noteColumns, summaryColumns, HttpError } from './rows.js';
 import { limits, saveNoteSchema, uuid, noteSortSchema } from '../shared/contracts.js';
 import type { Revision } from '../shared/contracts.js';
 import { getNote, saveNote } from './note-service.js';
+import { deleteUnlinkedAttachments, removeAttachmentFiles } from './attachments.js';
 
 const idParam = z.object({ id: uuid });
 
@@ -26,8 +25,7 @@ const orderBy = {
 } as const;
 
 export function noteRoutes(app: FastifyInstance, db: Database, config: Config) {
-  const removeUploads = (ids: string[]) =>
-    Promise.all(ids.map((id) => unlink(join(config.UPLOAD_DIR, id)).catch(() => undefined)));
+  const removeUploads = (ids: string[]) => removeAttachmentFiles(config.UPLOAD_DIR, ids);
 
   app.delete('/api/trash', async (request) => {
     z.object({ confirmation: z.literal('DELETE') }).parse(request.body);
@@ -52,13 +50,14 @@ export function noteRoutes(app: FastifyInstance, db: Database, config: Config) {
         await client.query('DELETE FROM folders WHERE user_id=$1 AND deleted_at IS NOT NULL', [
           request.userId,
         ]);
-        const removed = await client.query<{ id: string }>(
-          'DELETE FROM attachments WHERE user_id=$1 AND id=ANY($2::uuid[]) AND NOT EXISTS(SELECT 1 FROM attachment_links WHERE attachment_id=attachments.id) RETURNING id',
-          [request.userId, attachments.rows.map(({ attachment_id }) => attachment_id)],
+        const removed = await deleteUnlinkedAttachments(
+          client,
+          request.userId,
+          attachments.rows.map(({ attachment_id }) => attachment_id),
         );
         const ids = deleted.rows.map(({ id }) => id);
         await purgeMutations(client, request.userId, ids);
-        return { ids, files: removed.rows.map(({ id }) => id) };
+        return { ids, files: removed };
       });
       await removeUploads(files);
       return { ids };
@@ -186,12 +185,13 @@ export function noteRoutes(app: FastifyInstance, db: Database, config: Config) {
           [id],
         );
         await client.query('DELETE FROM notes WHERE id=$1 AND user_id=$2', [id, request.userId]);
-        const removed = await client.query<{ id: string }>(
-          'DELETE FROM attachments WHERE user_id=$1 AND id=ANY($2::uuid[]) AND NOT EXISTS(SELECT 1 FROM attachment_links WHERE attachment_id=attachments.id) RETURNING id',
-          [request.userId, attachments.rows.map(({ attachment_id }) => attachment_id)],
+        const removed = await deleteUnlinkedAttachments(
+          client,
+          request.userId,
+          attachments.rows.map(({ attachment_id }) => attachment_id),
         );
         await purgeMutations(client, request.userId, [id]);
-        return removed.rows.map((row) => row.id);
+        return removed;
       });
       await removeUploads(files);
       return { ok: true };
