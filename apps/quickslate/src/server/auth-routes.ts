@@ -6,6 +6,7 @@ import type { Database } from './db.js';
 import type { Config } from './config.js';
 import { locks, transaction } from './db.js';
 import { HttpError } from './http-error.js';
+import { pruneMutations } from './note-service.js';
 import { limits } from '../shared/contracts.js';
 import type { DeviceSession } from '../shared/contracts.js';
 
@@ -51,6 +52,7 @@ export async function authRoutes(app: FastifyInstance, db: Database, config: Con
     await db.query(
       "DELETE FROM sessions WHERE expires_at < now() OR last_seen_at < now() - interval '7 days'",
     );
+    await pruneMutations(db);
     reply.setCookie(sessionCookie, token, cookieOptions);
     return { ok: true };
   }

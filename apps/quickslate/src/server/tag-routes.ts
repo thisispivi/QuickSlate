@@ -3,7 +3,7 @@ import type { FastifyInstance } from 'fastify';
 import type { PoolClient } from 'pg';
 import type { Database } from './db.js';
 import { lockScopes, transaction } from './db.js';
-import { noteColumns } from './sql-columns.js';
+import { nestedTagMatch, noteColumns } from './sql-columns.js';
 import { recordRevision } from './note-service.js';
 import { renameTag } from '../shared/inline-tags.js';
 import { limits, tagColourSchema, uuid } from '../shared/contracts.js';
@@ -13,7 +13,7 @@ const tagName = z.string().trim().min(1).max(limits.tag);
 
 async function rewrite(client: PoolClient, userId: string, from: string, to: string | null) {
   const candidates = await client.query<Note>(
-    `SELECT ${noteColumns} FROM notes WHERE user_id=$1 AND (EXISTS(SELECT 1 FROM unnest(tags) t WHERE lower(t)=lower($2) OR left(lower(t),length($2)+1)=lower($2)||'/') OR strpos(lower(content),'#'||lower($2))>0) ORDER BY id FOR UPDATE`,
+    `SELECT ${noteColumns} FROM notes WHERE user_id=$1 AND (EXISTS(SELECT 1 FROM unnest(tags) t WHERE ${nestedTagMatch('t', '$2')}) OR strpos(lower(content),'#'||lower($2))>0) ORDER BY id FOR UPDATE`,
     [userId, from],
   );
   const before: { id: string; version: number; tags: string[]; content: string }[] = [];
@@ -43,7 +43,7 @@ export function tagRoutes(app: FastifyInstance, db: Database) {
         lockScopes.tags,
       ]);
       const names = await client.query<{ name: string; colour: string | null }>(
-        "SELECT name,colour FROM tags WHERE user_id=$1 AND (lower(name)=lower($2) OR left(lower(name),length($2)+1)=lower($2)||'/')",
+        `SELECT name,colour FROM tags WHERE user_id=$1 AND ${nestedTagMatch('name', '$2')}`,
         [request.userId, input.name],
       );
       for (const row of names.rows) {

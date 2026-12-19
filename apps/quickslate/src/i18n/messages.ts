@@ -141,6 +141,8 @@ export const en = {
   tagKeys:
     'Arrow keys move between tags. Ctrl Enter adds or removes the tag filter, F2 renames, Delete deletes, Shift F10 opens actions.',
   notes_other: '{count} notes',
+  contentNearLimit: 'Close to the {count}-character limit',
+  contentTooLong: 'Over the {count}-character limit. Split this note so it can sync.',
   words_one: '{count} word',
   words_other: '{count} words',
   edited: 'Edited {date}',
@@ -469,6 +471,8 @@ export const it: Record<MessageKey, string> = {
   tagKeys:
     'Le frecce spostano tra i tag. Ctrl Invio aggiunge o toglie il filtro del tag, F2 rinomina, Canc elimina, Maiusc F10 apre le azioni.',
   notes_other: '{count} note',
+  contentNearLimit: 'Vicino al limite di {count} caratteri',
+  contentTooLong: 'Oltre il limite di {count} caratteri. Dividi la nota per sincronizzarla.',
   words_one: '{count} parola',
   words_other: '{count} parole',
   edited: 'Modificato il {date}',
