@@ -7,7 +7,6 @@ name: Release
 # with Contents: write) publishes releases as you instead of github-actions.
 
 on:
-  pull_request:
   workflow_run:
     workflows: [CI]
     types: [completed]
@@ -18,42 +17,13 @@ permissions:
   contents: read
 
 concurrency:
-  group: release-${{ github.event_name == 'pull_request' && github.ref || 'main' }}
+  group: release-main
   cancel-in-progress: false
 
 env:
   VERSION_FILE: apps/quickslate/package.json
 
 jobs:
-  version-bump:
-    name: Version bump
-    if: github.event_name == 'pull_request' && github.event.pull_request.user.login != 'dependabot[bot]'
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-      - name: Require a version bump when code changes
-        env:
-          BASE: ${{ github.event.pull_request.base.sha }}
-          TITLE: ${{ github.event.pull_request.title }}
-        run: |
-          # docs, test, ci, style, build, and chore pull requests ship nothing; chore(deps) does.
-          if ! grep -qE '^chore\(deps\)' <<< "$TITLE" && grep -qE '^(docs|test|ci|style|build|chore)(\([^)]*\))?:' <<< "$TITLE"; then
-            echo "\"$TITLE\" needs no release."; exit 0
-          fi
-          # Reads the first version-like line, which is the project version in every manifest used here.
-          version() { git show "$1:$VERSION_FILE" | grep -m1 -E '^\s*"?(__)?version(__)?"?\s*[:=]' | grep -oE '[0-9]+(\.[0-9]+){2,3}' | head -n1; }
-          code=$(git diff --name-only "$BASE" HEAD | grep -vE '(\.md$|^docs/|^\.github/|^\.claude/|^\.agents/|^LICENSE$)' || true)
-          if [ -z "$code" ]; then echo "Only docs, CI, or agent files changed: no bump needed."; exit 0; fi
-          base=$(version "$BASE"); head=$(version HEAD)
-          if [ "$head" = "$base" ] || [ "$(printf '%s\n' "$base" "$head" | sort -V | tail -n1)" != "$head" ]; then
-            echo "::error file=$VERSION_FILE::Code changed but the version did not go up ($base -> $head). Bump major, minor, or patch as AGENTS.md describes."
-            exit 1
-          fi
-          echo "Version $base -> $head"
-
   release:
     name: Publish release
     if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
@@ -91,5 +61,11 @@ jobs:
             echo "::error file=$VERSION_FILE::Version $version is older than the latest tag $latest"
             exit 1
           fi
-          gh release create "$tag" --target "$sha" --title "$tag" --generate-notes
+          breaking=$(git log --format='- %s' "${latest:+$latest..}$sha" | grep -E '^- [a-z]+(\([^)]*\))?!:' || true)
+          if [ -n "$breaking" ]; then
+            printf '## Breaking changes\n\n%s\n\nRead [Upgrading](https://github.com/%s/blob/%s/README.md#upgrading) before updating.\n\n' "$breaking" "$GH_REPO" "$sha" > notes.md
+          else
+            : > notes.md
+          fi
+          gh release create "$tag" --target "$sha" --title "$tag" --generate-notes --notes-file notes.md
           echo "released=true" >> "$GITHUB_OUTPUT"

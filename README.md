@@ -58,7 +58,10 @@ model and sync design in detail.
 ```sh
 git clone https://github.com/thisispivi/QuickSlate.git
 cd QuickSlate
+git checkout "$(git describe --tags --abbrev=0)"
 ```
+
+The last command checks out the latest release. Stay on `main` only to try unreleased changes.
 
 ### Quick start
 
@@ -74,7 +77,7 @@ Open [http://localhost:15555](http://localhost:15555) and create the first accou
 
 ### Development
 
-You need Node.js 24 and pnpm 12.21.0. The [development guide](apps/quickslate/docs/DEVELOPMENT.md) covers the local database and environment.
+You need Node.js 24 (the version in `.node-version`) and the pnpm version pinned in `package.json` under `packageManager`; `corepack enable` installs it. The [development guide](apps/quickslate/docs/DEVELOPMENT.md) covers the local database and environment.
 
 ### Commands
 
@@ -102,6 +105,14 @@ Integration tests need PostgreSQL, and end-to-end tests use Playwright. The [dev
 ## Deployment
 
 QuickSlate runs with Docker Compose. For public access, set `APP_URL` to the exact HTTPS origin, put a reverse proxy in front of the app, and set `TRUST_PROXY` to the proxy's address: the app refuses to start in production with an HTTPS `APP_URL` and no `TRUST_PROXY`. Read the [security guide](apps/quickslate/docs/SECURITY.md) before exposing an instance publicly, and the [backup and restore guide](apps/quickslate/docs/BACKUP_AND_RESTORE.md) for how backups are made and restored.
+
+## Upgrading
+
+Pull the release you want, read its notes, then rebuild: `docker compose up -d --build` from `apps/quickslate/`. A release that starts with a **Breaking changes** section needs a step first:
+
+- **From 1.x to 2.0 or later:** PostgreSQL moves from 18 to 19, which cannot read the old data directory. Take a backup and restore it as the [backup and restore guide](apps/quickslate/docs/BACKUP_AND_RESTORE.md#upgrading-from-1x-to-20-postgresql-18-to-19) explains.
+- **From 2.x to 3.0 or later:** with an HTTPS `APP_URL`, the app refuses to start until `TRUST_PROXY` is set to your proxy's address. See [Deployment](#deployment).
+- **From 3.x to 4.0 or later:** the Scratchpad is gone. A migration turns each Scratchpad with content into an Inbox note titled "Scratchpad", so nothing is lost.
 
 ## Security
 
