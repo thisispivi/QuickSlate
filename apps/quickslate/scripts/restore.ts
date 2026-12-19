@@ -1,5 +1,5 @@
 import { spawn } from 'node:child_process';
-import { cp, lstat, mkdir, mkdtemp, readdir, readFile, rename, rm } from 'node:fs/promises';
+import { copyFile, cp, lstat, mkdir, mkdtemp, readdir, readFile, rm } from 'node:fs/promises';
 import { basename, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { z } from 'zod';
@@ -45,7 +45,8 @@ export async function restore(
   const expected = (await readFile(`${source}.sha256`, 'utf8')).split(/\s+/)[0];
   if (!expected || expected !== (await checksum(source)))
     throw new Error('Backup checksum does not match');
-  const temporary = await mkdtemp(join(config.BACKUP_DIR, '.restore-'));
+  await mkdir(config.BACKUP_WORK_DIR, { recursive: true });
+  const temporary = await mkdtemp(join(config.BACKUP_WORK_DIR, '.restore-'));
   try {
     const archive = encrypted ? join(temporary, 'archive.tar.gz') : source;
     if (encrypted && identity)
@@ -112,7 +113,10 @@ export async function restore(
         databaseEnvironment(config.DATABASE_URL),
       );
       console.log(JSON.stringify({ event: 'restore_completed', archive: basename(source) }));
-      await rename(join(temporary, 'manifest.json'), join(config.BACKUP_DIR, 'last-restore.json'));
+      await copyFile(
+        join(temporary, 'manifest.json'),
+        join(config.BACKUP_DIR, 'last-restore.json'),
+      );
     } finally {
       await client.query('SELECT pg_advisory_unlock($1)', [locks.backup]);
       client.release();

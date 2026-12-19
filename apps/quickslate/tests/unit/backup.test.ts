@@ -1,5 +1,8 @@
 import { describe, it, expect } from 'vitest';
-import { expiredBackups } from '../../scripts/backup';
+import { mkdir, mkdtemp, readdir, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { backupFailure, CommandError, expiredBackups, removeStaleWork } from '../../scripts/backup';
 import { applicationVersion } from '../../src/server/config';
 import pkg from '../../package.json' with { type: 'json' };
 
@@ -23,5 +26,34 @@ describe('backups', () => {
       'quickslate-2020-01-01T00-00-00-000Z.tar.gz',
       'quickslate-2020-01-02T00-00-00-000Z.tar.gz.age',
     ]);
+  });
+  it('logs the failed step with an exit or error code and no message', () => {
+    expect(backupFailure('pg_dump', new CommandError('pg_dump', 1))).toEqual({
+      event: 'backup_failed',
+      step: 'pg_dump',
+      code: 1,
+    });
+    const full = Object.assign(new Error('no space left on /secret/path'), { code: 'ENOSPC' });
+    expect(backupFailure('tar', full)).toEqual({
+      event: 'backup_failed',
+      step: 'tar',
+      code: 'ENOSPC',
+    });
+    expect(JSON.stringify(backupFailure('lock', new TypeError('password=x')))).not.toContain(
+      'password',
+    );
+  });
+  it('removes working folders left by interrupted runs and nothing else', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'quickslate-stale-'));
+    try {
+      await mkdir(join(root, '.working-abc'));
+      await writeFile(join(root, '.working-abc', 'database.dump'), 'dump');
+      await mkdir(join(root, '.restore-def'));
+      await writeFile(join(root, 'quickslate-2026-01-01T00-00-00-000Z.tar.gz'), 'archive');
+      await removeStaleWork([root, join(root, 'missing')]);
+      expect(await readdir(root)).toEqual(['quickslate-2026-01-01T00-00-00-000Z.tar.gz']);
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
   });
 });

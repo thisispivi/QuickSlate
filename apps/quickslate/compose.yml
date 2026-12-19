@@ -16,6 +16,7 @@ services:
       SETUP_TOKEN: ${SETUP_TOKEN:?Run pnpm run setup first}
       UPLOAD_DIR: /uploads
       BACKUP_DIR: /backups
+      BACKUP_WORK_DIR: /work
       MAX_UPLOAD_MB: ${MAX_UPLOAD_MB:-25}
       BACKUP_INTERVAL_HOURS: ${BACKUP_INTERVAL_HOURS:-24}
       BACKUP_RETENTION_DAYS: ${BACKUP_RETENTION_DAYS:-14}
@@ -81,6 +82,7 @@ services:
     volumes:
       - ${UPLOAD_PATH:-./data/uploads}:/uploads
       - ${BACKUP_PATH:-./backups}:/backups
+      - ${BACKUP_WORK_PATH:-./data/backup-work}:/work
     depends_on:
       app:
         condition: service_healthy
