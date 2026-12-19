@@ -2,8 +2,8 @@ import { z } from 'zod';
 import type { FastifyInstance } from 'fastify';
 import type { PoolClient } from 'pg';
 import type { Database } from './db.js';
-import { transaction } from './db.js';
-import { noteColumns } from './rows.js';
+import { lockScopes, transaction } from './db.js';
+import { noteColumns } from './sql-columns.js';
 import { recordRevision } from './note-service.js';
 import { renameTag } from '../shared/inline-tags.js';
 import { limits, tagColourSchema, uuid } from '../shared/contracts.js';
@@ -38,7 +38,10 @@ export function tagRoutes(app: FastifyInstance, db: Database) {
   app.patch('/api/tags', async (request) => {
     const input = z.strictObject({ name: tagName, replacement: tagName }).parse(request.body);
     return transaction(db, async (client) => {
-      await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1,3))', [request.userId]);
+      await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1,$2))', [
+        request.userId,
+        lockScopes.tags,
+      ]);
       const names = await client.query<{ name: string; colour: string | null }>(
         "SELECT name,colour FROM tags WHERE user_id=$1 AND (lower(name)=lower($2) OR left(lower(name),length($2)+1)=lower($2)||'/')",
         [request.userId, input.name],
@@ -63,7 +66,10 @@ export function tagRoutes(app: FastifyInstance, db: Database) {
   app.delete('/api/tags', async (request) => {
     const input = z.strictObject({ name: tagName }).parse(request.body);
     return transaction(db, async (client) => {
-      await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1,3))', [request.userId]);
+      await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1,$2))', [
+        request.userId,
+        lockScopes.tags,
+      ]);
       const removed = await client.query<{ colour: string | null }>(
         'DELETE FROM tags WHERE user_id=$1 AND lower(name)=lower($2) RETURNING colour',
         [request.userId, input.name],

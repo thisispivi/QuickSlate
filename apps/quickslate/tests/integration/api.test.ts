@@ -36,6 +36,7 @@ describe.skipIf(!databaseUrl)('real PostgreSQL API', () => {
         APP_URL: origin,
         SETUP_TOKEN: 'test-setup-token-long-enough',
         UPLOAD_DIR: uploads,
+        BACKUP_DIR: uploads,
       }),
       db,
       false,
@@ -1324,5 +1325,21 @@ describe.skipIf(!databaseUrl)('real PostgreSQL API', () => {
       [[parent, child]],
     );
     expect(folders.rows.map((row) => row.id).sort()).toEqual([parent, child].sort());
+  });
+  it('reports no backup when status.json does not match its schema', async () => {
+    const status = () =>
+      app.inject({ url: '/api/backup-status', headers: headers() }).then((r) => r.json<unknown>());
+    await writeFile(join(uploads, 'status.json'), '{"completedAt": 42}');
+    expect(await status()).toMatchObject({ last: null });
+    await writeFile(join(uploads, 'status.json'), 'not json');
+    expect(await status()).toMatchObject({ last: null });
+    await writeFile(
+      join(uploads, 'status.json'),
+      JSON.stringify({ completedAt: '2026-12-19T08:00:00.000Z', file: 'a.tar.gz' }),
+    );
+    expect(await status()).toMatchObject({
+      last: { completedAt: '2026-12-19T08:00:00.000Z', file: 'a.tar.gz' },
+    });
+    await rm(join(uploads, 'status.json'));
   });
 });

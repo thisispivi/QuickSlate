@@ -1,10 +1,11 @@
 import { z } from 'zod';
-import type { FastifyInstance } from 'fastify';
+import type { FastifyBaseLogger, FastifyInstance } from 'fastify';
 import type { PoolClient } from 'pg';
 import type { Config } from './config.js';
 import type { Database } from './db.js';
 import { transaction, withBackupLock } from './db.js';
-import { noteColumns, summaryColumns, HttpError } from './rows.js';
+import { noteColumns, summaryColumns } from './sql-columns.js';
+import { HttpError } from './http-error.js';
 import { limits, saveNoteSchema, uuid, noteSortSchema } from '../shared/contracts.js';
 import type { Revision } from '../shared/contracts.js';
 import { getNote, saveNote } from './note-service.js';
@@ -25,7 +26,8 @@ const orderBy = {
 } as const;
 
 export function noteRoutes(app: FastifyInstance, db: Database, config: Config) {
-  const removeUploads = (ids: string[]) => removeAttachmentFiles(config.UPLOAD_DIR, ids);
+  const removeUploads = (ids: string[], log: FastifyBaseLogger) =>
+    removeAttachmentFiles(config.UPLOAD_DIR, ids, log);
 
   app.delete('/api/trash', async (request) => {
     z.object({ confirmation: z.literal('DELETE') }).parse(request.body);
@@ -59,7 +61,7 @@ export function noteRoutes(app: FastifyInstance, db: Database, config: Config) {
         await purgeMutations(client, request.userId, ids);
         return { ids, files: removed };
       });
-      await removeUploads(files);
+      await removeUploads(files, request.log);
       return { ids };
     });
   });
@@ -193,7 +195,7 @@ export function noteRoutes(app: FastifyInstance, db: Database, config: Config) {
         await purgeMutations(client, request.userId, [id]);
         return removed;
       });
-      await removeUploads(files);
+      await removeUploads(files, request.log);
       return { ok: true };
     });
   });

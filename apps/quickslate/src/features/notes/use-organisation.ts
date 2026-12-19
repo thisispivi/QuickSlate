@@ -5,7 +5,7 @@ import {
   bootstrapSchema,
   folderSchema,
   listSchema,
-  tagChangeSchema,
+  idsSchema,
   tagRemovalSchema,
 } from '../../shared/contracts';
 import type { Folder, Preferences, TagColour } from '../../shared/contracts';
@@ -111,7 +111,7 @@ export function useOrganisation({
   const renameTag = async (name: string, replacement: string) => {
     await store.flush();
     try {
-      const result = await api('/tags', tagChangeSchema, {
+      const result = await api('/tags', idsSchema, {
         method: 'PATCH',
         body: JSON.stringify({ name, replacement }),
       });
@@ -140,7 +140,7 @@ export function useOrganisation({
       if (location.tags?.includes(name))
         setLocation({ ...location, tags: location.tags.filter((tag) => tag !== name) });
       notify(t('tagDeleted', { name }), () => {
-        void api('/tags/restore', tagChangeSchema, {
+        void api('/tags/restore', idsSchema, {
           method: 'POST',
           body: JSON.stringify(removed),
         })

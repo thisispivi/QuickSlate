@@ -53,7 +53,7 @@ export function keepNotes(files: Record<string, Uint8Array>): KeepNote[] {
   const notes: KeepNote[] = [];
   for (const [path, bytes] of Object.entries(files)) {
     if (!/\.json$/i.test(path) || path.toLowerCase().endsWith('quickslate.json')) continue;
-    if (bytes.length > 2_000_000) continue;
+    if (bytes.length > limits.content) continue;
     let parsed;
     try {
       parsed = keepNoteSchema.safeParse(JSON.parse(strFromU8(bytes)) as unknown);

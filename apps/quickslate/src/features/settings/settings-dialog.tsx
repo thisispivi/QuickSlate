@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { z } from 'zod';
 import { zip } from 'fflate';
 import {
   SunIcon,
@@ -23,28 +22,12 @@ import { Select } from '../../components/select';
 import { ShortcutEditor } from '../notes/shortcut-editor';
 import { deviceName } from './device-name';
 import { AboutProject } from './about-project';
-import type { Preferences } from '../../shared/contracts';
+import type { BackupStatus, DeviceSession, Preferences } from '../../shared/contracts';
+import { backupStatusSchema, importResultSchema, sessionsSchema } from '../../shared/contracts';
 import { useI18n, errorKey } from '../../i18n/context';
 import { moveFocus } from '../../components/roving';
 import type { MessageKey } from '../../i18n/messages';
 import { api, okSchema } from '../sync/api';
-
-const backupSchema = z.object({
-  last: z
-    .object({ completedAt: z.string(), nextAt: z.string().optional() })
-    .passthrough()
-    .nullable(),
-  retentionDays: z.number(),
-  intervalHours: z.number(),
-});
-const sessionsSchema = z.array(
-  z.object({
-    current: z.boolean(),
-    createdAt: z.string(),
-    expiresAt: z.string(),
-    agent: z.string(),
-  }),
-);
 
 export function SettingsDialog({
   preferences,
@@ -63,8 +46,8 @@ export function SettingsDialog({
 }) {
   const { t, locale } = useI18n();
   const [tab, setTab] = useState<'appearance' | 'data' | 'account'>('appearance');
-  const [backup, setBackup] = useState<z.infer<typeof backupSchema> | null>(null);
-  const [sessions, setSessions] = useState<z.infer<typeof sessionsSchema>>([]);
+  const [backup, setBackup] = useState<BackupStatus | null>(null);
+  const [sessions, setSessions] = useState<DeviceSession[]>([]);
   const [backupError, setBackupError] = useState<MessageKey | null>(null);
   const [sessionsError, setSessionsError] = useState<MessageKey | null>(null);
   const [error, setError] = useState('');
@@ -73,7 +56,7 @@ export function SettingsDialog({
   const directoryRef = useRef<HTMLInputElement>(null);
   const loadBackup = useCallback(() => {
     setBackupError(null);
-    void api('/backup-status', backupSchema)
+    void api('/backup-status', backupStatusSchema)
       .then(setBackup)
       .catch((error: unknown) => setBackupError(errorKey(error)));
   }, []);
@@ -87,7 +70,7 @@ export function SettingsDialog({
     loadBackup();
     loadSessions();
   }, [loadBackup, loadSessions]);
-  function sessionLabel(session: z.infer<typeof sessionsSchema>[number]) {
+  function sessionLabel(session: DeviceSession) {
     if (session.current) return t('thisSession');
     const device = deviceName(session.agent);
     return device ? t('sessionAgent', device) : session.agent.slice(0, 70);
@@ -118,7 +101,7 @@ export function SettingsDialog({
       }
       const form = new FormData();
       form.append('file', upload, name);
-      const result = await api('/import', z.object({ count: z.number() }), {
+      const result = await api('/import', importResultSchema, {
         method: 'POST',
         body: form,
       });

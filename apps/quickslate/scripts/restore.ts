@@ -5,7 +5,7 @@ import { pathToFileURL } from 'node:url';
 import { z } from 'zod';
 import { readConfig } from '../src/server/config.js';
 import type { Config } from '../src/server/config.js';
-import { createPool, BACKUP_LOCK } from '../src/server/db.js';
+import { createPool, locks } from '../src/server/db.js';
 import { checksum, command, databaseEnvironment } from './backup.js';
 
 const manifestSchema = z.object({
@@ -59,7 +59,7 @@ export async function restore(config: Config, archive: string, confirmed: boolea
   const db = createPool(config.DATABASE_URL);
   const client = await db.connect();
   try {
-    await client.query('SELECT pg_advisory_lock($1)', [BACKUP_LOCK]);
+    await client.query('SELECT pg_advisory_lock($1)', [locks.backup]);
     await command('tar', [
       '-xzf',
       archive,
@@ -95,7 +95,7 @@ export async function restore(config: Config, archive: string, confirmed: boolea
     console.log(JSON.stringify({ event: 'restore_completed', archive: basename(archive) }));
     await rename(join(temporary, 'manifest.json'), join(config.BACKUP_DIR, 'last-restore.json'));
   } finally {
-    await client.query('SELECT pg_advisory_unlock($1)', [BACKUP_LOCK]);
+    await client.query('SELECT pg_advisory_unlock($1)', [locks.backup]);
     client.release();
     await db.end();
     await rm(temporary, { recursive: true, force: true });
