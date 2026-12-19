@@ -12,6 +12,7 @@ import {
   SidebarSimpleIcon,
   CommandIcon,
 } from '@phosphor-icons/react';
+import type { ReactNode } from 'react';
 import type { Folder } from '../../shared/contracts';
 import { useI18n } from '../../i18n/context';
 import { FolderTree, readDrag } from './folder-tree';
@@ -39,6 +40,7 @@ const views = (['inbox', 'pinned', 'recent', 'all'] as const).map(
 
 export function Sidebar({
   inert,
+  resizer,
   location,
   folders,
   noteCounts,
@@ -79,6 +81,7 @@ export function Sidebar({
   onCommands: () => void;
   onHide: () => void;
   onFilter: (tags: string[]) => void;
+  resizer?: ReactNode;
 }) {
   const { t } = useI18n();
   const shortcutKeys = useShortcutKeys();
@@ -171,6 +174,7 @@ export function Sidebar({
           </button>
         </div>
       </div>
+      {resizer}
     </aside>
   );
 }

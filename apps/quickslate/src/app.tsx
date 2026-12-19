@@ -17,6 +17,7 @@ import { createDraftStore } from './features/sync/draft-store';
 import { Login } from './features/auth/login';
 import { ConnectionScreen } from './features/auth/connection-screen';
 import { Sidebar } from './features/notes/sidebar';
+import { SidebarResizer } from './features/notes/sidebar-resizer';
 import type { Location } from './features/notes/sidebar';
 import { NoteList } from './features/notes/note-list';
 import { MoveFolderDialog } from './features/notes/organisation-dialogs';
@@ -355,6 +356,15 @@ function Workspace({
       )}
       <Sidebar
         inert={narrow && !mobileNav}
+        resizer={
+          !narrow &&
+          !preferences.sidebarHidden && (
+            <SidebarResizer
+              width={preferences.sidebarWidth}
+              onChange={(sidebarWidth) => onPreferences({ sidebarWidth })}
+            />
+          )
+        }
         location={location}
         folders={data.folders}
         noteCounts={data.noteCounts}

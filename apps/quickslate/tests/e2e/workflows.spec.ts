@@ -321,6 +321,42 @@ test('wide tables stay readable and scroll within the editor', async ({ page }) 
   expect(markdownWidth).toBeGreaterThan(1200);
 });
 
+test('the sidebar resizes by drag and keyboard and keeps its width', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await login(page);
+  const sidebar = page.locator('.sidebar');
+  const handle = page.getByRole('separator', { name: 'Resize sidebar' });
+  const width = () =>
+    sidebar.evaluate((element) => Math.round(element.getBoundingClientRect().width));
+  await expect.poll(width).toBe(224);
+  const box = await handle.boundingBox();
+  if (!box) throw new Error('The resize handle has no box');
+  const middle = box.y + box.height / 2;
+  await page.mouse.move(box.x + box.width / 2, middle);
+  await page.mouse.down();
+  await page.mouse.move(280, middle, { steps: 4 });
+  await page.mouse.move(320, middle, { steps: 4 });
+  await page.mouse.up();
+  await expect.poll(width).toBe(320);
+  await expect(handle).toHaveAttribute('aria-valuenow', '320');
+  await page.reload();
+  await expect.poll(width).toBe(320);
+  await handle.focus();
+  await page.keyboard.press('ArrowLeft');
+  await expect.poll(width).toBe(304);
+  await page.keyboard.press('Home');
+  await expect.poll(width).toBe(180);
+  await page.keyboard.press('End');
+  await expect.poll(width).toBe(420);
+  await handle.dblclick();
+  await expect.poll(width).toBe(224);
+  await page.keyboard.press('End');
+  await page.keyboard.press('Enter');
+  await expect.poll(width).toBe(224);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(handle).toHaveCount(0);
+});
+
 test('an upload over the size limit explains the limit', async ({ page }) => {
   await login(page);
   await newMarkdownNote(page, `Large upload ${Date.now()}`, 'Large upload');
