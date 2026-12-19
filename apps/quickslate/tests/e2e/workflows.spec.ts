@@ -357,6 +357,58 @@ test('tables and checklists in the visual editor have accessible names', async (
   ).toEqual([]);
 });
 
+test('the folder tree loads the notes of many open folders in a few requests', async ({ page }) => {
+  await page.clock.install();
+  await login(page);
+  const headers = { Origin: new URL(page.url()).origin, 'X-QuickSlate': '1' };
+  const word = `Open${Date.now()}`;
+  for (let index = 0; index < 30; index += 1) {
+    const folder = (await (
+      await page.request.post('/api/folders', { headers, data: { name: `${word} ${index}` } })
+    ).json()) as { id: string };
+    const id = crypto.randomUUID();
+    const response = await page.request.put(`/api/notes/${id}`, {
+      headers,
+      data: {
+        ...blankNote(),
+        id,
+        title: `${word} note ${index}`,
+        folderId: folder.id,
+        baseVersion: 0,
+        mutationId: crypto.randomUUID(),
+      },
+    });
+    expect(response.ok()).toBe(true);
+  }
+  const loads = { perFolder: 0, tree: 0 };
+  page.on('request', (request) => {
+    const url = new URL(request.url());
+    if (url.pathname === '/api/notes/tree') loads.tree += 1;
+    if (
+      url.pathname === '/api/notes' &&
+      url.searchParams.get('folder')?.length &&
+      url.searchParams.get('offset') === '0' &&
+      url.searchParams.get('sort') === 'name'
+    )
+      loads.perFolder += 1;
+  });
+  await page.reload();
+  const toggle = page.getByRole('button', { name: 'Show notes in folders', exact: true });
+  if ((await toggle.getAttribute('aria-pressed')) !== 'true') await toggle.click();
+  const tree = page.getByRole('tree', { name: 'Folders' });
+  for (const index of [0, 29])
+    await expect(tree.getByRole('treeitem', { name: `${word} note ${index}` })).toBeAttached();
+  expect(loads.perFolder).toBe(0);
+  expect(loads.tree).toBeGreaterThan(0);
+  expect(loads.tree).toBeLessThanOrEqual(3);
+  const before = loads.tree;
+  const refreshed = page.waitForResponse((response) => response.url().includes('/api/notes/tree'));
+  await page.clock.fastForward(21_000);
+  await refreshed;
+  expect(loads.tree - before).toBeLessThanOrEqual(3);
+  expect(loads.perFolder).toBe(0);
+});
+
 test('the sidebar resizes by drag and keyboard and keeps its width', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await login(page);

@@ -400,6 +400,7 @@ function Workspace({
           openCount,
           refreshKey: refreshCount,
           loadNotes: organisation.loadFolderNotes,
+          loadTree: organisation.loadTreeNotes,
           onOpenNote: (id, permanent) => void openNote(id, true, permanent ?? false),
           onNoteAction: (action, id) => {
             if (action === 'move') actions.organise('move', id);

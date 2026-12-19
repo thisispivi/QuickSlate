@@ -294,6 +294,78 @@ describe.skipIf(!databaseUrl)('real PostgreSQL API', () => {
     expect((await folder(first, second)).statusCode).toBe(400);
   });
 
+  it('loads the first page of several folders and the Inbox in one request, scoped to the user', async () => {
+    const [big, small, empty, foreignFolder, foreignUser] = [
+      randomUUID(),
+      randomUUID(),
+      randomUUID(),
+      randomUUID(),
+      randomUUID(),
+    ];
+    for (const id of [big, small, empty])
+      await app.inject({
+        method: 'PUT',
+        url: `/api/folders/${id}`,
+        headers: headers(),
+        payload: { name: `Tree ${id}`, parentId: null, position: 0, deletedAt: null },
+      });
+    const tester = "(SELECT id FROM users WHERE username='tester')";
+    await db.query(
+      `INSERT INTO notes(id,user_id,title,content,folder_id) SELECT gen_random_uuid(),${tester},'Note '||lpad(i::text,2,'0'),'',$1 FROM generate_series(1,51) i`,
+      [big],
+    );
+    await db.query(
+      `INSERT INTO notes(id,user_id,title,content,folder_id,archived_at) VALUES(gen_random_uuid(),${tester},'beta','',$1,NULL),(gen_random_uuid(),${tester},'Alpha','',$1,NULL),(gen_random_uuid(),${tester},'Archived','',$1,now())`,
+      [small],
+    );
+    await db.query('INSERT INTO users(id,username,password_hash) VALUES($1,$2,$3)', [
+      foreignUser,
+      'tree-other',
+      'unused',
+    ]);
+    await db.query('INSERT INTO folders(id,user_id,name) VALUES($1,$2,$3)', [
+      foreignFolder,
+      foreignUser,
+      'Private',
+    ]);
+    await db.query('INSERT INTO notes(id,user_id,content,folder_id) VALUES($1,$2,$3,$4)', [
+      randomUUID(),
+      foreignUser,
+      'Private',
+      foreignFolder,
+    ]);
+    const query = new URLSearchParams([
+      ['folder', big],
+      ['folder', small],
+      ['folder', empty],
+      ['folder', foreignFolder],
+      ['inbox', 'true'],
+    ]);
+    const response = await app.inject({ url: `/api/notes/tree?${query}`, headers: headers() });
+    expect(response.statusCode).toBe(200);
+    const lists =
+      response.json<Record<string, { notes: { title: string }[]; next: number | null }>>();
+    expect(lists[big]?.notes).toHaveLength(50);
+    expect(lists[big]?.next).toBe(50);
+    expect(lists[big]?.notes[0]?.title).toBe('Note 01');
+    expect(lists[small]).toEqual({
+      notes: [
+        expect.objectContaining({ title: 'Alpha' }),
+        expect.objectContaining({ title: 'beta' }),
+      ],
+      next: null,
+    });
+    expect(lists[empty]).toEqual({ notes: [], next: null });
+    expect(lists[foreignFolder]).toEqual({ notes: [], next: null });
+    expect(lists.inbox?.next).toBeNull();
+    const tooMany = new URLSearchParams(
+      Array.from({ length: 101 }, () => ['folder', randomUUID()]),
+    );
+    expect(
+      (await app.inject({ url: `/api/notes/tree?${tooMany}`, headers: headers() })).statusCode,
+    ).toBe(400);
+  });
+
   it('moves and reorders folders in one step and rejects cycles', async () => {
     const [a, b, c, child] = [randomUUID(), randomUUID(), randomUUID(), randomUUID()];
     const put = (id: string, name: string, parentId: string | null, position: number) =>
