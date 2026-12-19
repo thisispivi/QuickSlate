@@ -21,6 +21,7 @@ import { importKeep } from './keep-import.js';
 import { removeAttachmentFiles, sha256, storeAttachment } from './attachments.js';
 import { noteColumns, folderColumns, attachmentColumns } from './sql-columns.js';
 import { HttpError } from './http-error.js';
+import { ancestors, descendants } from '../shared/folders.js';
 import { ensureTags } from './note-service.js';
 import { syncInlineTags } from '../shared/inline-tags.js';
 import { limits } from '../shared/contracts.js';
@@ -227,10 +228,7 @@ export function transferRoutes(app: FastifyInstance, db: Database, config: Confi
       return { notes: notes.rows, folders: folders.rows, attachments: attachments.rows };
     });
     if (query.folder) {
-      const selected = new Set([query.folder]);
-      for (let depth = 0; depth < snapshot.folders.length; depth++)
-        for (const folder of snapshot.folders)
-          if (folder.parentId && selected.has(folder.parentId)) selected.add(folder.id);
+      const selected = descendants(query.folder, snapshot.folders);
       snapshot.folders = snapshot.folders
         .filter((folder) => selected.has(folder.id))
         .map((folder) => ({
@@ -247,18 +245,11 @@ export function transferRoutes(app: FastifyInstance, db: Database, config: Confi
       );
     }
     const files: Record<string, Uint8Array> = {};
-    const folderPath = (id: string | null): string => {
-      const names: string[] = [];
-      const seen = new Set<string>();
-      while (id && !seen.has(id)) {
-        seen.add(id);
-        const folder = snapshot.folders.find((folder) => folder.id === id);
-        if (!folder) break;
-        names.unshift(`${safeName(folder.name)}-${folder.id.slice(0, 8)}`);
-        id = folder.parentId;
-      }
-      return names.join('/') || 'Inbox';
-    };
+    const folderPath = (id: string | null): string =>
+      ancestors(id, snapshot.folders)
+        .reverse()
+        .map((folder) => `${safeName(folder.name)}-${folder.id.slice(0, 8)}`)
+        .join('/') || 'Inbox';
     const manifest = {
       format: 'quickslate',
       version: 1,

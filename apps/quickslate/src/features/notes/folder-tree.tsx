@@ -20,6 +20,7 @@ import {
   TrayIcon,
 } from '@phosphor-icons/react';
 import { limits, noteTitle } from '../../shared/contracts';
+import { ancestors } from '../../shared/folders';
 import { folderNotes } from './tree-notes';
 import type { Folder, Note, NoteSummary } from '../../shared/contracts';
 import { useI18n, errorKey } from '../../i18n/context';
@@ -189,14 +190,8 @@ export function FolderTree({
     if (revealed.current !== `${selectedNoteId}:${openCount}`) {
       revealed.current = `${selectedNoteId}:${openCount}`;
       scrollPending.current = selectedNoteId;
-      const ancestors: string[] = [];
-      for (
-        let folder = live.find((item) => item.id === selectedFolder);
-        folder && !ancestors.includes(folder.id);
-        folder = live.find((item) => item.id === folder?.parentId)
-      )
-        ancestors.push(folder.id);
-      for (const id of ancestors) if (collapsed.includes(id)) onCollapse(id);
+      for (const { id } of ancestors(selectedFolder, live))
+        if (collapsed.includes(id)) onCollapse(id);
     }
     const row = scrollPending.current
       ? tree.current?.querySelector(`[data-note="${scrollPending.current}"]`)
@@ -517,16 +512,8 @@ export function FolderTree({
     event.preventDefault();
     target?.focus();
   };
-  const within = (id: string, ancestor: string) => {
-    let current = live.find((folder) => folder.id === id);
-    const seen = new Set<string>();
-    while (current && !seen.has(current.id)) {
-      if (current.id === ancestor) return true;
-      seen.add(current.id);
-      current = live.find((folder) => folder.id === current?.parentId);
-    }
-    return false;
-  };
+  const within = (id: string, ancestor: string) =>
+    ancestors(id, live).some((folder) => folder.id === ancestor);
   const stopExpanding = () => {
     if (expanding.current) clearTimeout(expanding.current.timer);
     expanding.current = null;

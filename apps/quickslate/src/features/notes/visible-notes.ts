@@ -1,4 +1,5 @@
 import { summarise } from '../../shared/contracts';
+import { descendants } from '../../shared/folders';
 import type { Folder, Note, NoteSort, NoteSummary } from '../../shared/contracts';
 import type { NoteLocation } from './note-location';
 import { hasTag } from '../../shared/inline-tags';
@@ -15,19 +16,6 @@ const comparators: Record<NoteSort, (a: NoteSummary, b: NoteSummary) => number> 
   created: (a, b) => b.createdAt.localeCompare(a.createdAt),
   name: (a, b) => sortName(a).localeCompare(sortName(b)) || a.id.localeCompare(b.id),
 };
-
-function descendants(folderId: string, folders: Folder[]) {
-  const ids = new Set([folderId]);
-  for (let added = true; added;) {
-    added = false;
-    for (const folder of folders)
-      if (folder.parentId && ids.has(folder.parentId) && !ids.has(folder.id)) {
-        ids.add(folder.id);
-        added = true;
-      }
-  }
-  return ids;
-}
 
 function belongsTo(
   location: NoteLocation,
