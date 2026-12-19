@@ -42,6 +42,7 @@ To use another port, change both `QUICKSLATE_PORT` and the port in `APP_URL`. Fo
 | `MAX_UPLOAD_MB`         | Per-file upload and import limit, from 1 to 500              | `25`                                      |
 | `BACKUP_INTERVAL_HOURS` | Interval between backups                                     | `24`                                      |
 | `BACKUP_RETENTION_DAYS` | Completed backup retention                                   | `14`                                      |
+| `BACKUP_AGE_RECIPIENT`  | Optional age public key that backups are encrypted to        | empty                                     |
 | `TRUST_PROXY`           | Comma-separated proxy IPs/CIDRs; required behind a proxy     | empty                                     |
 | `BUGSINK_DSN`           | Optional Bugsink project DSN for server error reports        | empty                                     |
 | `HEALTH_CHECK_TOKEN`    | Optional token (16+ characters) for detailed health answers  | empty                                     |

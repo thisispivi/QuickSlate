@@ -33,7 +33,7 @@ export function expiredBackups(
   return entries
     .filter(
       (entry) =>
-        /^quickslate-[\dT-]+Z\.tar\.gz$/.test(entry.name) &&
+        /^quickslate-[\dT-]+Z\.tar\.gz(\.age)?$/.test(entry.name) &&
         entry.modified < now - retentionDays * 86_400_000,
     )
     .map((entry) => entry.name);
@@ -51,15 +51,21 @@ export function databaseEnvironment(url: string) {
   };
 }
 
-/** Publishes a complete checksummed snapshot before removing expired archives. */
+/**
+ * Publishes a complete checksummed snapshot before removing expired archives. With
+ * `BACKUP_AGE_RECIPIENT` set, the archive is encrypted to that age recipient as `.tar.gz.age`
+ * and the checksum covers the encrypted file.
+ */
 export async function backup(config: Config) {
   await mkdir(config.BACKUP_DIR, { recursive: true });
   const temporary = await mkdtemp(join(config.BACKUP_DIR, '.working-'));
   const db = createPool(config.DATABASE_URL);
   const client = await db.connect();
   const started = new Date();
-  const basename = `quickslate-${started.toISOString().replace(/[:.]/g, '-')}.tar.gz`;
+  const recipient = config.BACKUP_AGE_RECIPIENT;
+  const basename = `quickslate-${started.toISOString().replace(/[:.]/g, '-')}.tar.gz${recipient ? '.age' : ''}`;
   const archive = join(config.BACKUP_DIR, basename);
+  const bundle = recipient ? join(temporary, 'archive.tar.gz') : `${archive}.partial`;
   try {
     await client.query('SELECT pg_advisory_lock($1)', [locks.backup]);
     await command(
@@ -87,13 +93,14 @@ export async function backup(config: Config) {
     );
     await command('tar', [
       '-czf',
-      `${archive}.partial`,
+      bundle,
       '-C',
       temporary,
       'database.dump',
       'uploads',
       'manifest.json',
     ]);
+    if (recipient) await command('age', ['-r', recipient, '-o', `${archive}.partial`, bundle]);
     const digest = await checksum(`${archive}.partial`);
     await writeFile(`${archive}.sha256.partial`, `${digest}  ${basename}\n`);
     await rename(`${archive}.partial`, archive);
