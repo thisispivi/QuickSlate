@@ -9,8 +9,10 @@ import { useI18n } from '../../i18n/context';
 import type { DraftStore } from '../sync/draft-store';
 
 function focusWhenVisible(selector: string, frames = 30) {
-  const target = document.querySelector<HTMLElement>(selector);
-  if (target?.checkVisibility()) target.focus();
+  const target = Array.from(document.querySelectorAll<HTMLElement>(selector)).find((element) =>
+    element.checkVisibility(),
+  );
+  if (target) target.focus();
   else if (frames) requestAnimationFrame(() => focusWhenVisible(selector, frames - 1));
 }
 
