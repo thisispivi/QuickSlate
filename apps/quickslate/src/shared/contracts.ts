@@ -85,6 +85,7 @@ export const bootstrapSchema = z.object({
 });
 export const noteSortSchema = z.enum(['modified', 'created', 'name']);
 export type NoteSort = z.infer<typeof noteSortSchema>;
+export const sidebarWidths = { min: 180, max: 420 } as const;
 export const preferencesSchema = z.object({
   theme: z.enum(['light', 'dark', 'system']).default('system'),
   locale: z.enum(['en-GB', 'it-IT']).default('en-GB'),
@@ -93,6 +94,14 @@ export const preferencesSchema = z.object({
   recentNotes: z.array(uuid).max(8).catch([]).default([]),
   collapsedFolders: z.array(uuid).default([]),
   sidebarHidden: z.boolean().default(false),
+  sidebarWidth: z
+    .number()
+    .int()
+    .min(sidebarWidths.min)
+    .max(sidebarWidths.max)
+    .nullable()
+    .catch(null)
+    .default(null),
   listLayout: z.enum(['list', 'details', 'grid']).catch('list').default('list'),
   sort: noteSortSchema.catch('modified').default('modified'),
   treeNotes: z.boolean().catch(true).default(true),
