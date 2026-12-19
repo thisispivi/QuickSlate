@@ -321,6 +321,26 @@ test('wide tables stay readable and scroll within the editor', async ({ page }) 
   expect(markdownWidth).toBeGreaterThan(1200);
 });
 
+test('an upload over the size limit explains the limit', async ({ page }) => {
+  await login(page);
+  await newMarkdownNote(page, `Large upload ${Date.now()}`, 'Large upload');
+  await page.locator('input[type=file]').setInputFiles([
+    {
+      name: 'large.bin',
+      mimeType: 'application/octet-stream',
+      buffer: Buffer.alloc(26 * 1024 * 1024),
+    },
+  ]);
+  await expect(
+    page.locator('.toast-region .toast', {
+      hasText: 'This file exceeds the configured upload limit.',
+    }),
+  ).toBeVisible();
+  await expect(page.getByRole('textbox', { name: 'Markdown', exact: true })).not.toHaveValue(
+    /large\.bin/,
+  );
+});
+
 test('attachments removed from a note can be deleted permanently', async ({ page }) => {
   await login(page);
   await newMarkdownNote(page, `Receipts ${Date.now()}`, 'Receipts');
