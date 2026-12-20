@@ -39,13 +39,15 @@ imports, offline use, backups, and updates.
 
 ## Screenshots
 
-Taken from a local instance with fictional notes.
+Captured from the local application UI with fictional notes.
 
-![The visual editor with a table, beside the folder tree](./docs/screenshots/editor.jpg)
+![The dark visual editor with a checklist and table beside the folder tree](./docs/screenshots/editor.jpg)
 
-![All notes with excerpts, dates and tags, beside the folder tree](./docs/screenshots/list.jpg)
+![All notes in dark mode with excerpts, dates and tags beside the folder tree](./docs/screenshots/list.jpg)
 
 ![A note with a Mermaid diagram on a phone, in the dark theme](./docs/screenshots/mobile-dark.jpg)
+
+![The visual editor in light mode](./docs/screenshots/editor-light.jpg)
 
 ## Tech Stack
 
