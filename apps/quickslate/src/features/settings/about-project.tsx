@@ -1,9 +1,22 @@
+import {
+  ArrowUpRightIcon,
+  CodeIcon,
+  GithubLogoIcon,
+  type Icon,
+  UserCircleIcon,
+} from '@phosphor-icons/react';
 import { useI18n } from '../../i18n/context';
 import type { MessageKey } from '../../i18n/messages';
 
 declare const __APP_VERSION__: string;
 const appVersion = __APP_VERSION__;
 const repositoryUrl = 'https://github.com/thisispivi/QuickSlate';
+
+const links: ReadonlyArray<{ href: string; label: MessageKey; icon: Icon }> = [
+  { href: repositoryUrl, label: 'sourceCode', icon: CodeIcon },
+  { href: 'https://github.com/thisispivi', label: 'githubProfile', icon: GithubLogoIcon },
+  { href: 'https://linktree.pivi.dev/', label: 'author', icon: UserCircleIcon },
+];
 
 const credits: ReadonlyArray<{ name: string; href: string; use: MessageKey }> = [
   { name: 'Phosphor Icons', href: 'https://phosphoricons.com/', use: 'creditIcons' },
@@ -14,45 +27,59 @@ const credits: ReadonlyArray<{ name: string; href: string; use: MessageKey }> = 
   { name: 'docx', href: 'https://github.com/dolanmiu/docx', use: 'creditWord' },
 ];
 
-function ExternalLink({ href, label }: { href: string; label: string }) {
+function NewTab() {
   const { t } = useI18n();
-  return (
-    <a href={href} target="_blank" rel="noopener noreferrer">
-      {label}
-      <span className="visually-hidden"> {t('opensNewTab')}</span>
-    </a>
-  );
+  return <span className="visually-hidden"> {t('opensNewTab')}</span>;
 }
 
 export function AboutProject() {
   const { t } = useI18n();
   return (
     <div className="settings-about">
-      <p>{t('madeBy', { name: 'Andrea Piras (Pivi)' })}</p>
-      <p>
-        <ExternalLink
-          href={`${repositoryUrl}/releases/tag/v${appVersion}`}
-          label={`QuickSlate v${appVersion}`}
-        />
-        {' · '}
-        <ExternalLink href={repositoryUrl} label={t('sourceCode')} />
-        {' · '}
-        <ExternalLink href="https://github.com/thisispivi" label={t('githubProfile')} />
-        {' · '}
-        <ExternalLink href="https://linktree.pivi.dev/" label={t('author')} />
-      </p>
-      <details>
-        <summary>{t('credits')}</summary>
-        <ul>
-          {credits.map((credit) => (
-            <li key={credit.name}>
-              <ExternalLink href={credit.href} label={credit.name} />
-              {' · '}
-              {t(credit.use)}
-            </li>
-          ))}
-        </ul>
-      </details>
+      <div className="about-hero">
+        <img src="/icon.svg" alt="" width="48" height="48" />
+        <div>
+          <p className="about-name">
+            QuickSlate
+            <a
+              className="about-version"
+              href={`${repositoryUrl}/releases/tag/v${appVersion}`}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              v{appVersion}
+              <NewTab />
+            </a>
+          </p>
+          <p>{t('madeBy', { name: 'Andrea Piras (Pivi)' })}</p>
+        </div>
+      </div>
+      <ul className="about-links">
+        {links.map(({ href, label, icon: LinkIcon }) => (
+          <li key={href}>
+            <a href={href} target="_blank" rel="noopener noreferrer">
+              <LinkIcon aria-hidden />
+              {t(label)}
+              <NewTab />
+            </a>
+          </li>
+        ))}
+      </ul>
+      <h4>{t('credits')}</h4>
+      <ul className="about-credits">
+        {credits.map((credit) => (
+          <li key={credit.name}>
+            <a href={credit.href} target="_blank" rel="noopener noreferrer">
+              <span>
+                <strong>{credit.name}</strong>
+                <small>{t(credit.use)}</small>
+              </span>
+              <ArrowUpRightIcon aria-hidden />
+              <NewTab />
+            </a>
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }

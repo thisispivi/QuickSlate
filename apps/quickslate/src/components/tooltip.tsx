@@ -1,9 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 
 interface ActiveTooltip {
   target: HTMLElement;
-  container: HTMLElement;
   label: string;
   x: number;
   y: number;
@@ -23,6 +22,7 @@ function labelOf(target: HTMLElement) {
 
 export function Tooltip() {
   const [active, setActive] = useState<ActiveTooltip | null>(null);
+  const element = useRef<HTMLSpanElement>(null);
 
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -45,13 +45,12 @@ export function Tooltip() {
         const halfWidth = Math.min(130, (window.innerWidth - 24) / 2);
         setActive({
           target,
-          container: target.closest<HTMLElement>('dialog, main') ?? document.body,
           label,
           x: Math.max(
             halfWidth + 12,
             Math.min(window.innerWidth - halfWidth - 12, rect.left + rect.width / 2),
           ),
-          y: rect.top >= 56 ? rect.top - 8 : rect.bottom + 8,
+          y: rect.top >= 56 ? rect.top - 6 : rect.bottom + 6,
           above: rect.top >= 56,
         });
       };
@@ -113,11 +112,18 @@ export function Tooltip() {
     };
   }, []);
 
+  useEffect(() => {
+    const tooltip = element.current;
+    if (tooltip?.isConnected && !tooltip.matches(':popover-open')) tooltip.showPopover();
+  }, [active]);
+
   if (!active) return null;
   return createPortal(
     <span
+      ref={element}
       className="tooltip"
       role="tooltip"
+      popover="manual"
       style={{
         left: active.x,
         top: active.y,
@@ -126,6 +132,6 @@ export function Tooltip() {
     >
       {active.label}
     </span>,
-    active.container,
+    document.body,
   );
 }
