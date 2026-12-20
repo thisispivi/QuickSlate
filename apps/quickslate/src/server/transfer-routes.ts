@@ -69,7 +69,9 @@ export function unpackArchive(data: Uint8Array, limit = MAX_ARCHIVE_BYTES) {
       total += chunk.length;
       if (total > limit) throw invalid();
       chunks.push(chunk);
-      if (final) files[entry.name] = chunks.length === 1 ? chunk : Buffer.concat(chunks);
+      if (final)
+        files[entry.name.replaceAll('\\', '/')] =
+          chunks.length === 1 ? chunk : Buffer.concat(chunks);
     };
     entry.start();
   });
