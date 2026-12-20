@@ -119,16 +119,15 @@ and curves are tokens on `:root`: `--duration-press` (120ms) for feedback,
 skip the delay when the pointer moves to a neighbouring control within 300ms.
 Switching the list layout morphs each row to its new place with a view
 transition; browsers without view transitions switch at once. Toasts fade out
-before they unmount, and Radix selects play a closing animation. While the
-visual editor chunk loads, a skeleton of the toolbar and three lines appears
-after 150ms, so fast loads don't flash. Everything uses native CSS transitions,
-`@starting-style` and transforms or opacity, so no animation library is needed,
-and all of it is disabled for reduced motion. Font sizes come from six `rem`
-tokens on `:root`, `--text-xs` (12px) to `--text-2xl` (28px); 12px is the floor
-for any text. The root keeps the browser's default size so the scale follows the
-user's font setting, and `body` sets the 14px base. The sync status uses
-`--warning` when offline and `--danger` on errors, so its state is not carried
-by the text alone.
+before they unmount. While the visual editor chunk loads, a skeleton of the
+toolbar and three lines appears after 150ms, so fast loads don't flash.
+Everything uses native CSS transitions, `@starting-style` and transforms or
+opacity, so no animation library is needed, and all of it is disabled for
+reduced motion. Font sizes come from six `rem` tokens on `:root`, `--text-xs`
+(12px) to `--text-2xl` (28px); 12px is the floor for any text. The root keeps
+the browser's default size so the scale follows the user's font setting, and
+`body` sets the 14px base. The sync status uses `--warning` when offline and
+`--danger` on errors, so its state is not carried by the text alone.
 
 The MDXEditor stylesheet is imported into the lowest `vendor` cascade layer so
 the application's semantic tokens override it in both themes. The editor also

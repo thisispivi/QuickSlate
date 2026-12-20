@@ -4368,11 +4368,6 @@
         scale: 0.96;
       }
     }
-    .select-content[data-state='closed'],
-    [class*='_toolbarNodeKindSelectContainer_'][data-state='closed'],
-    [class*='_selectContainer_'][data-state='closed'] {
-      animation: surface-out var(--duration-exit) var(--ease-in) forwards;
-    }
     .select-caret svg {
       transition: rotate var(--duration-ui) var(--ease-out);
     }
@@ -4455,12 +4450,6 @@
 @keyframes spin {
   to {
     rotate: 1turn;
-  }
-}
-@keyframes surface-out {
-  to {
-    opacity: 0;
-    scale: 0.96;
   }
 }
 @keyframes toast-out {
