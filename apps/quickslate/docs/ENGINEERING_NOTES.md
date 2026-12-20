@@ -179,3 +179,30 @@ Taste's product UI principles govern the implementation. Marketing-page
 requirements such as hero imagery, AIDA sections, and display typography are
 inapplicable to this editing application. The interface has no sample notes or
 fabricated activity in a new workspace.
+
+Motion uses only the duration and easing tokens and native CSS. Entries animate
+with `@starting-style`: tree and tag rows, note rows, tabs, settings panels and
+the list skeleton fade and slide in by a few pixels, so expanding a folder
+reveals its rows rather than snapping them in. The tree is a flat ARIA tree, so
+collapsing unmounts rows at once; animating the exit would need a wrapper per
+branch and would break the flat `aria-level` structure. The tag section and
+`<details>` grow from zero height through `interpolate-size: allow-keywords` and
+`::details-content`, which only Chromium supports today; elsewhere they open
+instantly. Everything sits inside `prefers-reduced-motion: no-preference`, and
+the reduce rule removes transitions and animations, which leaves spinners and
+skeletons static but still visible.
+
+Button labels follow one rule. Primary and destructive actions, navigation, menu
+items and buttons inside settings use an icon and text. Dialog footers (Cancel,
+Save, confirmations) and inline links such as Load more and Retry are text only.
+Compact repeated controls (row "…" actions, close, pin, toolbar formatting, list
+layout and sort, section `+` buttons) are icon only and always carry an
+`aria-label`, which the tooltip shows on hover and focus. Hover states share one
+row height (34px on desktop, 44px on touch), the `--hover` token, and never
+replace the `--selected` background of the active row.
+
+Loading feedback waits 150ms before it shows, so fast responses do not flash.
+Predictable layouts (the editor and the note list) use pulsing skeleton blocks
+with a visually hidden status; actions inside a button (Save, Import, Change
+password, Load more) swap their icon for a spinner and set `aria-busy`; panels
+that fetch on open (backups, sessions, history) show a spinner with text.

@@ -6,6 +6,7 @@ import {
   HashIcon,
   PaletteIcon,
   PencilSimpleIcon,
+  SlidersHorizontalIcon,
   SortAscendingIcon,
   TrashIcon,
 } from '@phosphor-icons/react';
@@ -16,6 +17,7 @@ import { moveFocus } from '../../components/roving';
 import { ContextMenu } from '../../components/context-menu';
 import type { MenuItem } from '../../components/context-menu';
 import type { NoteLocation } from './note-location';
+import { TagDialog } from './tag-dialog';
 
 interface TagNode {
   path: string;
@@ -81,7 +83,7 @@ export interface TagTreeProps {
   onSort: () => void;
   onRename: (name: string, replacement: string) => Promise<void>;
   onDelete: (name: string) => void;
-  onColour: (name: string, colour: TagColour | null) => void;
+  onColour: (name: string, colour: TagColour | null) => Promise<void>;
 }
 
 export function TagTree({
@@ -106,6 +108,7 @@ export function TagTree({
   const { t, locale } = useI18n();
   const list = useRef<HTMLDivElement>(null);
   const [editing, setEditing] = useState<string | null>(null);
+  const [dialog, setDialog] = useState<TagNode | null>(null);
   const [error, setError] = useState('');
   const settled = useRef(false);
   const [menu, setMenu] = useState<{
@@ -162,6 +165,12 @@ export function TagTree({
       });
   };
   const items = (node: TagNode, opener: HTMLElement, x: number, y: number): MenuItem[] => [
+    {
+      id: 'edit',
+      label: t('editTagMenu'),
+      icon: SlidersHorizontalIcon,
+      run: () => setDialog(node),
+    },
     { id: 'rename', label: t('rename'), icon: PencilSimpleIcon, run: () => startRename(node.path) },
     {
       id: 'colour',
@@ -178,7 +187,7 @@ export function TagTree({
             label: t(colour ? `colour_${colour}` : 'colourNone'),
             icon: colourIcons[colour ?? 'none'] ?? HashIcon,
             checked: (colours[node.path] ?? null) === colour,
-            run: () => onColour(node.path, colour),
+            run: () => void onColour(node.path, colour).catch(() => undefined),
           })),
         }),
     },
@@ -300,7 +309,7 @@ export function TagTree({
                     ) : (
                       <HashIcon />
                     )}
-                    <span className="tag-label" title={node.path}>
+                    <span className="tag-label" data-tooltip={node.path} data-tooltip-overflow>
                       {node.label}
                     </span>
                     <span className="tag-count" aria-hidden>
@@ -325,6 +334,21 @@ export function TagTree({
             );
           })}
         </div>
+      )}
+      {dialog && (
+        <TagDialog
+          name={dialog.path}
+          count={dialog.total}
+          colour={colours[dialog.path] ?? null}
+          canDelete={dialog.isTag}
+          onRename={onRename}
+          onColour={onColour}
+          onDelete={onDelete}
+          onClose={() => {
+            focusTag(dialog.path);
+            setDialog(null);
+          }}
+        />
       )}
       {menu && (
         <ContextMenu

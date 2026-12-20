@@ -788,6 +788,10 @@ describe.skipIf(!databaseUrl)('real PostgreSQL API', () => {
     expect(organisation.tags).toEqual(expect.arrayContaining([`${word}x`, `${word}x/child`]));
     expect(organisation.tags).not.toContain(word);
     expect(organisation.tagColours[`${word}x`]).toBe('teal');
+    for (const colour of ['indigo', 'brown', 'grey'])
+      expect(
+        (await send('PUT', '/api/tags/colour', { name: `${word}x/child`, colour })).statusCode,
+      ).toBe(200);
 
     const deleted = await send('DELETE', '/api/tags', { name: `${word}x` });
     expect(deleted.statusCode).toBe(200);

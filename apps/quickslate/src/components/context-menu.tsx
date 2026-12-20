@@ -46,7 +46,7 @@ export function ContextMenu({
       menu.current?.querySelector<HTMLElement>('[aria-checked="true"]') ??
       menu.current?.querySelector<HTMLElement>('[role^="menuitem"]')
     )?.focus();
-  }, [x, y]);
+  }, [x, y, label]);
   useEffect(() => {
     const close = (event: Event) => {
       if (event.target instanceof Node && menu.current?.contains(event.target)) return;

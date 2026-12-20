@@ -177,11 +177,13 @@ export function useOrganisation({
       });
     })().catch(fail);
   };
-  const colourTag = (name: string, colour: TagColour | null) => {
-    void api('/tags/colour', okSchema, { method: 'PUT', body: JSON.stringify({ name, colour }) })
+  const colourTag = (name: string, colour: TagColour | null) =>
+    api('/tags/colour', okSchema, { method: 'PUT', body: JSON.stringify({ name, colour }) })
       .then(reloadOrganisation)
-      .catch(fail);
-  };
+      .catch((error: unknown) => {
+        fail(error);
+        throw error;
+      });
   const restoreFolder = (id: string) =>
     api(`/folders/${id}/restore`, okSchema, { method: 'POST', body: '{}' });
   const trashFolder = (folder: Folder) => {

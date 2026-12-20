@@ -10,8 +10,16 @@ interface ActiveTooltip {
   above: boolean;
 }
 
-const selector =
-  '[data-tooltip], button[title], button.icon-button[aria-label], button.folder-toggle[aria-label], button.mobile-capture[aria-label]';
+const selector = '[data-tooltip], button[aria-label]';
+
+function labelOf(target: HTMLElement) {
+  if (target.dataset.tooltip !== undefined) {
+    if ('tooltipOverflow' in target.dataset && target.scrollWidth <= target.clientWidth) return '';
+    return target.dataset.tooltip;
+  }
+  if (target.textContent.trim()) return '';
+  return target.getAttribute('aria-label') ?? '';
+}
 
 export function Tooltip() {
   const [active, setActive] = useState<ActiveTooltip | null>(null);
@@ -25,13 +33,8 @@ export function Tooltip() {
       const target =
         event.target instanceof Element ? event.target.closest<HTMLElement>(selector) : null;
       if (!target || target.matches(':disabled')) return;
-      const label =
-        target.dataset.tooltip ?? target.getAttribute('title') ?? target.getAttribute('aria-label');
+      const label = labelOf(target);
       if (!label) return;
-      if (target.hasAttribute('title')) {
-        target.setAttribute('aria-label', label);
-        target.removeAttribute('title');
-      }
       if (!visible && pending === target) return;
       clearTimeout(timer);
       pending = null;
@@ -82,6 +85,14 @@ export function Tooltip() {
         return null;
       });
     };
+    const escape = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || !visible) return;
+      clearTimeout(timer);
+      visible = false;
+      hiddenAt = performance.now();
+      setActive(null);
+    };
+    document.addEventListener('keydown', escape, true);
     document.addEventListener('pointerover', show);
     document.addEventListener('focusin', show);
     document.addEventListener('pointerout', hide);
@@ -91,6 +102,7 @@ export function Tooltip() {
     window.addEventListener('resize', hide);
     return () => {
       clearTimeout(timer);
+      document.removeEventListener('keydown', escape, true);
       document.removeEventListener('pointerover', show);
       document.removeEventListener('focusin', show);
       document.removeEventListener('pointerout', hide);

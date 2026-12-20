@@ -68,6 +68,7 @@ test('capture, reload, search, organise, revision, archive and Trash', async ({ 
   await newMarkdownNote(page, title, '# A useful thought\n\nFirst saved version.');
   const pin = page.getByRole('button', { name: 'Pin note', exact: true });
   await expect(pin).not.toHaveAttribute('title');
+  await expect(page.locator('[title]')).toHaveCount(0);
   await pin.hover();
   await expect(page.getByRole('tooltip')).toHaveText('Pin note');
   await showList(page);
@@ -574,6 +575,7 @@ test('desktop and mobile visual review, dark theme, Italian and commands', async
   await page.getByRole('button', { name: 'Impostazioni', exact: true }).click();
   await page.getByRole('combobox', { name: 'Lingua', exact: true }).click();
   await page.getByRole('option', { name: 'English (UK)' }).click();
+  await page.getByRole('tab', { name: 'Appearance', exact: true }).click();
   await page.getByRole('button', { name: 'Light', exact: true }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Close', exact: true }).click();
   await expect(page.locator('.workspace.nav-open')).toHaveCount(0);
@@ -746,23 +748,23 @@ test('failed loads show an error with Retry instead of empty lists', async ({ pa
   await page.route('**/api/auth/sessions', fail);
   await page.getByRole('button', { name: 'Settings', exact: true }).click();
   const dialog = page.getByRole('dialog');
-  await dialog.getByRole('tab', { name: 'Your data', exact: true }).click();
-  const backup = dialog.locator('.settings-section', { hasText: 'Backups' });
+  await dialog.getByRole('tab', { name: 'Backups', exact: true }).click();
+  const backup = dialog.getByRole('tabpanel');
   await expect(backup.getByRole('alert')).toBeVisible();
   await expect(backup).not.toContainText('No successful backup recorded yet');
   await dialog.getByRole('tab', { name: 'Account', exact: true }).click();
   const sessions = dialog.locator('.settings-section', { hasText: 'Active sessions' });
   await expect(sessions.getByRole('alert')).toBeVisible();
-  await expect(sessions.locator('.session-list > div')).toHaveCount(0);
+  await expect(sessions.locator('.session-list > li')).toHaveCount(0);
   await page.unroute('**/api/backup-status');
   await page.unroute('**/api/auth/sessions');
   await sessions.getByRole('button', { name: 'Retry', exact: true }).click();
   await expect(sessions.getByText('This device')).toBeVisible();
   await expect(sessions.getByRole('alert')).toHaveCount(0);
-  await dialog.getByRole('tab', { name: 'Your data', exact: true }).click();
+  await dialog.getByRole('tab', { name: 'Backups', exact: true }).click();
   await backup.getByRole('button', { name: 'Retry', exact: true }).click();
   await expect(backup.getByRole('alert')).toHaveCount(0);
-  await expect(backup.locator('p')).toBeVisible();
+  await expect(backup.locator('.settings-status')).toBeVisible();
 });
 
 test('shortcuts work from the editor, the list and the page, and hints match them', async ({
@@ -994,17 +996,17 @@ test('keyboard users reach every area quickly and assistive technology hears nam
   await page.keyboard.type('>Settings');
   await page.keyboard.press('Enter');
   const tabs = page.getByRole('dialog').getByRole('tablist');
-  const appearance = tabs.getByRole('tab', { name: 'Appearance' });
-  await expect(appearance).toHaveAttribute('aria-selected', 'true');
-  await expect(appearance).toHaveAttribute('aria-controls', 'settings-panel');
-  await appearance.focus();
+  const general = tabs.getByRole('tab', { name: 'General' });
+  await expect(general).toHaveAttribute('aria-selected', 'true');
+  await expect(general).toHaveAttribute('aria-controls', 'settings-panel');
+  await general.focus();
   await page.keyboard.press('ArrowDown');
-  const data = tabs.getByRole('tab', { name: 'Your data' });
-  await expect(data).toBeFocused();
-  await expect(data).toHaveAttribute('aria-selected', 'true');
-  await expect(page.getByRole('tabpanel', { name: 'Your data' })).toBeVisible();
+  const appearance = tabs.getByRole('tab', { name: 'Appearance' });
+  await expect(appearance).toBeFocused();
+  await expect(appearance).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByRole('tabpanel', { name: 'Appearance' })).toBeVisible();
   await page.keyboard.press('End');
-  await expect(tabs.getByRole('tab', { name: 'Account' })).toHaveAttribute('aria-selected', 'true');
+  await expect(tabs.getByRole('tab', { name: 'About' })).toHaveAttribute('aria-selected', 'true');
   for (const scheme of ['light', 'dark'] as const) {
     await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' });
     const results = await new AxeBuilder({ page })
@@ -1502,7 +1504,7 @@ test('notes show inside the folder tree and open without changing the list', asy
   await expect(item(`Renamed ${word}`)).toBeVisible();
 });
 
-test('the Inbox lists its notes in the tree and the list search names its scope', async ({
+test('notes in no folder sit at the root of the tree and the list search names its scope', async ({
   page,
 }) => {
   await login(page);
@@ -1515,52 +1517,30 @@ test('the Inbox lists its notes in the tree and the list search names its scope'
   await expect(page.getByRole('searchbox', { name: 'Search in Inbox', exact: true })).toBeVisible();
   const notesInTree = page.getByRole('button', { name: 'Show notes in folders' });
   if ((await notesInTree.getAttribute('aria-pressed')) !== 'true') await notesInTree.click();
-  const inbox = item('Inbox');
-  if ((await inbox.getAttribute('aria-expanded')) === 'true')
-    await inbox.locator('.folder-toggle').click();
-  await expect(inbox).toHaveAttribute('aria-expanded', 'false');
-  await expect(item(loose)).toHaveCount(0);
-  await inbox.focus();
-  await page.keyboard.press('ArrowRight');
-  await expect(inbox).toHaveAttribute('aria-expanded', 'true');
-  await expect(item(loose)).toHaveAttribute('aria-level', '2');
+  await expect(item('Inbox')).toHaveCount(0);
+  await expect(page.locator('.sidebar').getByRole('button', { name: 'Inbox' })).toHaveCount(1);
+  await expect(item(loose)).toHaveAttribute('aria-level', '1');
   await page.reload();
   await expect(item(loose)).toBeVisible();
 
   await item(loose).click();
   await expect(page.getByLabel('Give it a title, if you like')).toHaveValue(loose);
-  await item(loose).focus();
-  await page.keyboard.press('ArrowLeft');
-  await expect(inbox).toBeFocused();
 
   const folderName = `Shelf ${word}`;
   await newFolder(page, folderName);
-  const names = async () =>
-    (
-      await tree
-        .getByRole('treeitem')
-        .evaluateAll((rows) => rows.map((row) => (row as HTMLElement).dataset.name ?? ''))
-    ).filter((text) => text.includes(word));
   const drag = async (target: Locator) => {
     const dataTransfer = await page.evaluateHandle(() => new DataTransfer());
     await item(loose).dispatchEvent('dragstart', { dataTransfer });
     await target.dispatchEvent('dragover', { dataTransfer });
     await target.dispatchEvent('drop', { dataTransfer });
   };
-  await expect.poll(names).toEqual([loose, folderName]);
   await drag(item(folderName));
-  await expect.poll(names).toEqual([folderName, loose]);
+  await expect(item(loose)).toHaveAttribute('aria-level', '2');
   await item(loose).focus();
   await page.keyboard.press('ArrowLeft');
   await expect(item(folderName)).toBeFocused();
-  await drag(inbox);
-  await expect.poll(names).toEqual([loose, folderName]);
-  await item(loose).focus();
-  await page.keyboard.press('ArrowLeft');
-  await expect(inbox).toBeFocused();
-  await page.keyboard.press('ArrowLeft');
-  await expect(inbox).toHaveAttribute('aria-expanded', 'false');
-  await expect(item(loose)).toHaveCount(0);
+  await drag(page.locator('.main-navigation').getByRole('button', { name: 'Inbox' }));
+  await expect(item(loose)).toHaveAttribute('aria-level', '1');
 });
 
 test('notes open in tabs with preview, pin, close and reload', async ({ page, context }) => {
@@ -1807,6 +1787,15 @@ test('tags nest in the sidebar and rename, colour and delete with undo', async (
   await page.getByRole('menuitem', { name: 'Change colour' }).click();
   await page.getByRole('menuitemradio', { name: 'Teal' }).click();
   await expect(renamed.locator('.tag-dot.tag-colour-teal')).toBeVisible();
+  await renamed.click({ button: 'right' });
+  await page.getByRole('menuitem', { name: 'Edit tag…' }).click();
+  const edit = page.getByRole('dialog', { name: 'Edit tag' });
+  await expect(edit.getByRole('textbox', { name: 'Tag name' })).toHaveValue(`${word}r`);
+  await expect(edit.getByRole('radio', { name: 'Teal' })).toBeChecked();
+  await edit.getByRole('radio', { name: 'Indigo' }).check();
+  await edit.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(edit).toHaveCount(0);
+  await expect(renamed.locator('.tag-dot.tag-colour-indigo')).toBeVisible();
 
   await renamed.click();
   await page
@@ -1826,7 +1815,7 @@ test('tags nest in the sidebar and rename, colour and delete with undo', async (
   await page.getByRole('button', { name: 'Undo' }).click();
   await expect(source).toHaveValue(`Meet #${word}r/notes about #${word}r`);
   await expect(chips).toHaveText([`${word}r/notes`, `${word}r`]);
-  await expect(renamed.locator('.tag-dot.tag-colour-teal')).toBeVisible();
+  await expect(renamed.locator('.tag-dot.tag-colour-indigo')).toBeVisible();
 });
 
 test('several tags filter the list as removable chips, with search and rows showing three tags', async ({
@@ -1913,13 +1902,13 @@ test('settings keep their size across tabs, the toolbar stays on one row and an 
   await page.getByRole('button', { name: 'Settings' }).click();
   const dialog = page.locator('dialog[open]');
   const boxes = [];
-  for (const tab of ['Appearance', 'Your data', 'Account']) {
+  for (const tab of ['General', 'Appearance', 'Sidebar', 'Import and export', 'Account']) {
     await page.getByRole('tab', { name: tab }).click();
     await expect(page.getByRole('tab', { name: tab })).toHaveAttribute('aria-selected', 'true');
     boxes.push(await dialog.boundingBox());
   }
   expect(new Set(boxes.map((box) => JSON.stringify(box))).size).toBe(1);
-  await page.getByRole('tab', { name: 'Appearance' }).click();
+  await page.getByRole('tab', { name: 'General' }).click();
   await page.getByRole('combobox', { name: 'Language' }).click();
   await page.getByRole('option', { name: 'Italiano' }).click();
   await page.keyboard.press('Escape');
@@ -2150,7 +2139,10 @@ test('one main landmark, announced results and shortcut names that start with th
     ),
   ).toEqual([]);
   await page.getByRole('button', { name: 'Settings', exact: true }).click();
-  await page.getByRole('dialog').getByRole('tab', { name: 'Appearance', exact: true }).click();
+  await page
+    .getByRole('dialog')
+    .getByRole('tab', { name: 'Keyboard shortcuts', exact: true })
+    .click();
   await expect(
     page.getByRole('button', { name: /, change the shortcut for / }).first(),
   ).toBeVisible();

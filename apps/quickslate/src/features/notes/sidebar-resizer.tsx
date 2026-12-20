@@ -71,7 +71,7 @@ export function SidebarResizer({
       aria-valuemin={sidebarWidths.min}
       aria-valuemax={sidebarWidths.max}
       aria-valuenow={measured}
-      title={t('resizeSidebarHint')}
+      data-tooltip={t('resizeSidebarHint')}
       tabIndex={0}
       className={`sidebar-resizer ${dragging ? 'is-dragging' : ''}`}
       onPointerDown={(event) => {

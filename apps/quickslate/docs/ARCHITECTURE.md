@@ -129,13 +129,17 @@ reorders a folder among its siblings and "Move to…" changes its parent, so
 neither needs a mouse. `POST /api/folders/:id/move` takes the new parent and
 index and renumbers that parent's folders in one transaction, after the same
 cycle check as saving a folder. Tags move with ↑/↓ and Shift F10 or the Menu key
-opens a tag's actions. Settings sections are tabs. Two skip links come first in
-the page. The sync status announces only problems and the recovery from them;
-"Saved" is visual only. End-to-end tests run axe against WCAG 2.1 A and AA.
-Layout: the sidebar and one main area. The main area shows either the list page
-of the current view, folder or tag, or the editor; there is no permanent list
-column. The list page's search field searches only that view, folder or tag and
-is labelled after it ("Search in Work"); the palette keeps "Search notes".
+opens a tag's actions. Settings sections are tabs: General (language, editor),
+Appearance (theme, list layout and order), Sidebar (notes in folders, tag order,
+compact mode), Keyboard shortcuts (hidden on touch devices), Import and export,
+Backups, Account (password, sessions, sign out) and About; each panel loads its
+own data and shows its own loading, error and retry states. Two skip links come
+first in the page. The sync status announces only problems and the recovery from
+them; "Saved" is visual only. End-to-end tests run axe against WCAG 2.1 A and
+AA. Layout: the sidebar and one main area. The main area shows either the list
+page of the current view, folder or tag, or the editor; there is no permanent
+list column. The list page's search field searches only that view, folder or tag
+and is labelled after it ("Search in Work"); the palette keeps "Search notes".
 Choosing a view, folder or tag in the sidebar shows its list page; opening a
 note from the list, the tree, the switcher or a tab shows the editor (the
 `editing` state in `src/features/editor/use-open-note.ts`, the same switch
@@ -168,10 +172,10 @@ every open folder and the Inbox comes from one `GET /api/notes/tree` request per
 100 folders, on load and on each background refresh, so a large tree stays
 within the API rate limit, and are cached in the offline store's metadata; local
 drafts are layered on top (`src/features/notes/tree-notes.ts`), so an unsynced
-rename shows at once. The tree also starts with an Inbox row that lists notes in
-no folder the same way, with a "Load more" row since no count is kept for it; it
-is collapsed by default and its state is the `treeInbox` preference, because
-`collapsedFolders` holds folder ids only. Clicking a note opens it without
+rename shows at once. Notes in no folder follow the top-level folders at the
+root of the tree, with a "Load more" row since no count is kept for them; the
+Inbox itself appears only once, in the navigation above, which is also where a
+note is dropped to take it out of its folder. Clicking a note opens it without
 changing the list. The open note is highlighted, and opening a note from
 anywhere expands its folders and scrolls it into view. Note rows have Enter, F2
 rename, Delete to Trash, ← to the folder, dragging to another folder, and a
@@ -227,8 +231,13 @@ text. The delete response carries each changed note's previous tags, content and
 new version, and the toast's Undo sends it to `/api/tags/restore`, which
 restores only notes whose version still matches, so a later edit is never
 overwritten. The client flushes pending drafts before a tag change and refreshes
-the notes it reports. Colours are a fixed set of eight theme tokens stored in
-`tags.colour`.
+the notes it reports. "Edit tag…" in a tag's menu opens a dialog
+(`src/features/notes/tag-dialog.tsx`) with its note count, its name, a colour
+swatch radio group and Delete; saving renames first, which merges into an
+existing tag of that name, then sets the colour. Colours are a fixed set of
+thirteen theme tokens stored in `tags.colour` (migration
+`007-more-tag-colours.sql` widened the check) and tint the `#` of tag chips in
+the list and the editor as well as the sidebar dot.
 
 Quick switcher and global search: Ctrl K, `/` or the mobile Search button opens
 a combobox over grouped options (`src/features/notes/switcher.ts` scores and
@@ -252,4 +261,13 @@ keeps them. Reversible actions (moving notes to Trash, archiving, bulk moves and
 tags, restoring a revision) show a toast whose Undo edits the notes back through
 the normal versioned save, so a conflict follows the usual conflict path. Toasts
 stay 10 seconds with an action and 5 without, pause while hovered or focused,
-and close with Escape.
+and close with Escape. Errors that belong to a field or a form (a folder or tag
+name, a password, an import) stay inline next to it with `role="alert"`; errors
+from actions with no form of their own (moves, tag changes, uploads, exports,
+signing other devices out) are error toasts, and so are failed background
+operations the user started. Hover hints use the app's tooltip only
+(`src/components/tooltip.tsx`): it labels every icon-only button from its
+`aria-label`, any element with `data-tooltip`, and with `data-tooltip-overflow`
+only when that label is truncated; it opens on hover after 400ms or at once on
+focus and closes with Escape. Native `title` attributes are not used, and
+MDXEditor's own toolbar tooltip is hidden in favour of it.

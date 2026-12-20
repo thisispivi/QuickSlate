@@ -67,7 +67,9 @@ export function NoteList({
   noteCounts,
   onNavigate,
   tabStrip,
+  tagColours,
 }: {
+  tagColours: Record<string, string>;
   title: string;
   view: View;
   notes: NoteSummary[];
@@ -532,12 +534,14 @@ export function NoteList({
                   <span className="note-tags">
                     {note.tags.slice(0, 3).map((tag) => (
                       <span key={tag}>
-                        <HashIcon />
+                        <HashIcon
+                          className={tagColours[tag] ? `tag-colour-${tagColours[tag]}` : undefined}
+                        />
                         {tag}
                       </span>
                     ))}
                     {note.tags.length > 3 && (
-                      <span className="note-tags-more" title={note.tags.slice(3).join(', ')}>
+                      <span className="note-tags-more" data-tooltip={note.tags.slice(3).join(', ')}>
                         +{note.tags.length - 3}
                       </span>
                     )}
@@ -586,12 +590,23 @@ export function NoteList({
             </div>
           )}
         {loading && !notes.length && (
-          <div className="loading-state" role="status">
-            {t('loading')}
+          <div className="list-skeleton" aria-hidden>
+            {[0, 1, 2, 3].map((row) => (
+              <div className="skeleton-row" key={row}>
+                <div className="skeleton-line" />
+                <div className="skeleton-line" />
+              </div>
+            ))}
           </div>
         )}
+        {loading && (
+          <span className="visually-hidden" role="status">
+            {t('loading')}
+          </span>
+        )}
         {more && (
-          <button className="load-more" onClick={onMore}>
+          <button className="load-more" onClick={onMore} disabled={loading} aria-busy={loading}>
+            {loading && <span className="spinner" aria-hidden />}
             {t('loadMore')}
           </button>
         )}

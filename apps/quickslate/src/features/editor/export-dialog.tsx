@@ -1,3 +1,4 @@
+import type { Notify } from '../../components/toast';
 import { useState } from 'react';
 import { FileDocIcon, FileHtmlIcon, FileMdIcon, FilePdfIcon } from '@phosphor-icons/react';
 import { Dialog } from '../../components/dialog';
@@ -19,7 +20,7 @@ export function ExportDialog({
 }: {
   note: Note;
   onClose: () => void;
-  notify: (message: string) => void;
+  notify: Notify;
 }) {
   const { t } = useI18n();
   const [busy, setBusy] = useState<ExportFormat | null>(null);
@@ -40,7 +41,7 @@ export function ExportDialog({
                 )
                 .then(onClose, () => {
                   setBusy(null);
-                  notify(t('exportFailed'));
+                  notify(t('exportFailed'), undefined, 'error');
                 });
             }}
           >

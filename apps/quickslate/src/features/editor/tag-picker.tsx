@@ -12,11 +12,13 @@ function clean(value: string) {
 export function TagPicker({
   tags,
   counts,
+  colours,
   disabled,
   onChange,
 }: {
   tags: string[];
   counts: Record<string, number>;
+  colours: Record<string, string>;
   disabled: boolean;
   onChange: (tags: string[]) => void;
 }) {
@@ -57,7 +59,7 @@ export function TagPicker({
     <div className="note-tags">
       {tags.map((tag) => (
         <span className="tag-chip" key={tag}>
-          <HashIcon />
+          <HashIcon className={colours[tag] ? `tag-colour-${colours[tag]}` : undefined} />
           {tag}
           <button
             aria-label={t('removeTag', { name: tag })}
