@@ -39,14 +39,22 @@ export function ToastRegion({
 function Toast({ toast, onDismiss }: { toast: ToastMessage; onDismiss: () => void }) {
   const { t } = useI18n();
   const [held, setHeld] = useState(false);
+  const [leaving, setLeaving] = useState(false);
+  const close = useCallback(() => {
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) onDismiss();
+    else setLeaving(true);
+  }, [onDismiss]);
   useEffect(() => {
     if (held) return;
-    const timer = setTimeout(onDismiss, toast.undo ? 10_000 : 5_000);
+    const timer = setTimeout(close, toast.undo ? 10_000 : 5_000);
     return () => clearTimeout(timer);
-  }, [toast, held, onDismiss]);
+  }, [toast, held, close]);
   return (
     <div
-      className="toast"
+      className={`toast ${leaving ? 'leaving' : ''}`}
+      onAnimationEnd={(event) => {
+        if (leaving && event.target === event.currentTarget) onDismiss();
+      }}
       onPointerEnter={() => setHeld(true)}
       onPointerLeave={() => setHeld(false)}
       onFocus={() => setHeld(true)}
@@ -54,7 +62,7 @@ function Toast({ toast, onDismiss }: { toast: ToastMessage; onDismiss: () => voi
         if (!event.currentTarget.contains(event.relatedTarget)) setHeld(false);
       }}
       onKeyDown={(event) => {
-        if (event.key === 'Escape') onDismiss();
+        if (event.key === 'Escape') close();
       }}
     >
       {toast.tone === 'error' ? (
@@ -74,7 +82,7 @@ function Toast({ toast, onDismiss }: { toast: ToastMessage; onDismiss: () => voi
           {t('undo')}
         </button>
       )}
-      <button className="icon-button" aria-label={t('close')} onClick={onDismiss}>
+      <button className="icon-button" aria-label={t('close')} onClick={close}>
         <XIcon />
       </button>
     </div>

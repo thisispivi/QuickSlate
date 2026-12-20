@@ -58,9 +58,9 @@ export function TagPicker({
   return (
     <div className="note-tags">
       {tags.map((tag) => (
-        <span className="tag-chip" key={tag}>
-          <HashIcon className={colours[tag] ? `tag-colour-${colours[tag]}` : undefined} />
-          {tag}
+        <span className={`tag-chip ${colours[tag] ? `tag-colour-${colours[tag]}` : ''}`} key={tag}>
+          <HashIcon />
+          <span>{tag}</span>
           <button
             aria-label={t('removeTag', { name: tag })}
             disabled={disabled}

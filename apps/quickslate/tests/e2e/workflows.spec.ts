@@ -113,7 +113,7 @@ test('capture, reload, search, organise, revision, archive and Trash', async ({ 
   await page.locator('.note-row').filter({ hasText: title }).locator('.note-row-content').click();
   await page.getByRole('button', { name: 'Version history', exact: true }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Close' }).hover();
-  await expect(page.getByRole('dialog').getByRole('tooltip')).toHaveText('Close');
+  await expect(page.getByRole('tooltip')).toHaveText('Close');
   await page.locator('.history-list button').first().click();
   await expect(page.locator('.revision-preview pre')).toContainText('First saved version');
   await page.getByRole('button', { name: 'Restore this version' }).click();

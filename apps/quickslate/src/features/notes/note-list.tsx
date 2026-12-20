@@ -1,3 +1,4 @@
+import { flushSync } from 'react-dom';
 import {
   MagnifyingGlassIcon,
   PlusIcon,
@@ -293,7 +294,10 @@ export function NoteList({
               aria-label={t('removeTagFilter', { name: tag })}
               onClick={() => onTags(tags.filter((item) => item !== tag))}
             >
-              <HashIcon aria-hidden />
+              <HashIcon
+                aria-hidden
+                className={tagColours[tag] ? `tag-colour-${tagColours[tag]}` : undefined}
+              />
               <span>{tag}</span>
               <XIcon aria-hidden />
             </button>
@@ -366,7 +370,14 @@ export function NoteList({
                 className={`icon-button toggle-${value}`}
                 aria-label={t(label)}
                 aria-pressed={layout === value}
-                onClick={() => onLayout(value)}
+                onClick={() => {
+                  if (
+                    !document.startViewTransition ||
+                    matchMedia('(prefers-reduced-motion: reduce)').matches
+                  )
+                    onLayout(value);
+                  else document.startViewTransition(() => flushSync(() => onLayout(value)));
+                }}
               >
                 <Icon />
               </button>
@@ -533,15 +544,19 @@ export function NoteList({
                   </time>
                   <span className="note-tags">
                     {note.tags.slice(0, 3).map((tag) => (
-                      <span key={tag}>
-                        <HashIcon
-                          className={tagColours[tag] ? `tag-colour-${tagColours[tag]}` : undefined}
-                        />
-                        {tag}
+                      <span
+                        key={tag}
+                        className={`tag-chip ${tagColours[tag] ? `tag-colour-${tagColours[tag]}` : ''}`}
+                      >
+                        <HashIcon />
+                        <span>{tag}</span>
                       </span>
                     ))}
                     {note.tags.length > 3 && (
-                      <span className="note-tags-more" data-tooltip={note.tags.slice(3).join(', ')}>
+                      <span
+                        className="tag-chip note-tags-more"
+                        data-tooltip={note.tags.slice(3).join(', ')}
+                      >
                         +{note.tags.length - 3}
                       </span>
                     )}

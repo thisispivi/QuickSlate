@@ -269,5 +269,7 @@ operations the user started. Hover hints use the app's tooltip only
 (`src/components/tooltip.tsx`): it labels every icon-only button from its
 `aria-label`, any element with `data-tooltip`, and with `data-tooltip-overflow`
 only when that label is truncated; it opens on hover after 400ms or at once on
-focus and closes with Escape. Native `title` attributes are not used, and
-MDXEditor's own toolbar tooltip is hidden in favour of it.
+focus and closes with Escape. It renders as a manual popover in the top layer,
+so it sits above modal dialogs and toasts and is positioned against the
+viewport. Native `title` attributes are not used, and MDXEditor's own toolbar
+tooltip is hidden in favour of it.
