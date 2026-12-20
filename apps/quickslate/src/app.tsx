@@ -334,6 +334,7 @@ function Workspace({
     status: snapshot.status,
     folders: data.folders,
     tagCounts,
+    tagColours: data.tagColours,
     preferences,
     dark,
     onPreferences,
@@ -393,8 +394,6 @@ function Workspace({
         noteTree={{
           showNotes: preferences.treeNotes,
           onToggleNotes: () => onPreferences({ treeNotes: !preferences.treeNotes }),
-          inboxOpen: preferences.treeInbox,
-          onToggleInbox: () => onPreferences({ treeInbox: !preferences.treeInbox }),
           drafts: snapshot.notes,
           selectedNoteId: selectedId,
           openCount,
@@ -443,6 +442,7 @@ function Workspace({
       <main id="main" className="workspace-main">
         <NoteList
           title={heading.title}
+          tagColours={data.tagColours}
           view={location.view}
           notes={visible}
           selectedId={selectedId}
@@ -530,7 +530,9 @@ function Workspace({
           onImported={reloadOrganisation}
           onLogout={() => {
             void signOut(store)
-              .then((done) => (done ? onLoggedOut() : notify(t('pendingLogout'))))
+              .then((done) =>
+                done ? onLoggedOut() : notify(t('pendingLogout'), undefined, 'error'),
+              )
               .catch(fail);
           }}
         />

@@ -105,6 +105,7 @@ export function NotePanel({
   overlay,
   onClose,
   tagCounts,
+  tagColours,
 }: {
   note: Note | null;
   store: DraftStore;
@@ -122,6 +123,7 @@ export function NotePanel({
   overlay?: ReactNode;
   onClose?: () => void;
   tagCounts: Record<string, number>;
+  tagColours: Record<string, string>;
 }) {
   const { t, locale } = useI18n();
   const rejected = useSyncExternalStore(store.subscribe, () => store.getSnapshot().rejected);
@@ -560,6 +562,7 @@ export function NotePanel({
             <TagPicker
               tags={note.tags}
               counts={tagCounts}
+              colours={tagColours}
               disabled={Boolean(note.deletedAt)}
               onChange={(next) => change({ tags: next })}
             />
@@ -782,7 +785,7 @@ export function NotePanel({
                 setAttachmentList((files) => files.filter((item) => item.id !== file.id));
                 notify(t('attachmentDeleted'));
               })
-              .catch((error: unknown) => notify(t(errorKey(error))));
+              .catch((error: unknown) => notify(t(errorKey(error)), undefined, 'error'));
           }}
         />
       )}

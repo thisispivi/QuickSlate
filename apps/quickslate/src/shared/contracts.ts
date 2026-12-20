@@ -68,11 +68,16 @@ export const tagColourSchema = z.enum([
   'red',
   'orange',
   'yellow',
+  'lime',
   'green',
   'teal',
+  'cyan',
   'blue',
+  'indigo',
   'purple',
   'pink',
+  'brown',
+  'grey',
 ]);
 export type TagColour = z.infer<typeof tagColourSchema>;
 const userSchema = z.object({ id: uuid, username: z.string() });
@@ -106,7 +111,6 @@ export const preferencesSchema = z.object({
   listLayout: z.enum(['list', 'details', 'grid']).catch('list').default('list'),
   sort: noteSortSchema.catch('modified').default('modified'),
   treeNotes: z.boolean().catch(true).default(true),
-  treeInbox: z.boolean().catch(false).default(false),
   tagSort: z.enum(['name', 'count']).catch('name').default('name'),
   tagsCollapsed: z.boolean().catch(false).default(false),
   shortcuts: z.record(z.string().max(40), z.string().max(40)).catch({}).default({}),

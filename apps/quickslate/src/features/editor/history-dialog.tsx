@@ -21,8 +21,10 @@ export function HistoryDialog({
   const [error, setError] = useState('');
   const [offset, setOffset] = useState(0);
   const [hasMore, setHasMore] = useState(false);
+  const [loading, setLoading] = useState(true);
   useEffect(() => {
     let cancelled = false;
+    setLoading(true);
     void api(`/notes/${noteId}/revisions?offset=${offset}`, z.array(revisionSchema))
       .then((rows) => {
         if (!cancelled) {
@@ -32,6 +34,9 @@ export function HistoryDialog({
       })
       .catch((error: unknown) => {
         if (!cancelled) setError(t(errorKey(error)));
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
       });
     return () => {
       cancelled = true;
@@ -62,8 +67,19 @@ export function HistoryDialog({
               </time>
             </button>
           ))}
-          {!revisions.length && <p>{t('historyEmpty')}</p>}
-          {hasMore && <button onClick={() => setOffset(revisions.length)}>{t('loadMore')}</button>}
+          {loading ? (
+            <p className="settings-loading" role="status">
+              <span className="spinner" aria-hidden />
+              {t('loading')}
+            </p>
+          ) : (
+            !revisions.length && !error && <p>{t('historyEmpty')}</p>
+          )}
+          {hasMore && !loading && (
+            <button className="load-more" onClick={() => setOffset(revisions.length)}>
+              {t('loadMore')}
+            </button>
+          )}
         </div>
         <div className="revision-preview">
           {selected ? (

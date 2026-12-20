@@ -17,7 +17,6 @@ import {
   CopyIcon,
   ArchiveIcon,
   ArrowSquareOutIcon,
-  TrayIcon,
 } from '@phosphor-icons/react';
 import { limits, noteTitle } from '../../shared/contracts';
 import { ancestors } from '../../shared/folders';
@@ -45,8 +44,6 @@ type TreeNoteAction = 'move' | 'pin' | 'duplicate' | 'archiveNote' | 'deleteNote
 export interface TreeNotes {
   showNotes: boolean;
   onToggleNotes: () => void;
-  inboxOpen: boolean;
-  onToggleInbox: () => void;
   drafts: ReadonlyMap<string, Note>;
   selectedNoteId: string | null;
   openCount: number;
@@ -91,8 +88,6 @@ export function FolderTree({
   onReorder,
   showNotes,
   onToggleNotes,
-  inboxOpen,
-  onToggleInbox,
   drafts,
   selectedNoteId,
   openCount,
@@ -150,7 +145,6 @@ export function FolderTree({
           locale,
         )
       : [];
-  const inboxShown = showNotes && inboxOpen;
   const hasChildren = (folder: Folder) =>
     children(folder.id).length > 0 ||
     (showNotes && ((noteCounts[folder.id] ?? 0) > 0 || notesIn(folder.id).length > 0));
@@ -159,7 +153,7 @@ export function FolderTree({
     children(parentId).flatMap((folder) => [folder, ...(isOpen(folder) ? visible(folder.id) : [])]);
   const shown = visible(null);
   const shownNotes = new Set(
-    [...(inboxShown ? [inbox] : []), ...shown.filter(isOpen).map((folder) => folder.id)].flatMap(
+    [...(showNotes ? [inbox] : []), ...shown.filter(isOpen).map((folder) => folder.id)].flatMap(
       (id) => notesIn(id).map((note) => note.id),
     ),
   );
@@ -168,11 +162,9 @@ export function FolderTree({
       ? selectedNoteId
       : shown.some((folder) => folder.id === location.folder)
         ? location.folder
-        : showNotes
-          ? inbox
-          : shown[0]?.id;
+        : (shown[0]?.id ?? notesIn(inbox)[0]?.id);
   const openIds = [
-    ...(inboxShown ? [inbox] : []),
+    ...(showNotes ? [inbox] : []),
     ...shown.filter((folder) => isOpen(folder)).map((folder) => folder.id),
   ].join();
   const loaded = useRef(new Map<string, number>());
@@ -505,7 +497,7 @@ export function FolderTree({
   const noteKeyDown = (event: KeyboardEvent<HTMLDivElement>, note: NoteSummary) =>
     treeKeyDown(event, {
       open: false,
-      parent: note.folderId ?? inbox,
+      parent: note.folderId ?? undefined,
       activate: () => onOpenNote(note.id, true),
       rename: () => startNoteRename(note.id),
       remove: () => onNoteAction('deleteNote', note.id),
@@ -577,8 +569,8 @@ export function FolderTree({
         {editor('')}
       </div>
     ) : null;
-  const branchNotes = (branchId: string | null) => {
-    if (!branchId) return { notes: [], more: '', size: 0 };
+  const branchNotes = (parentId: string | null) => {
+    const branchId = parentId ?? inbox;
     const notes = notesIn(branchId);
     const loaded = contents[branchId];
     const remaining =
@@ -600,7 +592,7 @@ export function FolderTree({
     return (
       <>
         {notes.map((note, index) => noteRow(note, depth, before + size, before + index + 1))}
-        {branchId && more && (
+        {more && (
           <div
             role="treeitem"
             data-name=""
@@ -610,7 +602,7 @@ export function FolderTree({
             tabIndex={-1}
             className="folder-row tree-more"
             style={{ paddingLeft: 10 + depth * 14 }}
-            onClick={() => showMore(branchId)}
+            onClick={() => showMore(branchId ?? inbox)}
             onKeyDown={(event) => {
               const items = [
                 ...(tree.current?.querySelectorAll<HTMLElement>('[role="treeitem"]') ?? []),
@@ -618,7 +610,7 @@ export function FolderTree({
               if (moveFocus(event, items, 'vertical')) return;
               if (event.key === 'Enter' || event.key === ' ') {
                 event.preventDefault();
-                showMore(branchId);
+                showMore(branchId ?? inbox);
               }
             }}
           >
@@ -626,69 +618,6 @@ export function FolderTree({
             {more}
           </div>
         )}
-      </>
-    );
-  };
-  const inboxKeyDown = (event: KeyboardEvent<HTMLDivElement>) =>
-    treeKeyDown(event, {
-      open: inboxOpen,
-      expand: onToggleInbox,
-      collapse: onToggleInbox,
-      activate: () => onNavigate({ view: 'inbox' }),
-    });
-  const inboxRow = (siblings: number) => {
-    const current = location.view === 'inbox' && !location.folder && !location.tags?.length;
-    return (
-      <>
-        <div
-          role="treeitem"
-          data-folder={inbox}
-          data-name={t('inbox')}
-          aria-level={1}
-          aria-setsize={siblings}
-          aria-posinset={1}
-          aria-expanded={inboxOpen}
-          aria-selected={current}
-          tabIndex={tabbable === inbox ? 0 : -1}
-          className={`folder-row ${current ? 'active' : ''}`}
-          style={{ paddingLeft: 10 }}
-          onKeyDown={inboxKeyDown}
-          onClick={() => onNavigate({ view: 'inbox' })}
-          data-drop={dropAt?.id === inbox ? 'inside' : undefined}
-          onDragOver={(event) => {
-            if (dragging.current) return;
-            event.preventDefault();
-            if (dropAt?.id !== inbox) setDropAt({ id: inbox, zone: 'inside' });
-          }}
-          onDragLeave={(event) => {
-            if (
-              event.relatedTarget instanceof Node &&
-              event.currentTarget.contains(event.relatedTarget)
-            )
-              return;
-            if (dropAt?.id === inbox) setDropAt(null);
-          }}
-          onDrop={(event) => {
-            event.preventDefault();
-            endDrag();
-            const drag = readDrag(event.dataTransfer);
-            if (drag?.kind === 'note') onDrop('note', drag.id, null);
-          }}
-        >
-          <span
-            className="folder-toggle"
-            aria-hidden
-            onClick={(event) => {
-              event.stopPropagation();
-              onToggleInbox();
-            }}
-          >
-            <CaretRightIcon className={inboxOpen ? 'expanded' : ''} />
-          </span>
-          <TrayIcon className="folder-glyph" aria-hidden />
-          <span className="folder-label">{t('inbox')}</span>
-        </div>
-        {inboxOpen && noteRows(inbox, 1, 0)}
       </>
     );
   };
@@ -732,7 +661,7 @@ export function FolderTree({
         {renaming ? (
           editor(note.title, t('noteTitle'))
         ) : (
-          <span className="folder-label" title={title}>
+          <span className="folder-label" data-tooltip={title} data-tooltip-overflow>
             {title}
           </span>
         )}
@@ -744,11 +673,9 @@ export function FolderTree({
   };
   const branch = (parentId: string | null, depth: number): ReactNode => {
     const siblingNotes = branchNotes(parentId).size;
-    const lead = parentId === null && showNotes ? 1 : 0;
     const folderCount = children(parentId).length;
     return (
       <>
-        {lead > 0 && inboxRow(lead + folderCount)}
         {children(parentId).map((folder, index, siblings) => {
           const expandable = hasChildren(folder);
           const open = isOpen(folder);
@@ -762,8 +689,8 @@ export function FolderTree({
                 data-folder={folder.id}
                 data-name={folder.name}
                 aria-level={depth + 1}
-                aria-setsize={lead + siblings.length + siblingNotes}
-                aria-posinset={lead + index + 1}
+                aria-setsize={siblings.length + siblingNotes}
+                aria-posinset={index + 1}
                 aria-expanded={expandable ? open : undefined}
                 aria-selected={location.folder === folder.id}
                 aria-current={location.folder === folder.id ? 'page' : undefined}
@@ -847,7 +774,7 @@ export function FolderTree({
                 {renaming ? (
                   editor(folder.name)
                 ) : (
-                  <span className="folder-label" title={folder.name}>
+                  <span className="folder-label" data-tooltip={folder.name} data-tooltip-overflow>
                     {folder.name}
                   </span>
                 )}

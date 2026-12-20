@@ -170,14 +170,11 @@ export function TabStrip(props: TabStripProps) {
   return (
     <div className="tab-strip">
       {props.list && Icon && (
-        <button
-          className="list-tab"
-          aria-pressed={props.list.active}
-          title={props.list.label}
-          onClick={props.list.onShow}
-        >
+        <button className="list-tab" aria-pressed={props.list.active} onClick={props.list.onShow}>
           <Icon aria-hidden />
-          <span>{props.list.label}</span>
+          <span data-tooltip={props.list.label} data-tooltip-overflow>
+            {props.list.label}
+          </span>
         </button>
       )}
       <div
@@ -199,7 +196,6 @@ export function TabStrip(props: TabStripProps) {
               role="tab"
               data-tab={id}
               data-tooltip={pinned ? title : undefined}
-              title={pinned ? undefined : title}
               aria-selected={id === activeId}
               aria-label={pinned ? title : undefined}
               aria-description={unsaved ? t('unsavedChanges') : undefined}
@@ -254,7 +250,11 @@ export function TabStrip(props: TabStripProps) {
               }}
             >
               <FileTextIcon className="tab-icon" aria-hidden />
-              {!pinned && <span className="tab-title">{title}</span>}
+              {!pinned && (
+                <span className="tab-title" data-tooltip={title} data-tooltip-overflow>
+                  {title}
+                </span>
+              )}
               {!pinned && (
                 <span className="tab-close" aria-hidden onClick={(event) => close(event, id)}>
                   <XIcon />

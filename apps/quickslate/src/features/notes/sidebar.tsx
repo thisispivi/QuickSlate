@@ -9,6 +9,7 @@ import {
   TrashIcon,
   GearSixIcon,
   SidebarSimpleIcon,
+  CommandIcon,
 } from '@phosphor-icons/react';
 import type { ReactNode } from 'react';
 import type { Folder } from '../../shared/contracts';
@@ -151,12 +152,13 @@ export function Sidebar({
             </button>
           ))}
         <div className="sidebar-footer">
-          <button onClick={onSettings}>
-            <GearSixIcon />
-            {t('settings')}
+          <button className="nav-item" onClick={onSettings}>
+            <GearSixIcon aria-hidden />
+            <span>{t('settings')}</span>
           </button>
-          <button className="commands-button" onClick={onCommands}>
-            {t('commandPalette')}
+          <button className="nav-item commands-button" onClick={onCommands}>
+            <CommandIcon aria-hidden />
+            <span>{t('commandPalette')}</span>
             <Shortcut id="commands" />
           </button>
         </div>

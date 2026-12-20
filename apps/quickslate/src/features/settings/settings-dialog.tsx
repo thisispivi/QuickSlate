@@ -1,33 +1,86 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { zip } from 'fflate';
+import { useState } from 'react';
+import type { ReactNode } from 'react';
 import {
   SunIcon,
   MoonIcon,
   DesktopIcon,
-  DownloadSimpleIcon,
-  UploadSimpleIcon,
-  FolderOpenIcon,
-  SignOutIcon,
   PaletteIcon,
-  DatabaseIcon,
   UserCircleIcon,
-  KeyIcon,
-  DevicesIcon,
+  GearSixIcon,
+  SidebarSimpleIcon,
+  KeyboardIcon,
+  ArrowsDownUpIcon,
+  ClockCounterClockwiseIcon,
+  InfoIcon,
 } from '@phosphor-icons/react';
 import britain from 'circle-flags/flags/gb.svg';
 import italy from 'circle-flags/flags/it.svg';
 import { Dialog } from '../../components/dialog';
-import { LoadError } from '../../components/load-error';
 import { Select } from '../../components/select';
+import type { Notify } from '../../components/toast';
+import { useMediaQuery } from '../../components/use-media-query';
 import { ShortcutEditor } from '../workspace/shortcut-editor';
-import { deviceName } from './device-name';
 import { AboutProject } from './about-project';
-import type { BackupStatus, DeviceSession, Preferences } from '../../shared/contracts';
-import { backupStatusSchema, importResultSchema, sessionsSchema } from '../../shared/contracts';
-import { useI18n, errorKey } from '../../i18n/context';
+import { AccountPanel, BackupPanel, TransferPanel } from './settings-panels';
+import type { Preferences } from '../../shared/contracts';
+import { useI18n } from '../../i18n/context';
 import { moveFocus } from '../../components/roving';
 import type { MessageKey } from '../../i18n/messages';
-import { api, okSchema } from '../sync/api';
+
+const categories = [
+  ['general', GearSixIcon],
+  ['appearance', PaletteIcon],
+  ['sidebar', SidebarSimpleIcon],
+  ['shortcuts', KeyboardIcon],
+  ['transfer', ArrowsDownUpIcon],
+  ['backup', ClockCounterClockwiseIcon],
+  ['account', UserCircleIcon],
+  ['about', InfoIcon],
+] as const;
+type Category = (typeof categories)[number][0];
+const labels: Record<Category, MessageKey> = {
+  general: 'settingsGeneral',
+  appearance: 'appearance',
+  sidebar: 'settingsSidebar',
+  shortcuts: 'shortcuts',
+  transfer: 'settingsTransfer',
+  backup: 'backup',
+  account: 'account',
+  about: 'settingsAbout',
+};
+
+function Row({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
+  return (
+    <div className="settings-row">
+      <div className="settings-row-text">
+        <span className="settings-row-label">{label}</span>
+        {hint && <small>{hint}</small>}
+      </div>
+      {children}
+    </div>
+  );
+}
+
+function Switch({
+  label,
+  checked,
+  onChange,
+}: {
+  label: string;
+  checked: boolean;
+  onChange: (checked: boolean) => void;
+}) {
+  return (
+    <input
+      type="checkbox"
+      role="switch"
+      className="switch"
+      aria-label={label}
+      checked={checked}
+      onChange={(event) => onChange(event.target.checked)}
+    />
+  );
+}
 
 export function SettingsDialog({
   preferences,
@@ -42,96 +95,26 @@ export function SettingsDialog({
   onClose: () => void;
   onLogout: () => void;
   onImported: () => void;
-  notify: (message: string) => void;
+  notify: Notify;
 }) {
-  const { t, locale } = useI18n();
-  const [tab, setTab] = useState<'appearance' | 'data' | 'account'>('appearance');
-  const [backup, setBackup] = useState<BackupStatus | null>(null);
-  const [sessions, setSessions] = useState<DeviceSession[]>([]);
-  const [backupError, setBackupError] = useState<MessageKey | null>(null);
-  const [sessionsError, setSessionsError] = useState<MessageKey | null>(null);
-  const [error, setError] = useState('');
-  const [busy, setBusy] = useState(false);
-  const fileRef = useRef<HTMLInputElement>(null);
-  const directoryRef = useRef<HTMLInputElement>(null);
-  const loadBackup = useCallback(() => {
-    setBackupError(null);
-    void api('/backup-status', backupStatusSchema)
-      .then(setBackup)
-      .catch((error: unknown) => setBackupError(errorKey(error)));
-  }, []);
-  const loadSessions = useCallback(() => {
-    setSessionsError(null);
-    void api('/auth/sessions', sessionsSchema)
-      .then(setSessions)
-      .catch((error: unknown) => setSessionsError(errorKey(error)));
-  }, []);
-  useEffect(() => {
-    loadBackup();
-    loadSessions();
-  }, [loadBackup, loadSessions]);
-  function sessionLabel(session: DeviceSession) {
-    if (session.current) return t('thisSession');
-    const device = deviceName(session.agent);
-    return device ? t('sessionAgent', device) : session.agent.slice(0, 70);
-  }
-  async function importFiles(files: FileList, folder: boolean) {
-    setBusy(true);
-    setError('');
-    try {
-      let upload: Blob;
-      let name: string;
-      if (folder || files.length > 1) {
-        const entries: Record<string, Uint8Array> = {};
-        for (const file of Array.from(files))
-          if (file.name.endsWith('.md'))
-            entries[file.webkitRelativePath || file.name] = new Uint8Array(
-              await file.arrayBuffer(),
-            );
-        const archive = await new Promise<Uint8Array<ArrayBuffer>>((resolve, reject) =>
-          zip(entries, (error, data) => (error ? reject(error) : resolve(new Uint8Array(data)))),
-        );
-        upload = new Blob([archive], { type: 'application/zip' });
-        name = 'notes.zip';
-      } else {
-        const file = files[0];
-        if (!file) return;
-        upload = file;
-        name = file.name;
-      }
-      const form = new FormData();
-      form.append('file', upload, name);
-      const result = await api('/import', importResultSchema, {
-        method: 'POST',
-        body: form,
-      });
-      notify(t('imported', { count: result.count }));
-      onImported();
-    } catch (error) {
-      setError(t(errorKey(error)));
-    } finally {
-      setBusy(false);
-    }
-  }
+  const { t } = useI18n();
+  const touch = useMediaQuery('(hover: none) and (pointer: coarse)');
+  const [tab, setTab] = useState<Category>('general');
+  const shown = categories.filter(([name]) => !(touch && name === 'shortcuts'));
+  const current = touch && tab === 'shortcuts' ? 'general' : tab;
   return (
     <Dialog title={t('settings')} onClose={onClose} size="lg">
       <div className="settings-layout">
         <div className="settings-tabs" role="tablist" aria-label={t('settings')}>
-          {(
-            [
-              ['appearance', PaletteIcon],
-              ['data', DatabaseIcon],
-              ['account', UserCircleIcon],
-            ] as const
-          ).map(([name, Icon]) => (
+          {shown.map(([name, Icon]) => (
             <button
               key={name}
               id={`settings-tab-${name}`}
               role="tab"
-              className={tab === name ? 'active' : ''}
-              aria-selected={tab === name}
+              className={current === name ? 'active' : ''}
+              aria-selected={current === name}
               aria-controls="settings-panel"
-              tabIndex={tab === name ? 0 : -1}
+              tabIndex={current === name ? 0 : -1}
               onClick={() => setTab(name)}
               onKeyDown={(event) => {
                 const items = [
@@ -143,45 +126,21 @@ export function SettingsDialog({
               }}
             >
               <Icon aria-hidden />
-              {t(name)}
+              {t(labels[name])}
             </button>
           ))}
         </div>
         <div
+          key={current}
           className="settings-content"
           id="settings-panel"
           role="tabpanel"
-          aria-labelledby={`settings-tab-${tab}`}
+          aria-labelledby={`settings-tab-${current}`}
         >
-          {error && (
-            <p className="error" role="alert">
-              {error}
-            </p>
-          )}
-          {tab === 'appearance' && (
+          <h3>{t(labels[current])}</h3>
+          {current === 'general' && (
             <>
-              <h3>{t('appearance')}</h3>
-              <div className="theme-options">
-                {(
-                  [
-                    ['light', SunIcon],
-                    ['dark', MoonIcon],
-                    ['system', DesktopIcon],
-                  ] as const
-                ).map(([theme, Icon]) => (
-                  <button
-                    key={theme}
-                    className={preferences.theme === theme ? 'active' : ''}
-                    aria-pressed={preferences.theme === theme}
-                    onClick={() => onPreferences({ theme })}
-                  >
-                    <Icon />
-                    {t(theme)}
-                  </button>
-                ))}
-              </div>
-              <label>
-                {t('language')}
+              <Row label={t('language')}>
                 <Select
                   label={t('language')}
                   value={preferences.locale}
@@ -201,178 +160,124 @@ export function SettingsDialog({
                     },
                   ]}
                 />
-              </label>
-              <section className="settings-section shortcuts-section">
-                <h3>{t('shortcuts')}</h3>
-                <ShortcutEditor
-                  custom={preferences.shortcuts}
-                  onChange={(shortcuts) => onPreferences({ shortcuts })}
+              </Row>
+              <Row label={t('editorModeSetting')} hint={t('editorModeHint')}>
+                <Select
+                  label={t('editorModeSetting')}
+                  value={preferences.mode}
+                  onChange={(value) =>
+                    onPreferences({ mode: value === 'markdown' ? 'markdown' : 'visual' })
+                  }
+                  options={[
+                    { value: 'visual', label: t('visual') },
+                    { value: 'markdown', label: t('markdown') },
+                  ]}
                 />
-              </section>
+              </Row>
               <section className="settings-section">
-                <h3>{t('install')}</h3>
+                <h4>{t('install')}</h4>
                 <p>{t('installHint')}</p>
               </section>
             </>
           )}
-          {tab === 'data' && (
+          {current === 'appearance' && (
             <>
-              <h3>{t('data')}</h3>
-              <p>{t('exportHint')}</p>
-              <a className="button" href="/api/export" download>
-                <DownloadSimpleIcon />
-                {t('exportWorkspace')}
-              </a>
-              <section className="settings-section">
-                <h3>{t('import')}</h3>
-                <p>{t('importHint')}</p>
-                <div className="button-row">
+              <div className="theme-options" role="group" aria-label={t('themeSetting')}>
+                {(
+                  [
+                    ['light', SunIcon],
+                    ['dark', MoonIcon],
+                    ['system', DesktopIcon],
+                  ] as const
+                ).map(([theme, Icon]) => (
                   <button
-                    className="button"
-                    disabled={busy}
-                    onClick={() => fileRef.current?.click()}
+                    key={theme}
+                    className={preferences.theme === theme ? 'active' : ''}
+                    aria-pressed={preferences.theme === theme}
+                    onClick={() => onPreferences({ theme })}
                   >
-                    <UploadSimpleIcon />
-                    {t(busy ? 'loading' : 'import')}
+                    <Icon aria-hidden />
+                    {t(theme)}
                   </button>
-                  <button
-                    className="button"
-                    disabled={busy}
-                    onClick={() => directoryRef.current?.click()}
-                  >
-                    <FolderOpenIcon />
-                    {t('importFolder')}
-                  </button>
-                </div>
-                <input
-                  ref={fileRef}
-                  type="file"
-                  accept=".md,.zip"
-                  multiple
-                  hidden
-                  onChange={(event) => {
-                    if (event.target.files) void importFiles(event.target.files, false);
-                    event.target.value = '';
-                  }}
-                />
-                <input
-                  ref={directoryRef}
-                  type="file"
-                  multiple
-                  hidden
-                  {...{ webkitdirectory: '' }}
-                  onChange={(event) => {
-                    if (event.target.files) void importFiles(event.target.files, true);
-                    event.target.value = '';
-                  }}
-                />
-              </section>
-              <section className="settings-section">
-                <h3>{t('backup')}</h3>
-                {backupError ? (
-                  <LoadError message={t(backupError)} onRetry={loadBackup} />
-                ) : (
-                  <p>
-                    {backup?.last
-                      ? t('lastBackup', {
-                          date: new Intl.DateTimeFormat(locale, {
-                            dateStyle: 'medium',
-                            timeStyle: 'short',
-                          }).format(new Date(backup.last.completedAt)),
-                        })
-                      : t('backupNever')}
-                  </p>
-                )}
-                {backup && (
-                  <small>
-                    {t('backupPolicy', { hours: backup.intervalHours, days: backup.retentionDays })}
-                  </small>
-                )}
-              </section>
-            </>
-          )}
-          {tab === 'account' && (
-            <>
-              <h3>{t('changePassword')}</h3>
-              <form
-                onSubmit={(event) => {
-                  event.preventDefault();
-                  const data = new FormData(event.currentTarget);
-                  const form = event.currentTarget;
-                  setBusy(true);
-                  void api('/auth/password', okSchema, {
-                    method: 'POST',
-                    body: JSON.stringify({
-                      current: data.get('current'),
-                      password: data.get('password'),
-                    }),
-                  })
-                    .then(() => {
-                      form.reset();
-                      notify(t('passwordChanged'));
-                      setSessions(sessions.filter((session) => session.current));
+                ))}
+              </div>
+              <Row label={t('layout')}>
+                <Select
+                  label={t('layout')}
+                  value={preferences.listLayout}
+                  onChange={(value) =>
+                    onPreferences({
+                      listLayout: value === 'grid' || value === 'details' ? value : 'list',
                     })
-                    .catch((error: unknown) => setError(t(errorKey(error))))
-                    .finally(() => setBusy(false));
-                }}
-              >
-                <label>
-                  {t('currentPassword')}
-                  <input type="password" name="current" autoComplete="current-password" required />
-                </label>
-                <label>
-                  {t('newPassword')}
-                  <input
-                    type="password"
-                    name="password"
-                    autoComplete="new-password"
-                    minLength={12}
-                    maxLength={200}
-                    required
-                  />
-                  <small>{t('passwordHint')}</small>
-                </label>
-                <button className="button" disabled={busy}>
-                  <KeyIcon aria-hidden />
-                  {t('changePassword')}
-                </button>
-              </form>
-              <section className="settings-section">
-                <h3>{t('sessions')}</h3>
-                {sessionsError && <LoadError message={t(sessionsError)} onRetry={loadSessions} />}
-                <div className="session-list">
-                  {sessions.map((session, index) => (
-                    <div key={index}>
-                      <strong>{sessionLabel(session)}</strong>
-                      <small>
-                        {new Intl.DateTimeFormat(locale, { dateStyle: 'medium' }).format(
-                          new Date(session.createdAt),
-                        )}
-                      </small>
-                    </div>
-                  ))}
-                </div>
-                <button
-                  className="button"
-                  onClick={() => {
-                    void api('/auth/revoke-others', okSchema, { method: 'POST', body: '{}' })
-                      .then(() => setSessions(sessions.filter((session) => session.current)))
-                      .catch((error: unknown) => setError(t(errorKey(error))));
-                  }}
-                >
-                  <DevicesIcon aria-hidden />
-                  {t('revokeOthers')}
-                </button>
-              </section>
-              <section className="settings-section">
-                <button className="button danger" onClick={onLogout}>
-                  <SignOutIcon />
-                  {t('logout')}
-                </button>
-              </section>
-              <AboutProject />
+                  }
+                  options={[
+                    { value: 'list', label: t('layoutList') },
+                    { value: 'details', label: t('layoutDetails') },
+                    { value: 'grid', label: t('layoutGrid') },
+                  ]}
+                />
+              </Row>
+              <Row label={t('sortSetting')}>
+                <Select
+                  label={t('sortSetting')}
+                  value={preferences.sort}
+                  onChange={(value) =>
+                    onPreferences({
+                      sort: value === 'created' || value === 'name' ? value : 'modified',
+                    })
+                  }
+                  options={[
+                    { value: 'modified', label: t('sortModified') },
+                    { value: 'created', label: t('sortCreated') },
+                    { value: 'name', label: t('sortName') },
+                  ]}
+                />
+              </Row>
             </>
           )}
+          {current === 'sidebar' && (
+            <>
+              <Row label={t('showNotesInTree')} hint={t('showNotesInTreeHint')}>
+                <Switch
+                  label={t('showNotesInTree')}
+                  checked={preferences.treeNotes}
+                  onChange={(treeNotes) => onPreferences({ treeNotes })}
+                />
+              </Row>
+              <Row label={t('tagSortSetting')}>
+                <Select
+                  label={t('tagSortSetting')}
+                  value={preferences.tagSort}
+                  onChange={(value) =>
+                    onPreferences({ tagSort: value === 'count' ? 'count' : 'name' })
+                  }
+                  options={[
+                    { value: 'name', label: t('sortName') },
+                    { value: 'count', label: t('tagSortUse') },
+                  ]}
+                />
+              </Row>
+              {!touch && (
+                <Row label={t('hideNavigation')} hint={t('compactHint')}>
+                  <Switch
+                    label={t('hideNavigation')}
+                    checked={preferences.sidebarHidden}
+                    onChange={(sidebarHidden) => onPreferences({ sidebarHidden })}
+                  />
+                </Row>
+              )}
+            </>
+          )}
+          {current === 'shortcuts' && (
+            <ShortcutEditor
+              custom={preferences.shortcuts}
+              onChange={(shortcuts) => onPreferences({ shortcuts })}
+            />
+          )}
+          {current === 'transfer' && <TransferPanel notify={notify} onImported={onImported} />}
+          {current === 'backup' && <BackupPanel />}
+          {current === 'account' && <AccountPanel notify={notify} onLogout={onLogout} />}
+          {current === 'about' && <AboutProject />}
         </div>
       </div>
     </Dialog>
