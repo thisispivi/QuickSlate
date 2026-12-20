@@ -25,6 +25,14 @@ describe('archive import', () => {
     expect(Buffer.from(files['a.md'] ?? []).toString()).toBe('first');
     expect(files['folder/b.md']?.length).toBe(70_000);
   });
+  it('reads Windows backslash paths as folders', () => {
+    const files = unpackArchive(zipSync({ 'Work\\Roadmap.md': strToU8('plan') }));
+    expect(Object.keys(files)).toEqual(['Work/Roadmap.md']);
+  });
+  it('rejects traversal written with backslashes', () => {
+    const archive = zipSync({ 'notes\\..\\..\\escape.md': strToU8('unsafe') });
+    expect(() => unpackArchive(archive)).toThrow('invalidArchive');
+  });
   it('counts inflated bytes, not the sizes the archive declares', () => {
     const archive = understate(zipSync({ 'big.md': new Uint8Array(4_000_000) }), 10);
     expect(() => unpackArchive(archive, 1_000_000)).toThrow('invalidArchive');
