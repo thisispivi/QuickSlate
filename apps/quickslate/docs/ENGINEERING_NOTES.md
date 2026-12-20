@@ -109,23 +109,23 @@ meaning is universal (close, more, back) or the width is too small; it then has
 an `aria-label` and a tooltip. The bulk toolbar shows short labels from 769px up
 and icons only on phones.
 
-Nothing performs an entrance except note rows inserted into a list after it
-first loaded, such as a new note or an Undo; switching views never replays the
-list. Durations and curves are tokens on `:root`: `--duration-press` (120ms) for
-feedback, `--duration-ui` (200ms) for menus, popovers and tooltips,
-`--duration-surface` (240ms) for dialogs and the drawer, with exits at about 70%
-(`--duration-exit`, `--duration-surface-exit`). Entries use `--ease-out` and
-exits accelerate with `--ease-in`. Tooltips wait 400ms on hover, appear at once
-on keyboard focus, and skip the delay when the pointer moves to a neighbouring
-control within 300ms. While the visual editor chunk loads, a skeleton of the
-toolbar and three lines appears after 150ms, so fast loads don't flash.
-Everything uses native CSS transitions, `@starting-style` and transforms or
-opacity, so no animation library is needed, and all of it is disabled for
-reduced motion. Font sizes come from six `rem` tokens on `:root`, `--text-xs`
-(12px) to `--text-2xl` (28px); 12px is the floor for any text. The root keeps
-the browser's default size so the scale follows the user's font setting, and
-`body` sets the 14px base. The sync status uses `--warning` when offline and
-`--danger` on errors, so its state is not carried by the text alone.
+In the note list only rows inserted after it first loaded, such as a new note or
+an Undo, perform an entrance; switching views never replays the list. Durations
+and curves are tokens on `:root`: `--duration-press` (120ms) for feedback,
+`--duration-ui` (200ms) for menus, popovers and tooltips, `--duration-surface`
+(240ms) for dialogs and the drawer, with exits at about 70% (`--duration-exit`,
+`--duration-surface-exit`). Entries use `--ease-out` and exits accelerate with
+`--ease-in`. Tooltips wait 400ms on hover, appear at once on keyboard focus, and
+skip the delay when the pointer moves to a neighbouring control within 300ms.
+While the visual editor chunk loads, a skeleton of the toolbar and three lines
+appears after 150ms, so fast loads don't flash. Everything uses native CSS
+transitions, `@starting-style` and transforms or opacity, so no animation
+library is needed, and all of it is disabled for reduced motion. Font sizes come
+from six `rem` tokens on `:root`, `--text-xs` (12px) to `--text-2xl` (28px);
+12px is the floor for any text. The root keeps the browser's default size so the
+scale follows the user's font setting, and `body` sets the 14px base. The sync
+status uses `--warning` when offline and `--danger` on errors, so its state is
+not carried by the text alone.
 
 The MDXEditor stylesheet is imported into the lowest `vendor` cascade layer so
 the application's semantic tokens override it in both themes. The editor also
@@ -181,12 +181,12 @@ inapplicable to this editing application. The interface has no sample notes or
 fabricated activity in a new workspace.
 
 Motion uses only the duration and easing tokens and native CSS. Entries animate
-with `@starting-style`: tree and tag rows, note rows, tabs, settings panels and
-the list skeleton fade and slide in by a few pixels, so expanding a folder
-reveals its rows rather than snapping them in. The tree is a flat ARIA tree, so
-collapsing unmounts rows at once; animating the exit would need a wrapper per
-branch and would break the flat `aria-level` structure. The tag section and
-`<details>` grow from zero height through `interpolate-size: allow-keywords` and
+with `@starting-style`: tree and tag rows, tabs, settings panels and the list
+skeleton fade and slide in by a few pixels, so expanding a folder reveals its
+rows rather than snapping them in. The tree is a flat ARIA tree, so collapsing
+unmounts rows at once; animating the exit would need a wrapper per branch and
+would break the flat `aria-level` structure. The tag section and `<details>`
+grow from zero height through `interpolate-size: allow-keywords` and
 `::details-content`, which only Chromium supports today; elsewhere they open
 instantly. Everything sits inside `prefers-reduced-motion: no-preference`, and
 the reduce rule removes transitions and animations, which leaves spinners and

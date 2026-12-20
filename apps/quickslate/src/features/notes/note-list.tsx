@@ -590,19 +590,15 @@ export function NoteList({
             </div>
           )}
         {loading && !notes.length && (
-          <div className="list-skeleton" aria-hidden>
+          <div className="list-skeleton" role="status">
+            <span className="visually-hidden">{t('loading')}</span>
             {[0, 1, 2, 3].map((row) => (
-              <div className="skeleton-row" key={row}>
+              <div className="skeleton-row" key={row} aria-hidden>
                 <div className="skeleton-line" />
                 <div className="skeleton-line" />
               </div>
             ))}
           </div>
-        )}
-        {loading && (
-          <span className="visually-hidden" role="status">
-            {t('loading')}
-          </span>
         )}
         {more && (
           <button className="load-more" onClick={onMore} disabled={loading} aria-busy={loading}>

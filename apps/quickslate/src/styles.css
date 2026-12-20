@@ -825,20 +825,12 @@
     padding-top: 16px;
   }
   .sidebar-footer {
-    gap: 4px;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 2px;
   }
-  .sidebar-footer > button {
-    min-width: 0;
-    padding: 8px 11px;
-    color: var(--muted);
-    font-size: var(--text-xs);
-    white-space: nowrap;
-  }
-  .sidebar-footer > button:hover {
-    color: var(--text);
-  }
-  .sidebar-footer svg {
-    width: 18px;
+  .commands-button .shortcut-hint {
+    margin-left: auto;
   }
   .touch-only {
     display: none;
@@ -4038,7 +4030,6 @@
     .settings-content,
     .folder-row,
     .tag-row,
-    .note-row,
     .tab,
     .load-error,
     .list-skeleton {
@@ -4057,10 +4048,6 @@
       .tag-row {
         opacity: 0;
         translate: 0 -4px;
-      }
-      .note-row {
-        opacity: 0;
-        translate: 0 4px;
       }
       .tab {
         opacity: 0;

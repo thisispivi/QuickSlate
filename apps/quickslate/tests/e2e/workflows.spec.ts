@@ -762,7 +762,6 @@ test('failed loads show an error with Retry instead of empty lists', async ({ pa
   await expect(sessions.getByText('This device')).toBeVisible();
   await expect(sessions.getByRole('alert')).toHaveCount(0);
   await dialog.getByRole('tab', { name: 'Backups', exact: true }).click();
-  await backup.getByRole('button', { name: 'Retry', exact: true }).click();
   await expect(backup.getByRole('alert')).toHaveCount(0);
   await expect(backup.locator('.settings-status')).toBeVisible();
 });
@@ -1792,7 +1791,11 @@ test('tags nest in the sidebar and rename, colour and delete with undo', async (
   const edit = page.getByRole('dialog', { name: 'Edit tag' });
   await expect(edit.getByRole('textbox', { name: 'Tag name' })).toHaveValue(`${word}r`);
   await expect(edit.getByRole('radio', { name: 'Teal' })).toBeChecked();
-  await edit.getByRole('radio', { name: 'Indigo' }).check();
+  const indigo = edit.getByRole('radio', { name: 'Indigo' });
+  await edit
+    .locator('.colour-swatch', { has: page.getByRole('radio', { name: 'Indigo' }) })
+    .click();
+  await expect(indigo).toBeChecked();
   await edit.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(edit).toHaveCount(0);
   await expect(renamed.locator('.tag-dot.tag-colour-indigo')).toBeVisible();

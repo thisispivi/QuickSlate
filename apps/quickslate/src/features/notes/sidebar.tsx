@@ -1,5 +1,4 @@
 import { Shortcut } from '../workspace/shortcut';
-import { useShortcutKeys } from '../workspace/shortcuts';
 import {
   PlusIcon,
   TrayIcon,
@@ -79,7 +78,6 @@ export function Sidebar({
   resizer?: ReactNode;
 }) {
   const { t } = useI18n();
-  const keys = useShortcutKeys();
   const active = (view: View) =>
     location.view === view && !location.folder && !location.tags?.length;
   const drop = (event: React.DragEvent, folderId: string | null) => {
@@ -154,17 +152,14 @@ export function Sidebar({
             </button>
           ))}
         <div className="sidebar-footer">
-          <button onClick={onSettings}>
+          <button className="nav-item" onClick={onSettings}>
             <GearSixIcon aria-hidden />
-            {t('settings')}
+            <span>{t('settings')}</span>
           </button>
-          <button
-            className="commands-button"
-            data-tooltip={`${t('commandPalette')} · ${keys('commands')}`}
-            onClick={onCommands}
-          >
+          <button className="nav-item commands-button" onClick={onCommands}>
             <CommandIcon aria-hidden />
-            {t('commandPalette')}
+            <span>{t('commandPalette')}</span>
+            <Shortcut id="commands" />
           </button>
         </div>
       </div>
