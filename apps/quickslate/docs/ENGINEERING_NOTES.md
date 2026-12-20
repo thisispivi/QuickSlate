@@ -172,10 +172,10 @@ layer. Folder choices are listed depth-first and indented like the sidebar.
 MDXEditor's block type and code language menus share the same styles. Language
 options show round flags from `circle-flags`, bundled locally.
 
-The logo in `public/icon.svg` is a Q whose tail is a pencil, with an S inside
-its bowl, on the dark text colour. The app shows the same file in the sidebar,
-sign-in and loading screens. The PNG app icons are full-bleed renders of it with
-the mark inside the maskable safe zone.
+The logo in `public/icon.svg` is a white Q paired with a mint S that tapers into
+a handwritten stroke, on the dark text colour. The app shows the same file in
+the sidebar, sign-in and loading screens. The PNG app icons are full-bleed
+renders of it with the mark inside the maskable safe zone.
 
 Taste's product UI principles govern the implementation. Marketing-page
 requirements such as hero imagery, AIDA sections, and display typography are
