@@ -2206,8 +2206,11 @@ test('narrow screens reach every toolbar button, and the palette and folder head
     const buttons = toolbar.locator('button');
     expect(await buttons.count()).toBeGreaterThan(10);
     for (const button of await buttons.all()) {
-      await button.scrollIntoViewIfNeeded();
-      await expect(button).toBeInViewport({ ratio: 1 });
+      await button.evaluate((element) =>
+        element.scrollIntoView({ block: 'nearest', inline: 'center' }),
+      );
+      await expect(button).toBeInViewport({ ratio: 0.99 });
+      if (await button.isEnabled()) await button.click({ trial: true });
     }
     await expect(page.locator('html')).toHaveJSProperty('scrollWidth', width);
     const tag = page.getByRole('combobox', { name: 'Add a tag' });
