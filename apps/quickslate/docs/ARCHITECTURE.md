@@ -33,6 +33,9 @@ bootstrap, which the client refetches after each completed sync and during
 background refreshes.
 
 The visual and Markdown editors use the available panel width. Visual-editor
+formatting controls fit in a single horizontally scrollable row on mobile, with
+scroll shadows at the edges and 44px touch targets. Long tag names truncate
+inside their chips so the editor never needs to scroll sideways. Visual-editor
 tables are compact and rounded. Columns fit their content between a narrow
 minimum and a readable maximum, wrap longer cell text, and scroll horizontally
 within the editor when they exceed that space. The Markdown source remains

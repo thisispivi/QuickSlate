@@ -605,6 +605,40 @@ test('dialogs focus their first field and return focus to the opener', async ({ 
   await expect(settings).toBeFocused();
 });
 
+test('mobile editor keeps long tags, code and formatting within the viewport', async ({ page }) => {
+  await login(page);
+  await newMarkdownNote(
+    page,
+    `Mobile width ${Date.now()}`,
+    `#${'m'.repeat(60)}\n\nA #${'w'.repeat(60)}\n\n\`\`\`javascript\nconst text = '${'x'.repeat(300)}';\n\`\`\`\n\n\`\`\`mermaid\nflowchart LR\nA[Start] --> B[Finish]\n\`\`\``,
+  );
+  await page.getByRole('button', { name: 'Visual', exact: true }).click();
+  await expect(page.locator('.mermaid-preview svg')).toBeVisible();
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  const toolbar = page.locator('.mdxeditor-toolbar');
+  for (const width of [320, 360, 390, 430]) {
+    await page.setViewportSize({ width, height: 844 });
+    await expect(page.locator('html')).toHaveJSProperty('scrollWidth', width);
+    await expect(page.locator('.editor-scroll')).toHaveJSProperty('scrollWidth', width);
+    await expect(toolbar).toHaveCSS('flex-wrap', 'nowrap');
+    expect(await toolbar.evaluate((element) => element.scrollWidth > element.clientWidth)).toBe(
+      true,
+    );
+    const buttons = toolbar.locator('button');
+    for (const button of await buttons.all()) {
+      const bounds = await button.boundingBox();
+      expect(bounds?.width).toBeGreaterThanOrEqual(44);
+      expect(bounds?.height).toBeGreaterThanOrEqual(44);
+    }
+    await buttons.last().scrollIntoViewIfNeeded();
+    expect(await toolbar.evaluate((element) => element.scrollLeft)).toBeGreaterThan(0);
+    await page.getByRole('button', { name: 'Markdown', exact: true }).click();
+    await expect(page.locator('html')).toHaveJSProperty('scrollWidth', width);
+    await expect(page.locator('.editor-scroll')).toHaveJSProperty('scrollWidth', width);
+    await page.getByRole('button', { name: 'Visual', exact: true }).click();
+  }
+});
+
 test('the mobile navigation drawer is out of the tab order until opened', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 });
   await login(page);
