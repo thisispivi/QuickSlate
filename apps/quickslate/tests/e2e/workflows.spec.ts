@@ -1613,8 +1613,11 @@ test('notes open in tabs with preview, pin, close and reload', async ({ page, co
   await expect(offlineTab).not.toHaveClass(/\bunsaved\b/);
   await expect(page.locator('.sync-state > span').first()).toHaveText('Saved');
 
+  await page.locator('.breadcrumbs span').first().dblclick();
+  await title.click();
   await tab('Beta').click({ button: 'middle' });
   await expect(tab('Beta')).toHaveCount(0);
+  await expect(title).toHaveValue(`Alpha offline ${word}`);
   await offlineTab.click({ button: 'right' });
   await page.getByRole('menuitem', { name: 'Unpin tab' }).click();
   await page.keyboard.press('Alt+w');
