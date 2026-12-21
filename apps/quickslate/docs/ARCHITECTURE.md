@@ -13,6 +13,9 @@ backup administration are explained in the demo settings. The normal build
 retains its Fastify API and authentication. See the
 [demo deployment guide](../../../docs/SHOWCASE.md).
 
+The About settings panel bundles the author portrait with the app, including the
+same-origin offline assets used by both builds.
+
 `src/app.tsx` only loads the session and composes the workspace. Its state lives
 in hooks with one job each: the open note (`use-open-note.ts`), tabs and the
 side note (`use-workspace-tabs.ts`), folders, tags and the tree cache
