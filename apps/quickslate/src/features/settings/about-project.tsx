@@ -53,7 +53,10 @@ export function AboutProject() {
               <NewTab />
             </a>
           </p>
-          <p>{t('madeBy', { name: 'Andrea Piras (Pivi)' })}</p>
+          <p className="about-author">
+            <img src="/author.png" alt="" width="28" height="28" />
+            {t('madeBy', { name: 'Andrea Piras (Pivi)' })}
+          </p>
         </div>
       </div>
       <ul className="about-links">

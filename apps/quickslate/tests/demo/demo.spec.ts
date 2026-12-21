@@ -35,6 +35,11 @@ test('demo editor, checklist, storage, navigation and offline reload', async ({
   await context.setOffline(true);
   await page.reload();
   await expect(page.locator('.workspace')).toBeVisible();
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await page.getByRole('tab', { name: 'About', exact: true }).click();
+  const portrait = page.locator('.about-author img');
+  await expect(portrait).toBeVisible();
+  await expect(portrait).toHaveJSProperty('naturalWidth', 128);
 });
 
 test('local API covers folders, editing, search, revisions, tags, files, transfers and trash', async ({
