@@ -214,7 +214,9 @@ export function TabStrip(props: TabStripProps) {
               onClick={() => onActivate(id)}
               onDoubleClick={() => onKeep(id)}
               onMouseDown={(event) => {
-                if (event.button === 1) event.preventDefault();
+                if (event.button !== 1) return;
+                event.preventDefault();
+                event.currentTarget.focus();
               }}
               onAuxClick={(event) => {
                 if (event.button === 1) close(event, id);

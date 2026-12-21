@@ -1,6 +1,11 @@
 import { describe, it, expect } from 'vitest';
 import { blankNote } from '../../src/shared/contracts';
-import { acknowledgeDraft, moveToInbox, parseCache } from '../../src/features/sync/draft-store';
+import {
+  acknowledgeDraft,
+  applyEdit,
+  moveToInbox,
+  parseCache,
+} from '../../src/features/sync/draft-store';
 
 describe('draft acknowledgement', () => {
   it('does not overwrite typing with an older acknowledgement', () => {
@@ -44,6 +49,16 @@ describe('draft acknowledgement', () => {
     });
     expect(result.note.id).toBe(conflict.id);
     expect(result.note.content).toBe('local newer');
+  });
+});
+
+describe('local edits', () => {
+  it('keeps a newer title when an editor reports content from an older copy', () => {
+    const stale = { ...blankNote(), title: 'Alpha' };
+    const latest = { ...stale, title: 'Alpha offline' };
+    const next = applyEdit(new Map([[latest.id, latest]]), stale, { content: 'Body' });
+    expect(next.title).toBe('Alpha offline');
+    expect(next.content).toBe('Body');
   });
 });
 
