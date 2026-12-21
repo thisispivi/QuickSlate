@@ -84,6 +84,28 @@ export function acknowledgeDraft(
   };
 }
 
+/**
+ * Applies changed fields to the store's newest copy of a note. Callers may hold an older copy,
+ * such as an editor firing before React re-renders, and must not undo fields they did not change.
+ */
+export function applyEdit(
+  notes: ReadonlyMap<string, Note>,
+  note: Note,
+  fields: Partial<NoteFields>,
+): Note {
+  const latest = notes.get(note.id) ?? note;
+  const tags =
+    fields.content === undefined
+      ? fields.tags
+      : syncInlineTags(latest.content, fields.content, fields.tags ?? latest.tags);
+  return {
+    ...latest,
+    ...fields,
+    ...(tags ? { tags } : {}),
+    updatedAt: new Date().toISOString(),
+  };
+}
+
 export function createDraftStore(userId: string) {
   const name = `quickslate-${userId}`;
   const database = openDB<LocalDatabase>(name, 1, {
@@ -182,20 +204,11 @@ export function createDraftStore(userId: string) {
   function edit(note: Note, fields: Partial<NoteFields>, options: { checkpoint?: boolean } = {}) {
     const ownKey = `${tabId}:${note.id}`;
     const own = drafts.get(ownKey);
-    const tags =
-      fields.content === undefined
-        ? fields.tags
-        : syncInlineTags(note.content, fields.content, fields.tags ?? note.tags);
-    const next = {
-      ...note,
-      ...fields,
-      ...(tags ? { tags } : {}),
-      updatedAt: new Date().toISOString(),
-    };
+    const next = applyEdit(snapshot.notes, note, fields);
     const draft: Draft = {
       key: ownKey,
       note: next,
-      baseVersion: own?.baseVersion ?? note.version,
+      baseVersion: own?.baseVersion ?? next.version,
       mutationId: crypto.randomUUID(),
       checkpoint: options.checkpoint || own?.checkpoint ? true : undefined,
     };
