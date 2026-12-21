@@ -20,7 +20,10 @@
     "restore": "pnpm --filter quickslate restore",
     "lint:staged": "pnpm --filter quickslate lint:staged",
     "lint:commit": "pnpm --filter quickslate lint:commit",
-    "prepare": "husky"
+    "prepare": "husky",
+    "demo:build": "pnpm --filter quickslate demo:build",
+    "demo:preview": "pnpm --filter quickslate demo:preview",
+    "demo:test": "pnpm --filter quickslate demo:test"
   },
   "devDependencies": {
     "husky": "^9.1.7"

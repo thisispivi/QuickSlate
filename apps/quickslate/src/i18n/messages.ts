@@ -246,6 +246,10 @@ export const en = {
   creditCode: 'code blocks, MIT License',
   creditDiagrams: 'diagrams, MIT License',
   creditWord: 'Word exports, MIT License',
+  liveDemo: 'Live demo',
+  demoLocal: 'This demo stores your changes in this browser. Download an export to keep a copy.',
+  demoServerOnly:
+    'Account security and scheduled server backups require a self-hosted QuickSlate instance. This demo stores notes in your browser and supports workspace exports.',
   sourceCode: 'Source code',
   author: 'Author',
   username: 'Username',
@@ -616,6 +620,11 @@ export const it: Record<MessageKey, string> = {
   creditCode: 'blocchi di codice, licenza MIT',
   creditDiagrams: 'diagrammi, licenza MIT',
   creditWord: 'esportazioni Word, licenza MIT',
+  liveDemo: 'Demo online',
+  demoLocal:
+    'Questa demo salva le modifiche in questo browser. Scarica un’esportazione per conservarne una copia.',
+  demoServerOnly:
+    'La sicurezza dell’account e i backup programmati richiedono un’installazione autonoma. La demo salva le note nel browser e permette di esportare lo spazio di lavoro.',
   sourceCode: 'Codice sorgente',
   author: 'Autore',
   username: 'Nome utente',

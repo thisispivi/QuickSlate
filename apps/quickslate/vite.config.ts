@@ -4,12 +4,24 @@ import { VitePWA } from 'vite-plugin-pwa';
 
 import pkg from './package.json' with { type: 'json' };
 
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
   define: { __APP_VERSION__: JSON.stringify(pkg.version) },
   plugins: [
     react(),
     VitePWA({
       registerType: 'prompt',
+      ...(mode === 'demo'
+        ? ({
+            strategies: 'injectManifest',
+            srcDir: 'src',
+            filename: 'demo-sw.ts',
+            injectRegister: false,
+            injectManifest: {
+              globPatterns: ['**/*.{js,css,html,png,svg,woff2,webmanifest}'],
+              maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
+            },
+          } as const)
+        : {}),
       includeAssets: ['icon.svg', 'icon-192.png', 'icon-512.png'],
       manifest: {
         name: 'QuickSlate',
@@ -41,6 +53,6 @@ export default defineConfig({
       },
     }),
   ],
-  build: { outDir: 'dist/client' },
+  build: { outDir: mode === 'demo' ? 'dist/demo' : 'dist/client' },
   server: { port: 15555, strictPort: true, proxy: { '/api': 'http://127.0.0.1:3000' } },
-});
+}));

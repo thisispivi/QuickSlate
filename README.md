@@ -2,7 +2,7 @@
   <img alt="QuickSlate banner" src="./images/readme-banner.png" width="100%">
 </div>
 
-# [QuickSlate](https://github.com/thisispivi/QuickSlate)
+# [QuickSlate](https://demo.quickslate.pivi.dev/)
 
 A self-hosted Markdown notebook for quick capture on desktop and phone. It is
 built with React, TypeScript, Fastify, and PostgreSQL, and you run it on your
@@ -31,15 +31,17 @@ folder or tag first.
 ![Node.js](https://img.shields.io/badge/node.js-6DA55F.svg?style=for-the-badge&logo=node.js&logoColor=white)
 ![Docker](https://img.shields.io/badge/docker-2496ED.svg?style=for-the-badge&logo=docker&logoColor=white)
 ![GitHub Actions](https://img.shields.io/badge/github_actions-2088FF.svg?style=for-the-badge&logo=githubactions&logoColor=white)
+![GitHub Pages](https://img.shields.io/badge/github_pages-222222.svg?style=for-the-badge&logo=github&logoColor=white)
 ![AI-generated](https://img.shields.io/badge/ai--generated-FF69B4.svg?style=for-the-badge)
 
-There is no public demo, because every instance holds someone's private notes.
+The [live demo](https://demo.quickslate.pivi.dev/) starts with a fictional workspace. Create and edit notes, organise folders and tags, search, attach files, and import or export notes. Changes are stored in your own browser. Account administration and scheduled backups are available when self-hosting.
+The [demo deployment guide](./docs/SHOWCASE.md) explains the static build.
 The [application guide](./apps/quickslate/README.md) covers configuration,
 imports, offline use, backups, and updates.
 
 ## Screenshots
 
-Captured from the local application UI with fictional notes.
+Captured from the demo with fictional notes.
 
 ![The dark visual editor with a checklist and table beside the folder tree](./docs/screenshots/editor.jpg)
 
@@ -100,6 +102,7 @@ Captured from the local application UI with fictional notes.
 - English (UK) and Italian, light, dark, and system themes, and a layout built
   for phones.
 
+The [demo deployment guide](./docs/SHOWCASE.md) explains the static build.
 The [application guide](./apps/quickslate/README.md#what-is-included) has the
 full list.
 

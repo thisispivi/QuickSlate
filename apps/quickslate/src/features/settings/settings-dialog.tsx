@@ -140,6 +140,7 @@ export function SettingsDialog({
           <h3>{t(labels[current])}</h3>
           {current === 'general' && (
             <>
+              {import.meta.env.MODE === 'demo' && <p>{t('demoLocal')}</p>}
               <Row label={t('language')}>
                 <Select
                   label={t('language')}
@@ -275,8 +276,14 @@ export function SettingsDialog({
             />
           )}
           {current === 'transfer' && <TransferPanel notify={notify} onImported={onImported} />}
-          {current === 'backup' && <BackupPanel />}
-          {current === 'account' && <AccountPanel notify={notify} onLogout={onLogout} />}
+          {current === 'backup' &&
+            (import.meta.env.MODE === 'demo' ? <p>{t('demoServerOnly')}</p> : <BackupPanel />)}
+          {current === 'account' &&
+            (import.meta.env.MODE === 'demo' ? (
+              <p>{t('demoServerOnly')}</p>
+            ) : (
+              <AccountPanel notify={notify} onLogout={onLogout} />
+            ))}
           {current === 'about' && <AboutProject />}
         </div>
       </div>

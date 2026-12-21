@@ -2,6 +2,7 @@ import {
   ArrowUpRightIcon,
   CodeIcon,
   GithubLogoIcon,
+  GlobeIcon,
   type Icon,
   UserCircleIcon,
 } from '@phosphor-icons/react';
@@ -13,6 +14,7 @@ const appVersion = __APP_VERSION__;
 const repositoryUrl = 'https://github.com/thisispivi/QuickSlate';
 
 const links: ReadonlyArray<{ href: string; label: MessageKey; icon: Icon }> = [
+  { href: 'https://demo.quickslate.pivi.dev/', label: 'liveDemo', icon: GlobeIcon },
   { href: repositoryUrl, label: 'sourceCode', icon: CodeIcon },
   { href: 'https://github.com/thisispivi', label: 'githubProfile', icon: GithubLogoIcon },
   { href: 'https://linktree.pivi.dev/', label: 'author', icon: UserCircleIcon },
