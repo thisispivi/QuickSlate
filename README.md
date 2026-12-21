@@ -51,6 +51,8 @@ Captured from the demo with fictional notes.
 
 ![The visual editor in light mode](./docs/screenshots/editor-light.jpg)
 
+![About settings with the author portrait, version and project links](./docs/screenshots/about.jpg)
+
 ## Tech Stack
 
 - **App**: React 19, TypeScript 6, Vite 8.
