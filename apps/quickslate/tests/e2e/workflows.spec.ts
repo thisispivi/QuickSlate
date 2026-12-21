@@ -650,9 +650,25 @@ test('the mobile navigation drawer is out of the tab order until opened', async 
     );
   }
   await menu.click();
+  const drawer = page.locator('.sidebar');
+  await expect(drawer).toHaveJSProperty('offsetWidth', 375);
+  const close = drawer.getByRole('button', { name: 'Close navigation' });
+  await expect(close).toBeVisible();
+  expect((await close.boundingBox())?.height).toBeGreaterThanOrEqual(44);
   await expect(page.locator('.sidebar').getByRole('button', { name: 'Inbox' })).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(page.locator('.nav-open')).toHaveCount(0);
+  await expect(menu).toBeFocused();
+  await menu.click();
+  await close.click();
+  await expect(page.locator('.nav-open')).toHaveCount(0);
+  await expect(menu).toBeFocused();
+  await page.setViewportSize({ width: 768, height: 390 });
+  await menu.click();
+  await expect(drawer).toHaveJSProperty('offsetWidth', 300);
+  await expect(page.locator('.nav-backdrop')).toBeVisible();
+  await expect(close).toBeVisible();
+  await close.click();
   await expect(menu).toBeFocused();
 });
 
