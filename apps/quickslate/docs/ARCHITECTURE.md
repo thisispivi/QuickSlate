@@ -20,6 +20,12 @@ side note (`use-workspace-tabs.ts`), folders, tags and the tree cache
 address bar and startup (`use-url-sync.ts`), and the compact-mode and phone
 drawer (`use-drawer.ts`).
 
+On mobile, `use-mobile-viewport.ts` sizes the workspace to the visible viewport
+above the on-screen keyboard without overriding pinch zoom. The note body
+scrolls between the fixed editor heading and footer, and focus, selection
+changes and typing keep the caret in view in both editor modes. The browser's
+theme colour follows the active theme.
+
 Markdown is the portable editor representation. MDXEditor supplies visual
 editing; a source textarea preserves arbitrary Markdown. The UI loads full
 bodies only for opened notes. List and full-text search requests are bounded.
