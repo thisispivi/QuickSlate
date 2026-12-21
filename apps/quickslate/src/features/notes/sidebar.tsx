@@ -10,6 +10,7 @@ import {
   GearSixIcon,
   SidebarSimpleIcon,
   CommandIcon,
+  XIcon,
 } from '@phosphor-icons/react';
 import type { ReactNode } from 'react';
 import type { Folder } from '../../shared/contracts';
@@ -53,6 +54,7 @@ export function Sidebar({
   onSettings,
   onCommands,
   onHide,
+  onClose,
   onFilter,
 }: {
   inert: boolean;
@@ -74,6 +76,7 @@ export function Sidebar({
   onSettings: () => void;
   onCommands: () => void;
   onHide: () => void;
+  onClose: () => void;
   onFilter: (tags: string[]) => void;
   resizer?: ReactNode;
 }) {
@@ -97,6 +100,13 @@ export function Sidebar({
           onClick={onHide}
         >
           <SidebarSimpleIcon />
+        </button>
+        <button
+          className="icon-button sidebar-close"
+          aria-label={t('closeNavigation')}
+          onClick={onClose}
+        >
+          <XIcon />
         </button>
       </div>
       <button className="new-note" onClick={onNew}>

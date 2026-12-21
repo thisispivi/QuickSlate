@@ -23,6 +23,10 @@ side note (`use-workspace-tabs.ts`), folders, tags and the tree cache
 address bar and startup (`use-url-sync.ts`), and the compact-mode and phone
 drawer (`use-drawer.ts`).
 
+The mobile navigation drawer fills the viewport up to 600px wide, reserves the
+safe areas and has an explicit close button. Wider tablets retain an overlay
+drawer with a tappable backdrop.
+
 Markdown is the portable editor representation. MDXEditor supplies visual
 editing; a source textarea preserves arbitrary Markdown. The UI loads full
 bodies only for opened notes. List and full-text search requests are bounded.
