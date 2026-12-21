@@ -421,6 +421,7 @@ function Workspace({
           setMobileNav(false);
           onPreferences({ sidebarHidden: true });
         }}
+        onClose={() => setMobileNav(false)}
         onDrop={(kind, id, folderId) => {
           if (kind === 'note') actions.moveTo(id, folderId);
           if (kind === 'folder') organisation.dropFolder(id, folderId);
