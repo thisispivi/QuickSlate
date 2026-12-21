@@ -84,6 +84,9 @@ jobs:
         env:
           TEST_DATABASE_URL: postgres://quickslate:integration-only@localhost:5432/quickslate_test
       - run: pnpm build
+      - run: pnpm demo:build
+      - run: pnpm exec playwright install chromium
+      - run: pnpm demo:test
   browser-and-container:
     needs: version-bump
     if: github.event_name == 'pull_request' && needs.version-bump.outputs.code == 'true'

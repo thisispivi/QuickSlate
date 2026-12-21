@@ -69,3 +69,48 @@ jobs:
           fi
           gh release create "$tag" --target "$sha" --title "$tag" --generate-notes --notes-file notes.md
           echo "released=true" >> "$GITHUB_OUTPUT"
+
+  # Upload and deploy run in separate jobs: deploy-pages looks the artifact up
+  # by name, and in the job that uploaded it the artifact is not always listed yet.
+  build-demo:
+    name: Build the demo
+    needs: release
+    if: needs.release.outputs.released == 'true' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.release.outputs.sha }}
+          persist-credentials: false
+      - uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
+        with:
+          runtime: node@26.14.0
+          cache: true
+          cache-dependency-path: pnpm-lock.yaml
+          package-json-file: package.json
+          install: false
+      - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
+      - run: pnpm install --frozen-lockfile
+      - name: Build the browser-local QuickSlate demo
+        run: pnpm demo:build
+      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        with:
+          path: apps/quickslate/dist/demo
+
+  deploy-demo:
+    name: Deploy the demo
+    needs: build-demo
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy the demo
+        id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

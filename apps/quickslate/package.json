@@ -1,6 +1,6 @@
 {
   "name": "quickslate",
-  "version": "4.13.1",
+  "version": "4.14.0",
   "private": true,
   "type": "module",
   "engines": {
@@ -20,7 +20,10 @@
     "backup": "node dist/server/scripts/backup.js",
     "restore": "node dist/server/scripts/restore.js",
     "lint:staged": "lint-staged --max-arg-length 7000",
-    "lint:commit": "commitlint --edit"
+    "lint:commit": "commitlint --edit",
+    "demo:build": "vite build --mode demo",
+    "demo:preview": "vite preview --mode demo --port 15557 --strictPort",
+    "demo:test": "playwright test --config playwright.demo.config.ts"
   },
   "dependencies": {
     "@codemirror/language": "^6.13.1",
@@ -79,5 +82,6 @@
       "prettier --write"
     ],
     "*.{json,md,css,html,yml,yaml}": "prettier --write"
-  }
+  },
+  "homepage": "https://demo.quickslate.pivi.dev/"
 }

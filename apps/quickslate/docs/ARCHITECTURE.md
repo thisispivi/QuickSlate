@@ -6,6 +6,13 @@ for accounts, sessions, notes, folders, tags, revisions, and attachment
 metadata. The database is accessible only on the Compose network. SQL migrations
 run under a database advisory lock before HTTP startup.
 
+The separate GitHub Pages demo build uses the same browser client and a service
+worker implementing the workspace REST contract with IndexedDB. Fictional seed
+data, mutations and attachment blobs stay in each browser. Server account and
+backup administration are explained in the demo settings. The normal build
+retains its Fastify API and authentication. See the
+[demo deployment guide](../../../docs/SHOWCASE.md).
+
 `src/app.tsx` only loads the session and composes the workspace. Its state lives
 in hooks with one job each: the open note (`use-open-note.ts`), tabs and the
 side note (`use-workspace-tabs.ts`), folders, tags and the tree cache
