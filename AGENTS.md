@@ -31,6 +31,9 @@ and mobile widths in both themes.
 - Never add Ponytail annotations or explanatory inline comments to source files.
   Document meaningful architectural limitations in
   `apps/quickslate/docs/ENGINEERING_NOTES.md`.
+- New UI follows the app's own style (the semantic tokens in
+  `apps/quickslate/src/styles.css`) unless the task says otherwise. A design
+  borrowed from another project lends its layout, not its look.
 - Use the installed Taste skills for design and visual review.
 - Do not commit secrets, runtime data, build output, or test artefacts. Use pnpm
   consistently.
