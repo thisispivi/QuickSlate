@@ -3764,7 +3764,13 @@
     }
     .sync-state {
       max-width: 100px;
+      min-width: 0;
+      flex-shrink: 1;
       font-size: var(--text-xs);
+    }
+    .sync-state span {
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
     .editor-actions {
       gap: 0;
@@ -3830,14 +3836,31 @@
     .note-tags {
       flex: 1;
     }
+    .note-metadata .note-tags,
+    .note-metadata .tag-chip {
+      max-width: 100%;
+      min-width: 0;
+    }
+    .note-metadata .tag-chip button {
+      flex-shrink: 0;
+    }
     .metadata-divider {
       display: none;
     }
     .editor-panel .mdxeditor-toolbar {
       padding: 4px;
       margin-bottom: 24px;
-      flex-wrap: wrap;
-      overflow: visible;
+      flex-wrap: nowrap;
+      overflow-x: auto;
+      overflow-y: hidden;
+      scrollbar-width: thin;
+      background:
+        linear-gradient(to right, var(--surface-subtle) 30%, transparent) left / 24px 100% local,
+        linear-gradient(to left, var(--surface-subtle) 30%, transparent) right / 24px 100% local,
+        linear-gradient(to right, var(--line), transparent) left / 12px 100% scroll,
+        linear-gradient(to left, var(--line), transparent) right / 12px 100% scroll;
+      background-repeat: no-repeat;
+      background-color: var(--surface-subtle);
     }
     .editor-panel .mdxeditor-toolbar div[role='separator'] {
       display: none;
@@ -3849,6 +3872,13 @@
     .editor-panel .mdxeditor-toolbar svg {
       width: 19px;
       height: 19px;
+    }
+    .editor-panel .mdxeditor [class*='_codeMirrorToolbar_'] > :first-child {
+      min-width: 0;
+    }
+    .editor-panel .code-copy {
+      flex-shrink: 0;
+      white-space: nowrap;
     }
     [class*='tableColumnEditorToolbar'] button {
       width: 44px;
