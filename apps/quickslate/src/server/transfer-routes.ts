@@ -85,9 +85,17 @@ export function unpackArchive(data: Uint8Array, limit = MAX_ARCHIVE_BYTES) {
   return files;
 }
 
+function parseManifest(bytes: Uint8Array): unknown {
+  try {
+    return JSON.parse(strFromU8(bytes));
+  } catch {
+    throw new HttpError(400, 'invalidArchive');
+  }
+}
+
 async function importWorkspace({ client, userId, files, written, uploadDir }: ImportRun) {
   const manifest = workspaceSchema.parse(
-    JSON.parse(strFromU8(files['quickslate.json'] ?? new Uint8Array())) as unknown,
+    parseManifest(files['quickslate.json'] ?? new Uint8Array()),
   );
   const folderIds = new Map(manifest.folders.map((folder) => [folder.id, randomUUID()]));
   const notes = manifest.notes.filter(

@@ -1721,4 +1721,42 @@ describe.skipIf(!databaseUrl)('real PostgreSQL API', () => {
       await unreachable.end();
     }
   });
+
+  it('answers input PostgreSQL cannot store or parse with a client error', async () => {
+    const list = (q: string) =>
+      app.inject({ url: `/api/notes?q=${encodeURIComponent(q)}`, headers: headers() });
+    expect((await list('before:2026-02-30')).statusCode).toBe(200);
+    expect((await list('after:0000-01-01')).statusCode).toBe(400);
+    expect((await list('null\0character')).statusCode).toBe(400);
+    const saved = await app.inject({
+      method: 'PUT',
+      url: `/api/notes/${randomUUID()}`,
+      headers: headers(),
+      payload: {
+        ...blankNote(),
+        content: 'null\0character',
+        baseVersion: 0,
+        mutationId: randomUUID(),
+      },
+    });
+    expect(saved.statusCode).toBe(400);
+  });
+
+  it('rejects an archive whose manifest is not JSON', async () => {
+    const boundary = 'brokenboundary';
+    const response = await app.inject({
+      method: 'POST',
+      url: '/api/import',
+      headers: { ...headers(), 'content-type': `multipart/form-data; boundary=${boundary}` },
+      payload: Buffer.concat([
+        Buffer.from(
+          `--${boundary}\r\nContent-Disposition: form-data; name="file"; filename="export.zip"\r\nContent-Type: application/zip\r\n\r\n`,
+        ),
+        zipSync({ 'quickslate.json': strToU8('{"format":') }),
+        Buffer.from(`\r\n--${boundary}--\r\n`),
+      ]),
+    });
+    expect(response.statusCode).toBe(400);
+    expect(response.json()).toEqual({ error: 'invalidArchive' });
+  });
 });
