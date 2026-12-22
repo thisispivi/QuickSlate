@@ -54,7 +54,7 @@ export function AboutProject() {
             </a>
           </p>
           <p className="about-author">
-            <img src="/author.png" alt="" width="28" height="28" />
+            <img src="/author.png" alt="" width="32" height="32" />
             {t('madeBy', { name: 'Andrea Piras (Pivi)' })}
           </p>
         </div>
