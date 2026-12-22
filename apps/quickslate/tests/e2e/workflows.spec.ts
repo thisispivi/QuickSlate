@@ -639,6 +639,67 @@ test('mobile editor keeps long tags, code and formatting within the viewport', a
   }
 });
 
+test('long mobile notes keep the caret above the keyboard in both editor modes', async ({
+  page,
+}) => {
+  await login(page);
+  await newMarkdownNote(
+    page,
+    `Long mobile note ${Date.now()}`,
+    Array.from({ length: 250 }, () => 'word '.repeat(20).trim()).join('\n\n'),
+  );
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.getByRole('button', { name: 'Visual', exact: true }).click();
+  const editor = page.locator('.prose-editor[contenteditable]');
+  await editor.focus();
+  await page.keyboard.press('Control+End');
+  await page.evaluate(() => {
+    const viewport = window.visualViewport;
+    if (!viewport) throw new Error('Visual viewport unavailable');
+    Object.defineProperty(viewport, 'height', { configurable: true, value: 420 });
+    Object.defineProperty(viewport, 'offsetTop', { configurable: true, value: 20 });
+    viewport.dispatchEvent(new Event('resize'));
+  });
+  await expect(page.locator('.editor-panel')).toHaveCSS('height', '420px');
+  await expect(page.locator('.workspace')).toHaveCSS('top', '20px');
+  const caretVisible = () =>
+    page.evaluate(() => {
+      const bounds = document.querySelector('.editor-scroll')?.getBoundingClientRect();
+      const selection = document.getSelection();
+      if (!bounds || !selection?.rangeCount) return false;
+      const caret = selection.getRangeAt(0).getBoundingClientRect();
+      return caret.height > 0 && caret.top >= bounds.top && caret.bottom <= bounds.bottom;
+    });
+  await expect.poll(caretVisible).toBe(true);
+  await page.keyboard.insertText(' keyboard test');
+  await expect.poll(caretVisible).toBe(true);
+  await expect(editor).toContainText('keyboard test');
+  await expect(page.locator('.sync-state')).toHaveText('Saved');
+  await page.getByRole('button', { name: 'Markdown', exact: true }).click();
+  const source = page.getByRole('textbox', { name: 'Markdown', exact: true });
+  await source.focus();
+  await page.keyboard.press('Control+End');
+  await page.keyboard.insertText(' source test');
+  await expect(source).toHaveValue(/keyboard test source test$/);
+  await expect.poll(() => source.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
+  await expect(page.locator('.sync-state')).toHaveText('Saved');
+  await page.evaluate(() => {
+    const viewport = window.visualViewport;
+    if (viewport) {
+      Reflect.deleteProperty(viewport, 'height');
+      Reflect.deleteProperty(viewport, 'offsetTop');
+      viewport.dispatchEvent(new Event('resize'));
+    }
+  });
+  await expect(page.locator('.editor-panel')).toHaveCSS('height', '844px');
+  await page.setViewportSize({ width: 390, height: 420 });
+  await expect(page.locator('.editor-panel')).toHaveCSS('height', '420px');
+  await expect(source).toBeFocused();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(page.locator('.editor-panel')).toHaveCSS('height', '844px');
+});
+
 test('the mobile navigation drawer is out of the tab order until opened', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 });
   await login(page);

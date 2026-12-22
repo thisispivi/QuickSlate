@@ -27,6 +27,12 @@ The mobile navigation drawer fills the viewport up to 600px wide, reserves the
 safe areas and has an explicit close button. Wider tablets retain an overlay
 drawer with a tappable backdrop.
 
+On mobile, `use-mobile-viewport.ts` sizes the workspace to the visible viewport
+above the on-screen keyboard without overriding pinch zoom. The note body
+scrolls between the fixed editor heading and footer, and focus, selection
+changes and typing keep the caret in view in both editor modes. The browser's
+theme colour follows the active theme.
+
 Markdown is the portable editor representation. MDXEditor supplies visual
 editing; a source textarea preserves arbitrary Markdown. The UI loads full
 bodies only for opened notes. List and full-text search requests are bounded.

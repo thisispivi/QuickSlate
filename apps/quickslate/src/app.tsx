@@ -47,6 +47,7 @@ import {
 } from './features/notes/use-organisation';
 import { useNoteActions } from './features/notes/use-note-actions';
 import { useDrawer } from './features/workspace/use-drawer';
+import { useMobileViewport } from './features/workspace/use-mobile-viewport';
 import { useStartup, useUrlSync } from './features/workspace/use-url-sync';
 import {
   searchNotes,
@@ -87,6 +88,8 @@ export default function App() {
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
     document.documentElement.lang = preferences.locale;
+    const colour = getComputedStyle(document.documentElement).getPropertyValue('--canvas').trim();
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', colour);
   }, [theme, preferences.locale]);
   const bindings = useMemo(() => resolveBindings(preferences.shortcuts), [preferences.shortcuts]);
   return (
@@ -198,6 +201,7 @@ function Workspace({
   });
   const selectedNote = selectedId ? (snapshot.notes.get(selectedId) ?? null) : null;
   const narrow = useMediaQuery('(max-width: 768px)');
+  useMobileViewport(narrow);
   const wide = useMediaQuery('(min-width: 1280px)');
   const compact = preferences.sidebarHidden && !narrow;
   const [peek, setPeek] = useState(false);
