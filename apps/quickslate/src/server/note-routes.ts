@@ -113,11 +113,7 @@ export function noteRoutes(app: FastifyInstance, db: Database, config: Config) {
           if (key === 'folder')
             add('n.folder_id IN (SELECT id FROM folders WHERE user_id=$1 AND name ILIKE ?)', clean);
           if (key === 'tag') add(tagSql, clean);
-          if (
-            (key === 'before' || key === 'after') &&
-            /^\d{4}-\d{2}-\d{2}$/.test(clean) &&
-            !Number.isNaN(Date.parse(clean))
-          )
+          if ((key === 'before' || key === 'after') && z.iso.date().safeParse(clean).success)
             add(`n.updated_at ${key === 'before' ? '<' : '>'} ?::timestamptz`, clean);
           return '';
         },

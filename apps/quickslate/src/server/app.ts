@@ -6,6 +6,7 @@ import multipart from '@fastify/multipart';
 import fastifyStatic from '@fastify/static';
 import { mkdir, readFile } from 'node:fs/promises';
 import { resolve, join } from 'node:path';
+import pg from 'pg';
 import { ZodError } from 'zod';
 import { createHash, timingSafeEqual } from 'node:crypto';
 import type { Config } from './config.js';
@@ -21,6 +22,10 @@ import { attachmentRoutes } from './attachment-routes.js';
 import { transferRoutes } from './transfer-routes.js';
 import { HttpError } from './http-error.js';
 import { reportError } from './observability.js';
+
+/** Whether PostgreSQL refused a value itself (SQLSTATE class 22), such as a NUL or a year 0. */
+const isDataException = (error: unknown) =>
+  error instanceof pg.DatabaseError && error.code?.startsWith('22') === true;
 
 /**
  * Builds the Fastify application. Logging is off when `NODE_ENV` is `test` unless `logStream`
@@ -89,7 +94,8 @@ export async function buildApp(
     limits: { files: 1, fileSize: config.MAX_UPLOAD_MB * 1024 * 1024 },
   });
   app.setErrorHandler((error, request, reply) => {
-    if (error instanceof ZodError) return reply.code(400).send({ error: 'validation' });
+    if (error instanceof ZodError || isDataException(error))
+      return reply.code(400).send({ error: 'validation' });
     if (error instanceof HttpError) return reply.code(error.statusCode).send({ error: error.code });
     const status =
       typeof error === 'object' &&
