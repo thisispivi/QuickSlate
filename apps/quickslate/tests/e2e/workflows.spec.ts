@@ -605,6 +605,40 @@ test('dialogs focus their first field and return focus to the opener', async ({ 
   await expect(settings).toBeFocused();
 });
 
+test('mobile editor keeps long tags, code and formatting within the viewport', async ({ page }) => {
+  await login(page);
+  await newMarkdownNote(
+    page,
+    `Mobile width ${Date.now()}`,
+    `#${'m'.repeat(60)}\n\nA #${'w'.repeat(60)}\n\n\`\`\`javascript\nconst text = '${'x'.repeat(300)}';\n\`\`\`\n\n\`\`\`mermaid\nflowchart LR\nA[Start] --> B[Finish]\n\`\`\``,
+  );
+  await page.getByRole('button', { name: 'Visual', exact: true }).click();
+  await expect(page.locator('.mermaid-preview svg')).toBeVisible();
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  const toolbar = page.locator('.mdxeditor-toolbar');
+  for (const width of [320, 360, 390, 430]) {
+    await page.setViewportSize({ width, height: 844 });
+    await expect(page.locator('html')).toHaveJSProperty('scrollWidth', width);
+    await expect(page.locator('.editor-scroll')).toHaveJSProperty('scrollWidth', width);
+    await expect(toolbar).toHaveCSS('flex-wrap', 'nowrap');
+    expect(await toolbar.evaluate((element) => element.scrollWidth > element.clientWidth)).toBe(
+      true,
+    );
+    const buttons = toolbar.locator('button');
+    for (const button of await buttons.all()) {
+      const bounds = await button.boundingBox();
+      expect(bounds?.width).toBeGreaterThanOrEqual(44);
+      expect(bounds?.height).toBeGreaterThanOrEqual(44);
+    }
+    await buttons.last().scrollIntoViewIfNeeded();
+    expect(await toolbar.evaluate((element) => element.scrollLeft)).toBeGreaterThan(0);
+    await page.getByRole('button', { name: 'Markdown', exact: true }).click();
+    await expect(page.locator('html')).toHaveJSProperty('scrollWidth', width);
+    await expect(page.locator('.editor-scroll')).toHaveJSProperty('scrollWidth', width);
+    await page.getByRole('button', { name: 'Visual', exact: true }).click();
+  }
+});
+
 test('long mobile notes keep the caret above the keyboard in both editor modes', async ({
   page,
 }) => {
@@ -677,9 +711,25 @@ test('the mobile navigation drawer is out of the tab order until opened', async 
     );
   }
   await menu.click();
+  const drawer = page.locator('.sidebar');
+  await expect(drawer).toHaveJSProperty('offsetWidth', 375);
+  const close = drawer.getByRole('button', { name: 'Close navigation' });
+  await expect(close).toBeVisible();
+  expect((await close.boundingBox())?.height).toBeGreaterThanOrEqual(44);
   await expect(page.locator('.sidebar').getByRole('button', { name: 'Inbox' })).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(page.locator('.nav-open')).toHaveCount(0);
+  await expect(menu).toBeFocused();
+  await menu.click();
+  await close.click();
+  await expect(page.locator('.nav-open')).toHaveCount(0);
+  await expect(menu).toBeFocused();
+  await page.setViewportSize({ width: 768, height: 390 });
+  await menu.click();
+  await expect(drawer).toHaveJSProperty('offsetWidth', 300);
+  await expect(page.locator('.nav-backdrop')).toBeVisible();
+  await expect(close).toBeVisible();
+  await close.click();
   await expect(menu).toBeFocused();
 });
 
@@ -2230,17 +2280,16 @@ test('narrow screens reach every toolbar button, and the palette and folder head
   for (const width of [375, 640]) {
     await page.setViewportSize({ width, height: 812 });
     await expect(toolbar).toBeVisible();
-    const boxes = await toolbar.evaluate((element) => {
-      const limit = element.closest('.editor-panel')?.getBoundingClientRect().right ?? 0;
-      return {
-        limit,
-        rights: Array.from(element.querySelectorAll('button')).map(
-          (button) => button.getBoundingClientRect().right,
-        ),
-      };
-    });
-    expect(boxes.rights.length).toBeGreaterThan(10);
-    expect(Math.max(...boxes.rights)).toBeLessThanOrEqual(boxes.limit);
+    const buttons = toolbar.locator('button');
+    expect(await buttons.count()).toBeGreaterThan(10);
+    for (const button of await buttons.all()) {
+      await button.evaluate((element) =>
+        element.scrollIntoView({ block: 'nearest', inline: 'center' }),
+      );
+      await expect(button).toBeInViewport({ ratio: 0.99 });
+      if (await button.isEnabled()) await button.click({ trial: true });
+    }
+    await expect(page.locator('html')).toHaveJSProperty('scrollWidth', width);
     const tag = page.getByRole('combobox', { name: 'Add a tag' });
     const fits = await tag.evaluate((input: HTMLInputElement) => {
       const style = getComputedStyle(input);
