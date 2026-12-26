@@ -2,6 +2,7 @@ apps/quickslate/node_modules/
 apps/quickslate/dist/
 apps/quickslate/.env
 apps/quickslate/.env.*.local
+apps/quickslate/.sentry-auth-token
 apps/quickslate/data/
 apps/quickslate/backups/
 apps/quickslate/test-results/

@@ -53,32 +53,44 @@ file publishes no PostgreSQL port.
 
 ## Configuration
 
-| Variable                | Purpose                                                      | Default                                   |
-| ----------------------- | ------------------------------------------------------------ | ----------------------------------------- |
-| `APP_URL`               | Exact browser origin; mandatory; HTTPS for remote production | local setup uses `http://localhost:15555` |
-| `POSTGRES_PASSWORD`     | Database password; mandatory, randomly generated             | none                                      |
-| `SETUP_TOKEN`           | First-account setup token; mandatory                         | none                                      |
-| `QUICKSLATE_PORT`       | Published port, optionally bound to an address               | `127.0.0.1:15555`                         |
-| `POSTGRES_PATH`         | Host database directory                                      | `./data/postgres`                         |
-| `UPLOAD_PATH`           | Host attachment directory                                    | `./data/uploads`                          |
-| `BACKUP_PATH`           | Host backup directory, suitable for a NAS or separate disk   | `./backups`                               |
-| `MAX_UPLOAD_MB`         | Per-file upload and import limit, from 1 to 500              | `25`                                      |
-| `BACKUP_INTERVAL_HOURS` | Interval between backups                                     | `24`                                      |
-| `BACKUP_RETENTION_DAYS` | Completed backup retention                                   | `14`                                      |
-| `BACKUP_AGE_RECIPIENT`  | Optional age public key that backups are encrypted to        | empty                                     |
-| `TRUST_PROXY`           | Comma-separated proxy IPs/CIDRs; required behind a proxy     | empty                                     |
-| `BUGSINK_DSN`           | Optional Bugsink project DSN for server error reports        | empty                                     |
-| `HEALTH_CHECK_TOKEN`    | Optional token (16+ characters) for detailed health answers  | empty                                     |
+| Variable                 | Purpose                                                          | Default                                   |
+| ------------------------ | ---------------------------------------------------------------- | ----------------------------------------- |
+| `APP_URL`                | Exact browser origin; mandatory; HTTPS for remote production     | local setup uses `http://localhost:15555` |
+| `POSTGRES_PASSWORD`      | Database password; mandatory, randomly generated                 | none                                      |
+| `SETUP_TOKEN`            | First-account setup token; mandatory                             | none                                      |
+| `QUICKSLATE_PORT`        | Published port, optionally bound to an address                   | `127.0.0.1:15555`                         |
+| `POSTGRES_PATH`          | Host database directory                                          | `./data/postgres`                         |
+| `UPLOAD_PATH`            | Host attachment directory                                        | `./data/uploads`                          |
+| `BACKUP_PATH`            | Host backup directory, suitable for a NAS or separate disk       | `./backups`                               |
+| `MAX_UPLOAD_MB`          | Per-file upload and import limit, from 1 to 500                  | `25`                                      |
+| `BACKUP_INTERVAL_HOURS`  | Interval between backups                                         | `24`                                      |
+| `BACKUP_RETENTION_DAYS`  | Completed backup retention                                       | `14`                                      |
+| `BACKUP_AGE_RECIPIENT`   | Optional age public key that backups are encrypted to            | empty                                     |
+| `TRUST_PROXY`            | Comma-separated proxy IPs/CIDRs; required behind a proxy         | empty                                     |
+| `BUGSINK_DSN`            | Optional Bugsink project DSN for server error reports            | empty                                     |
+| `BUGSINK_DSN_BACKUP`     | Optional Bugsink project DSN for failed backups                  | empty                                     |
+| `VITE_BUGSINK_DSN`       | Optional Bugsink project DSN for browser errors; needs a rebuild | empty                                     |
+| `SENTRY_PROJECT`         | Bugsink slug of the browser project, for source maps             | empty                                     |
+| `SENTRY_AUTH_TOKEN_FILE` | File with a Bugsink token that may upload source maps            | `.sentry-auth-token.disabled`             |
+| `HEALTH_CHECK_TOKEN`     | Optional token (16+ characters) for detailed health answers      | empty                                     |
 
 Outside Compose, the application also reads `DATABASE_URL`, `PORT`,
 `UPLOAD_DIR`, `BACKUP_DIR`, and `NODE_ENV`. Compose and the image set these for
 you. Startup stops when a required setting is missing or unsafe.
 
-Set `BUGSINK_DSN` in `.env` to send unexpected server request and startup
-failures to Bugsink. A report has the error type, the stack location, and the
-request ID when there is one. It leaves out error messages, request contents,
-user data, and breadcrumbs. Expected validation and permission errors are never
-sent. An empty value turns reporting off.
+Three optional DSNs in `.env` send errors to Bugsink, one project each:
+`BUGSINK_DSN` for unexpected server failures and crashes, `BUGSINK_DSN_BACKUP`
+for failed backups, and `VITE_BUGSINK_DSN` for uncaught browser errors. A report
+has the error type, stack, version, and environment. It leaves out error
+messages, request and page contents, user data, and breadcrumbs. Expected
+validation and permission errors are never sent. An empty value turns that part
+off, and only production builds report.
+
+`VITE_BUGSINK_DSN` is compiled into the browser bundle, so rebuild the image
+after changing it, and anyone who opens the app can read it. For readable
+browser stacks, set `SENTRY_PROJECT` and point `SENTRY_AUTH_TOKEN_FILE` at a
+file holding a Bugsink token. The build then uploads its source maps and deletes
+them.
 
 ## Your data
 

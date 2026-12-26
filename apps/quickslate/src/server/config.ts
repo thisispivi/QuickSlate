@@ -16,6 +16,8 @@ const environmentSchema = z.object({
   BACKUP_RETENTION_DAYS: z.coerce.number().int().min(1).default(14),
   TRUST_PROXY: z.string().trim().default(''),
   BUGSINK_DSN: z.union([z.literal(''), z.url()]).default(''),
+  BUGSINK_DSN_BACKUP: z.union([z.literal(''), z.url()]).default(''),
+  VITE_BUGSINK_DSN: z.union([z.literal(''), z.url()]).default(''),
   BACKUP_AGE_RECIPIENT: z
     .union([
       z.literal(''),

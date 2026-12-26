@@ -124,11 +124,15 @@ archive, manifest, and checksum are completed before retention runs. The backup
 directory is a host bind mount. Restore verifies integrity and requires an
 explicit destructive confirmation; it is run with the app stopped.
 
-An optional Bugsink DSN enables server error reporting through the
-Sentry-compatible SDK. Only unexpected request and startup failures are sent,
-with error type, stack location, and request ID. Error messages and request or
-user data are excluded. Without a DSN, the application has no external error
-reporting dependency at runtime.
+Optional Bugsink DSNs enable error reporting through the Sentry-compatible SDK,
+one project each for the server (`BUGSINK_DSN`), the backup worker
+(`BUGSINK_DSN_BACKUP`) and the browser (`VITE_BUGSINK_DSN`, compiled in at build
+time). The server sends unexpected request failures, startup failures and
+crashes; the backup worker sends failed backups with the step and exit code; the
+browser sends uncaught errors. Each report holds the error type, stack, version
+and environment. Error messages and request, page or user data are excluded.
+Only production builds report, and never the demo. Without a DSN nothing is
+sent, and the browser bundle leaves the SDK out.
 
 Keyboard model: each composite widget has one Tab stop and moves with the arrow
 keys, following the WAI-ARIA Authoring Practices, through `moveFocus` in

@@ -1,9 +1,14 @@
 name: quickslate
 services:
   app:
-    build:
+    build: &build
       context: ../..
       dockerfile: apps/quickslate/Dockerfile
+      args:
+        VITE_BUGSINK_DSN: ${VITE_BUGSINK_DSN:-}
+        SENTRY_PROJECT: ${SENTRY_PROJECT:-}
+      secrets:
+        - sentry_auth_token
     image: quickslate:local
     restart: unless-stopped
     init: true
@@ -22,6 +27,7 @@ services:
       BACKUP_RETENTION_DAYS: ${BACKUP_RETENTION_DAYS:-14}
       TRUST_PROXY: ${TRUST_PROXY:-}
       BUGSINK_DSN: ${BUGSINK_DSN:-}
+      VITE_BUGSINK_DSN: ${VITE_BUGSINK_DSN:-}
       HEALTH_CHECK_TOKEN: ${HEALTH_CHECK_TOKEN:-}
       BACKUP_AGE_RECIPIENT: ${BACKUP_AGE_RECIPIENT:-}
     volumes:
@@ -70,15 +76,14 @@ services:
       retries: 10
   backup:
     image: quickslate:local
-    build:
-      context: ../..
-      dockerfile: apps/quickslate/Dockerfile
+    build: *build
     restart: unless-stopped
     init: true
     command: ['node', 'dist/server/scripts/backup.js', '--schedule']
     environment:
       <<: *environment
       BACKUP_WORKER: '1'
+      BUGSINK_DSN_BACKUP: ${BUGSINK_DSN_BACKUP:-}
     volumes:
       - ${UPLOAD_PATH:-./data/uploads}:/uploads
       - ${BACKUP_PATH:-./backups}:/backups
@@ -97,3 +102,6 @@ services:
       - CHOWN
       - SETUID
       - SETGID
+secrets:
+  sentry_auth_token:
+    file: ${SENTRY_AUTH_TOKEN_FILE:-.sentry-auth-token.disabled}

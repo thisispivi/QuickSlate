@@ -7,7 +7,12 @@ COPY apps/quickslate/package.json apps/quickslate/
 RUN corepack install && pnpm install --frozen-lockfile --filter quickslate
 COPY apps/quickslate apps/quickslate
 WORKDIR /app/apps/quickslate
-RUN pnpm build && pnpm prune --prod --ignore-scripts
+ARG VITE_BUGSINK_DSN=
+ARG SENTRY_PROJECT=
+RUN --mount=type=secret,id=sentry_auth_token,required=false \
+    token="$(cat /run/secrets/sentry_auth_token 2>/dev/null || true)"; \
+    if [ -n "$token" ] && [ "$token" != "disabled" ]; then export SENTRY_AUTH_TOKEN="$token"; fi; \
+    pnpm build && pnpm prune --prod --ignore-scripts
 
 FROM postgres:19-alpine@sha256:5486f5ec5895b1865a92723024e364ed90d09f3def5380251a0523df50608baa AS runtime
 RUN apk add --no-cache nodejs tar su-exec age && addgroup -g 10001 quickslate && adduser -D -u 10001 -G quickslate quickslate

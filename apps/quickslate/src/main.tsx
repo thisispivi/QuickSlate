@@ -1,7 +1,9 @@
 import { createRoot } from 'react-dom/client';
 import App from './app';
+import { startErrorReporting } from './error-reporting';
 import './styles.css';
 
+startErrorReporting();
 const root = document.getElementById('root');
 if (!root) throw new Error('Missing application root');
 const app = createRoot(root);

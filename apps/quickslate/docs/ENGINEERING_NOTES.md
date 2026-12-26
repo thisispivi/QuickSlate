@@ -72,11 +72,14 @@ every 20 seconds in the background. Only a change of view, filter or search
 shows the loading state or clears the list on failure, so background refreshes
 never replace visible content.
 
-Bugsink reporting is optional and server-side. It captures unexpected request
-and startup failures with stack locations but strips messages and request data
-because note content or credentials can surface in exception text. Browser
-errors and the separate backup worker are not sent; extending coverage requires
-similarly strict redaction at those boundaries.
+Bugsink reporting is optional for the server, the backup worker and the browser.
+All three send stacks but strip messages, because note content or credentials
+can surface in exception text; the browser also drops page addresses and
+breadcrumbs. Without a message, Bugsink tells browser errors of one type apart
+by their innermost stack frame, so an issue can reopen as a new one after a
+release. Errors that the app catches and shows, such as a failed save, are not
+sent, and an ad blocker can stop browser reports. Browser stacks are readable
+only when the build uploads source maps, which needs a Bugsink token.
 
 Google Keep Takeout archives are read as one JSON document per note beside its
 attachment files. Keep colours, note ordering and sharing data have no

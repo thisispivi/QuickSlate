@@ -1,12 +1,12 @@
 import { existsSync } from 'node:fs';
-import { readConfig } from './config.js';
+import { applicationVersion, readConfig } from './config.js';
 import { createPool, migrate } from './db.js';
 import { buildApp } from './app.js';
 import { flushErrors, initObservability, reportError } from './observability.js';
 
 if (existsSync('.env')) process.loadEnvFile('.env');
 const config = readConfig();
-initObservability(config.BUGSINK_DSN);
+initObservability(config.BUGSINK_DSN, config.NODE_ENV, await applicationVersion());
 const db = createPool(config.DATABASE_URL);
 let app: Awaited<ReturnType<typeof buildApp>>;
 try {
@@ -20,6 +20,11 @@ try {
   await db.end();
   throw error;
 }
+process.on('uncaughtException', (error) => {
+  console.error(error);
+  reportError('process_crashed', error);
+  void flushErrors().finally(() => process.exit(1));
+});
 let stopping = false;
 async function shutdown() {
   if (stopping) return;

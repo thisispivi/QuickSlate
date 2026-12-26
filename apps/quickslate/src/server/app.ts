@@ -61,7 +61,10 @@ export async function buildApp(
         scriptSrc: ["'self'"],
         styleSrc: ["'self'", "'unsafe-inline'"],
         imgSrc: ["'self'", 'blob:', 'data:', 'https:'],
-        connectSrc: ["'self'"],
+        connectSrc: [
+          "'self'",
+          ...(config.VITE_BUGSINK_DSN ? [new URL(config.VITE_BUGSINK_DSN).origin] : []),
+        ],
         fontSrc: ["'self'"],
         objectSrc: ["'none'"],
         baseUri: ["'none'"],
@@ -110,7 +113,7 @@ export async function buildApp(
         requestId: request.id,
         errorType: error instanceof Error ? error.name : 'unknown',
       });
-    if (status >= 500) reportError('request_failed', error, request.id);
+    if (status >= 500) reportError('request_failed', error, { requestId: request.id });
     return reply
       .code(status)
       .send({ error: status === 413 ? 'fileTooLarge' : status === 429 ? 'rateLimit' : 'server' });
