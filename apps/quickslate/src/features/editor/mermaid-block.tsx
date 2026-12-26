@@ -16,13 +16,10 @@ const currentTheme = () => root.dataset.theme ?? 'light';
 
 /**
  * Renders Mermaid source to an SVG string coloured from the theme tokens of `source`.
- * Renders run one at a time because Mermaid keeps global configuration. `htmlLabels: false`
- * gives pure SVG text, which can be drawn to a canvas. Rejects when the source is invalid.
+ * Renders run one at a time because Mermaid keeps global configuration. Labels are pure SVG
+ * text, which can be drawn to a canvas. Rejects when the source is invalid.
  */
-export function renderMermaid(
-  code: string,
-  { source = root, htmlLabels = true }: { source?: Element; htmlLabels?: boolean } = {},
-) {
+export function renderMermaid(code: string, { source = root }: { source?: Element } = {}) {
   const run = queue.then(async () => {
     const { default: mermaid } = await import('mermaid');
     const style = getComputedStyle(source);
@@ -31,7 +28,6 @@ export function renderMermaid(
       startOnLoad: false,
       securityLevel: 'strict',
       theme: 'base',
-      htmlLabels,
       fontFamily: style.fontFamily,
       themeVariables: {
         darkMode: source === root && currentTheme() === 'dark',

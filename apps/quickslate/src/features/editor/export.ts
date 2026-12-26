@@ -112,7 +112,7 @@ async function render(note: Note, format: ExportFormat, labels: Labels, source: 
           diagrams.set(token, `<figure class="diagram">${svg}</figure>`);
           return;
         }
-        const diagram = sizedSvg(await renderMermaid(text, { source, htmlLabels: false }));
+        const diagram = sizedSvg(await renderMermaid(text, { source }));
         const name = `diagram-${diagrams.size + 1}.svg`;
         const svg = new Blob([diagram.svg], { type: 'image/svg+xml' });
         images[name] = {
