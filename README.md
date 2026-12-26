@@ -241,7 +241,7 @@ with a **Breaking changes** section needs a step first:
 - Inputs, imports, and browser persistence are validated, and SQL is
   parameterised.
 - No telemetry, analytics, or external fonts. Error reporting to Bugsink is off
-  unless `BUGSINK_DSN` is set.
+  unless a Bugsink DSN is set, and reports never hold error messages or notes.
 
 The [security guide](./apps/quickslate/docs/SECURITY.md) has the full list and
 the reverse proxy setup.

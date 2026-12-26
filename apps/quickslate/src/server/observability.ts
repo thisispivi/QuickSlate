@@ -1,10 +1,16 @@
 import * as Sentry from '@sentry/node';
 
-export function initObservability(dsn: string) {
-  if (!dsn) return;
+const frame = /^\s+at .+:\d+:\d+\)?$/;
+
+/** Turns on error reports for one project. Only production reports, even when a DSN is set. */
+export function initObservability(dsn: string, environment: string, release: string) {
+  if (!dsn || environment !== 'production') return;
   Sentry.init({
     dsn,
+    environment,
+    release: `v${release}`,
     defaultIntegrations: false,
+    sendClientReports: false,
     tracesSampleRate: 0,
     beforeSend(event) {
       delete event.request;
@@ -12,23 +18,28 @@ export function initObservability(dsn: string) {
       delete event.breadcrumbs;
       delete event.contexts;
       delete event.extra;
+      delete event.server_name;
       return event;
     },
   });
 }
 
-export function reportError(event: string, error: unknown, requestId?: string) {
+/**
+ * Reports an error as its type, stack and the given event name. The message is left out
+ * because it can quote a note or a credential, also from the copy that starts the stack.
+ */
+export function reportError(event: string, error: unknown, tags: Record<string, string> = {}) {
   const safe = new Error(event);
   safe.name = error instanceof Error ? error.constructor.name : 'UnknownError';
-  const location =
+  const frames =
     error instanceof Error
-      ? error.stack?.match(
-          /(?:src|dist[\\/]server[\\/]src)[\\/]server[\\/]([a-z-]+)\.(?:ts|js):(\d+):(\d+)/,
-        )
-      : null;
-  if (location)
-    safe.stack = `${safe.name}: ${event}\n    at ${location[1]}:${location[2]}:${location[3]}`;
-  Sentry.captureException(safe, { tags: { event, ...(requestId && { requestId }) } });
+      ? (error.stack ?? '')
+          .replace(error.message, '')
+          .split('\n')
+          .filter((line) => frame.test(line))
+      : [];
+  safe.stack = [`${safe.name}: ${event}`, ...frames].join('\n');
+  Sentry.captureException(safe, { tags: { event, ...tags } });
 }
 
 export async function flushErrors() {

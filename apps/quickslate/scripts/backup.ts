@@ -7,6 +7,7 @@ import { pathToFileURL } from 'node:url';
 import { applicationVersion, readConfig } from '../src/server/config.js';
 import type { Config } from '../src/server/config.js';
 import { createPool, locks } from '../src/server/db.js';
+import { flushErrors, initObservability, reportError } from '../src/server/observability.js';
 
 export class CommandError extends Error {
   constructor(
@@ -197,12 +198,16 @@ export async function backup(config: Config, progress = { step: 'prepare' }) {
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   process.umask(0o077);
   const config = readConfig();
+  initObservability(config.BUGSINK_DSN_BACKUP, config.NODE_ENV, await applicationVersion());
   const run = async () => {
     const progress = { step: 'prepare' };
     try {
       await backup(config, progress);
     } catch (error) {
-      console.error(JSON.stringify(backupFailure(progress.step, error)));
+      const failure = backupFailure(progress.step, error);
+      console.error(JSON.stringify(failure));
+      reportError(failure.event, error, { step: failure.step, code: String(failure.code) });
+      await flushErrors();
       if (!process.argv.includes('--schedule')) process.exitCode = 1;
     }
   };

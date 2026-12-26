@@ -1,8 +1,12 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
+import { sentryVitePlugin } from '@sentry/vite-plugin';
 import { VitePWA } from 'vite-plugin-pwa';
 
 import pkg from './package.json' with { type: 'json' };
+
+const { SENTRY_AUTH_TOKEN, SENTRY_PROJECT, VITE_BUGSINK_DSN } = process.env;
+const uploadsSourceMaps = Boolean(SENTRY_AUTH_TOKEN && SENTRY_PROJECT && VITE_BUGSINK_DSN);
 
 export default defineConfig(({ mode }) => ({
   define: { __APP_VERSION__: JSON.stringify(pkg.version) },
@@ -52,7 +56,23 @@ export default defineConfig(({ mode }) => ({
         cleanupOutdatedCaches: true,
       },
     }),
+    ...(uploadsSourceMaps && mode === 'production'
+      ? [
+          sentryVitePlugin({
+            url: new URL(VITE_BUGSINK_DSN ?? '').origin,
+            org: 'bugsinkhasnoorgs',
+            project: SENTRY_PROJECT,
+            authToken: SENTRY_AUTH_TOKEN,
+            telemetry: false,
+            release: { create: false, inject: false },
+            sourcemaps: { filesToDeleteAfterUpload: 'dist/client/**/*.map' },
+          }),
+        ]
+      : []),
   ],
-  build: { outDir: mode === 'demo' ? 'dist/demo' : 'dist/client' },
+  build: {
+    outDir: mode === 'demo' ? 'dist/demo' : 'dist/client',
+    sourcemap: uploadsSourceMaps && mode === 'production' ? 'hidden' : false,
+  },
   server: { port: 15555, strictPort: true, proxy: { '/api': 'http://127.0.0.1:3000' } },
 }));
