@@ -7,10 +7,11 @@ choosing a folder or tag first.
 
 ## Start with Docker
 
-You need Docker Engine with Compose. Run these commands from this directory:
+You need Docker Engine with Compose. Run these commands from the repository
+root:
 
 ```bash
-node scripts/setup.mjs
+node apps/quickslate/scripts/setup.mjs
 docker compose up -d --build
 ```
 

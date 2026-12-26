@@ -113,7 +113,7 @@ jobs:
       - run: docker compose up -d --build --wait
       - run: |
           set -a
-          . ./.env
+          . ../../.env
           set +a
           E2E_URL=http://localhost:15555 pnpm test:e2e
       - run: docker compose run --rm backup node dist/server/scripts/backup.js
@@ -154,4 +154,4 @@ jobs:
           --exclude-rule dockerfile.security.missing-user-entrypoint.missing-user-entrypoint
           --exclude-rule yaml.github-actions.security.workflow-run-target-code-checkout.workflow-run-target-code-checkout
           apps/quickslate/src apps/quickslate/scripts .github
-          apps/quickslate/Dockerfile apps/quickslate/compose.yml
+          apps/quickslate/Dockerfile docker-compose.yml

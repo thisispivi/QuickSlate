@@ -4,7 +4,8 @@ import { createPool, migrate } from './db.js';
 import { buildApp } from './app.js';
 import { flushErrors, initObservability, reportError } from './observability.js';
 
-if (existsSync('.env')) process.loadEnvFile('.env');
+const environmentFile = '../../.env';
+if (existsSync(environmentFile)) process.loadEnvFile(environmentFile);
 const config = readConfig();
 initObservability(config.BUGSINK_DSN, config.NODE_ENV, await applicationVersion());
 const db = createPool(config.DATABASE_URL);

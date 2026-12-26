@@ -147,8 +147,7 @@ You need Docker with Compose, and Node.js to run the setup script.
 1. Generate the settings file:
 
    ```bash
-   cd apps/quickslate
-   node scripts/setup.mjs
+   node apps/quickslate/scripts/setup.mjs
    ```
 
    The script writes `.env` with random database credentials and a
@@ -163,7 +162,7 @@ You need Docker with Compose, and Node.js to run the setup script.
 3. Open <http://localhost:15555> and create the first account with the
    `SETUP_TOKEN` from `.env`. Registration closes once that account exists.
 
-`apps/quickslate/.env.example` lists every setting.
+`.env.example` lists every setting.
 
 ### Development
 
@@ -218,7 +217,7 @@ backups are made and restored.
 ## Upgrading
 
 Pull the release you want, read its notes, then rebuild:
-`docker compose up -d --build` from `apps/quickslate/`. A release that starts
+`docker compose up -d --build` from the repository root. A release that starts
 with a **Breaking changes** section needs a step first:
 
 - **From 1.x to 2.0 or later:** PostgreSQL moves from 18 to 19, which cannot
@@ -228,6 +227,18 @@ with a **Breaking changes** section needs a step first:
 - **From 2.x to 3.0 or later:** with an HTTPS `APP_URL`, the app refuses to
   start until `TRUST_PROXY` is set to your proxy's address. See
   [Deployment](#deployment).
+- **From 4.x to 5.0 or later:** `docker-compose.yml`, `.env` and the default data
+  folders moved from `apps/quickslate/` to the repository root. Move your files
+  before you start the new version, or it starts with an empty database:
+
+  ```bash
+  cd apps/quickslate && docker compose down && cd ../..   # before git pull
+  git pull
+  sudo mv apps/quickslate/.env apps/quickslate/data apps/quickslate/backups .
+  docker compose up -d --build
+  ```
+
+  Skip `data` or `backups` if `.env` points them at absolute paths.
 - **From 3.x to 4.0 or later:** the Scratchpad is gone. A migration turns each
   Scratchpad with content into an Inbox note titled "Scratchpad", so nothing is
   lost.

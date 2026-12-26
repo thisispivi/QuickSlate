@@ -11,9 +11,9 @@ them.
 
 ## Repository layout
 
-- `apps/quickslate/` holds the application and its tooling. Run `pnpm` commands
-  from the repository root; run `docker compose` from `apps/quickslate/`, where
-  `compose.yml` and `.env` live.
+- `apps/quickslate/` holds the application and its tooling. Run `pnpm` and
+  `docker compose` from the repository root, where `docker-compose.yml` and
+  `.env` live.
 - `.claude/skills/` holds step-by-step workflows: `check` (definition of done)
   and `fix-vulnerabilities`.
 

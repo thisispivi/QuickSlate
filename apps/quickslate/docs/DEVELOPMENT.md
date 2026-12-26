@@ -7,7 +7,7 @@ the current typescript-eslint release does not yet support TypeScript 7.
 ```bash
 pnpm install --frozen-lockfile
 pnpm run setup
-docker compose -f compose.yml -f compose.test.yml up -d postgres
+docker compose -f docker-compose.yml -f docker-compose.test.yml up -d postgres
 ```
 
 The test override exposes PostgreSQL only on `127.0.0.1:15432`. Never use this
