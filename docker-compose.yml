@@ -2,7 +2,7 @@ name: quickslate
 services:
   app:
     build: &build
-      context: ../..
+      context: .
       dockerfile: apps/quickslate/Dockerfile
       args:
         VITE_BUGSINK_DSN: ${VITE_BUGSINK_DSN:-}

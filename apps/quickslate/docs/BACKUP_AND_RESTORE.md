@@ -1,5 +1,7 @@
 # Backup and restore
 
+Run the commands on this page from the repository root.
+
 Compose runs a backup scheduler using the same application image. It backs up on
 startup, then every 24 hours by default, and keeps archives for 14 days.
 `BACKUP_INTERVAL_HOURS` changes the interval and `BACKUP_RETENTION_DAYS` the

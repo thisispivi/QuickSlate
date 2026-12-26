@@ -6,9 +6,11 @@
 **/node_modules
 **/*.log
 apps/quickslate/dist
-apps/quickslate/.env
-apps/quickslate/.env.*.local
-apps/quickslate/.sentry-auth-token
+**/.env
+**/.env.*.local
+**/.sentry-auth-token
+data
+backups
 apps/quickslate/data
 apps/quickslate/backups
 apps/quickslate/test-results

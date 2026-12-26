@@ -48,7 +48,7 @@ updates:
         update-types: [version-update:semver-major]
 
   - package-ecosystem: docker-compose
-    directory: /apps/quickslate
+    directory: /
     schedule:
       interval: weekly
     cooldown:
