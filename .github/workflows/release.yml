@@ -81,6 +81,20 @@ jobs:
           gh release create "$tag" --target "$sha" --title "$tag" --generate-notes --notes-file notes.md
           echo "image=true" >> "$GITHUB_OUTPUT"
           echo "released=true" >> "$GITHUB_OUTPUT"
+      - name: Attach the install files from the release commit
+        if: steps.publish.outputs.image == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: v${{ steps.publish.outputs.version }}
+        run: |
+          git show HEAD:compose.ghcr.yml > "$RUNNER_TEMP/compose.yaml"
+          git show HEAD:.env.example > "$RUNNER_TEMP/env.example"
+          assets=$(gh release view "$TAG" --json assets --jq '.assets[].name')
+          for file in compose.yaml env.example; do
+            if ! grep -Fxq "$file" <<< "$assets"; then
+              gh release upload "$TAG" "$RUNNER_TEMP/$file"
+            fi
+          done
 
   # Upload and deploy run in separate jobs: deploy-pages looks the artifact up
   # by name, and in the job that uploaded it the artifact is not always listed yet.
