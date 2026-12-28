@@ -17,3 +17,7 @@ apps/quickslate/test-results
 apps/quickslate/playwright-report
 apps/quickslate/.verification
 apps/quickslate/coverage
+**/.env*
+**/.sentry-auth-token*
+**/*.pem
+**/*.key

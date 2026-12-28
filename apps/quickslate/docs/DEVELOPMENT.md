@@ -82,3 +82,6 @@ dashes, complete empty, loading, and error states, both themes, reduced motion,
 and mobile. The authoritative project rules remain in `AGENTS.md` and
 `CODING_GUIDELINES.md`. User requirements override skill defaults, including the
 ban on Ponytail source comments.
+
+For a registry install, follow the
+[GHCR guide](../../../README.md#install-from-ghcr).
