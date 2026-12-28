@@ -2235,12 +2235,18 @@ test('one main landmark, announced results and shortcut names that start with th
     .toBe(true);
   await showList(page);
   await page.locator('#note-search').fill(`nothing-matches-${Date.now()}`);
-  await expect(page.locator('.note-list-panel [role="status"]')).toHaveText('No results');
+  const announcement = page
+    .locator('.note-list-panel')
+    .getByRole('status')
+    .filter({ hasText: 'No results' });
+  await expect(announcement).toHaveText('No results');
   await page.keyboard.press('Control+k');
   await page.getByRole('combobox').fill('Settings');
   await expect(page.getByRole('dialog').getByRole('status')).toHaveText(/^\d+ results?$/);
   await page.keyboard.press('Escape');
   await expect(page.locator('dialog')).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('tooltip')).toHaveCount(0);
   const results = await new AxeBuilder({ page })
     .withRules([
       'skip-link',
