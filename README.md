@@ -333,7 +333,7 @@ For public HTTPS access, see [Deployment](#deployment) before starting the servi
 Back up your data and read the [release notes](https://github.com/thisispivi/QuickSlate/releases)
 before updating. Run `docker compose pull` then `docker compose up -d` in the
 same directory. Keep your settings and storage. To pin a version, set
-`IMAGE_TAG=v5.2.0` in `.env`. To roll back, select an earlier image tag and
+`IMAGE_TAG=v5.2.1` in `.env`. To roll back, select an earlier image tag and
 repeat both commands. Restore a compatible backup if the schema changed.
 
 ## Credits
