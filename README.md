@@ -131,6 +131,10 @@ model and sync design in detail.
 
 ## Getting Started
 
+**[Install QuickSlate from GHCR](#install-from-ghcr)** with Docker Compose.
+The [published image](https://github.com/thisispivi/QuickSlate/pkgs/container/quickslate)
+runs both the app and backup worker. The steps below build from source.
+
 ```bash
 git clone https://github.com/thisispivi/QuickSlate.git
 cd QuickSlate
