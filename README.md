@@ -243,6 +243,7 @@ with a **Breaking changes** section needs a step first:
   ```
 
   Skip `data` or `backups` if `.env` points them at absolute paths.
+
 - **From 3.x to 4.0 or later:** the Scratchpad is gone. A migration turns each
   Scratchpad with content into an Inbox note titled "Scratchpad", so nothing is
   lost.
@@ -305,6 +306,36 @@ on, and the `fix-vulnerabilities` skill triages them.
 └── pnpm-workspace.yaml     Workspace and supply-chain settings
 ```
 
+## Install from GHCR
+
+1. In a new directory, download the latest QuickSlate release files for
+   Docker Compose on Linux AMD64 or ARM64.
+
+   ```sh
+   base=https://github.com/thisispivi/QuickSlate/releases/latest/download
+   curl -fsSLo compose.yaml "$base/compose.yaml"
+   curl -fsSLo env.example "$base/env.example"
+   cp -n env.example .env
+   ```
+
+2. Run `openssl rand -hex 32` twice. Edit `.env` and use one value for
+   `POSTGRES_PASSWORD` and the other for `SETUP_TOKEN`. Set `APP_URL` to the
+   address you use in your browser, including the port.
+
+3. Run `docker compose up -d`. Open <http://localhost:15555> and enter
+   `SETUP_TOKEN` to create the first account. Keep the same folder for uploads,
+   PostgreSQL and backups.
+
+For public HTTPS access, see [Deployment](#deployment) before starting the service.
+
+### Update or roll back
+
+Back up your data and read the [release notes](https://github.com/thisispivi/QuickSlate/releases)
+before updating. Run `docker compose pull` then `docker compose up -d` in the
+same directory. Keep your settings and storage. To pin a version, set
+`IMAGE_TAG=v5.2.0` in `.env`. To roll back, select an earlier image tag and
+repeat both commands. Restore a compatible backup if the schema changed.
+
 ## Credits
 
 Made by [Andrea Piras (Pivi)](https://linktree.pivi.dev/) ·
@@ -324,46 +355,3 @@ Made by [Andrea Piras (Pivi)](https://linktree.pivi.dev/) ·
 ## License
 
 [MIT](./LICENSE)
-
-## Install from GHCR
-
-Use Docker Compose in an empty directory on AMD64 or ARM64. The image is
-`ghcr.io/thisispivi/quickslate:latest`. Download the deployment files
-from the same release. Review them before starting the services.
-
-```sh
-base=https://raw.githubusercontent.com/thisispivi/QuickSlate/v5.1.0
-
-curl -fsSLo compose.yaml "$base/compose.ghcr.yml"
-curl -fsSLo .env.example "$base/.env.example"
-cp -n .env.example .env
-```
-
-Generate separate values for `POSTGRES_PASSWORD` and `SETUP_TOKEN` with
-`openssl rand -hex 32`. Set `APP_URL` to the browser origin. Open the site and
-use the setup token to create the first account. Both app and backup use the
-same image. Browser Bugsink reporting requires the source build, while server
-and backup DSNs work at runtime.
-
-Run `docker compose pull` and `docker compose up -d`. Check
-`docker compose ps` and the logs. When switching from a checkout, use the
-same project directory, project name, settings and storage paths. Use
-`docker compose -f compose.ghcr.yml` there to select the registry stack.
-Keep the original Compose file for source builds.
-
-### Updates and rollback
-
-Use Arcane's digest checks on `latest` and open release notes from the
-GitHub source label. Review migrations and back up persistent data before
-upgrading. Compare the new release's deployment files with yours, then run
-`docker compose pull` and `docker compose up -d` again. Keep your .env and
-volumes. To pin a release set `IMAGE_TAG=v5.1.0` in `.env` or use
-`sha-<full commit SHA>`. To roll back, select the previous published tag,
-restore a compatible backup if migrations require it, and repeat both
-commands.
-
-After CI passes on main, Release publishes both architectures with the
-built-in token. Allow Actions to write packages and grant the repository
-write access to any pre-existing package. After the first push, set the
-GHCR package visibility to Public for anonymous pulls. Re-run the failed
-Release jobs for the original commit to retry a partial publication.
