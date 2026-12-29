@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import type { Cookie, Locator, Page, Route } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
-import { blankNote } from '../../src/shared/contracts';
+import { blankNote, saveResultSchema } from '../../src/shared/contracts';
 
 const username = process.env.E2E_USERNAME ?? 'verification';
 const password = process.env.E2E_PASSWORD ?? 'verification-password-only';
@@ -195,12 +195,87 @@ test('offline edits survive reload and sync after reconnect', async ({ page, con
   await expect(page.getByRole('textbox', { name: 'Markdown', exact: true })).toHaveValue(
     'Written without a connection',
   );
-  await context.setOffline(false);
-  await expect(page.locator('.sync-state')).toHaveText('Saved');
-  await page.reload();
-  await expect(page.getByRole('textbox', { name: 'Markdown', exact: true })).toHaveValue(
-    'Written without a connection',
+  const latest = 'Written without a connection and edited again';
+  const editor = page.getByRole('textbox', { name: 'Markdown', exact: true });
+  await editor.fill(latest);
+  const saved = page.waitForResponse(
+    (response) => response.request().method() === 'PUT' && response.url().includes('/api/notes/'),
   );
+  await context.setOffline(false);
+  expect(await (await saved).json()).toMatchObject({ note: { content: latest }, conflict: null });
+  await expect(page.locator('.sync-state')).toHaveText('Saved');
+  await expect(editor).toHaveValue(latest);
+  await page.reload();
+  await expect(editor).toHaveValue(latest);
+});
+
+test('two live tabs keep both edits after reconnect', async ({ page, context }) => {
+  await login(page);
+  await newMarkdownNote(page, `Two tabs ${Date.now()}`, 'Original');
+  const other = await context.newPage();
+  await other.goto(page.url());
+  const editor = (tab: Page) => tab.getByRole('textbox', { name: 'Markdown', exact: true });
+  await expect(editor(other)).toHaveValue('Original');
+  await context.setOffline(true);
+  await editor(page).fill('First tab');
+  await editor(other).fill('Second tab');
+  const saves = [page, other].map((tab) =>
+    tab.waitForResponse(
+      (response) => response.request().method() === 'PUT' && response.url().includes('/api/notes/'),
+    ),
+  );
+  await context.setOffline(false);
+  const results = await Promise.all(
+    saves.map(async (response) => saveResultSchema.parse(await (await response).json())),
+  );
+  const conflict = results.find((result) => result.conflict);
+  expect([conflict?.note.content, conflict?.conflict?.content].sort()).toEqual([
+    'First tab',
+    'Second tab',
+  ]);
+});
+
+test('static assets negotiate compression and revalidate the app shell', async ({ request }) => {
+  for (const path of ['/', '/share', '/sw.js', '/manifest.webmanifest', '/icon.svg']) {
+    const response = await request.head(path);
+    expect(response.status()).toBe(200);
+    expect(response.headers()['cache-control']).toBe('no-cache');
+  }
+  const html = await (await request.get('/')).text();
+  const script = html.match(/src="(\/assets\/index-[\w-]+\.js)"/)?.[1];
+  if (!script) throw new Error('Missing entry script');
+  for (const encoding of ['gzip', 'br', 'identity']) {
+    const response = await request.get(script, { headers: { 'accept-encoding': encoding } });
+    expect(response.status()).toBe(200);
+    const headers = response.headers();
+    expect(headers['content-type']).toContain('javascript');
+    expect(headers['content-encoding']).toBe(encoding === 'identity' ? undefined : encoding);
+    expect(headers.vary).toMatch(/accept-encoding/i);
+    expect(headers['cache-control']).toBe('public, max-age=31536000, immutable');
+  }
+  const missing = await request.get('/assets/missing.js');
+  expect(missing.status()).toBe(404);
+  expect(missing.headers()['content-type']).not.toContain('html');
+});
+
+test('failed lists and searches offer a retry', async ({ page }) => {
+  const pattern = /\/api\/notes\?/;
+  await page.route(pattern, (route) => route.fulfill({ status: 503, json: { error: 'server' } }));
+  await login(page);
+  await showList(page);
+  const list = page.locator('.note-list-panel');
+  const retry = list.getByRole('button', { name: 'Retry' });
+  await expect(retry).toBeVisible();
+  const failed = page.waitForResponse((response) =>
+    response.url().includes('q=absent-search-term'),
+  );
+  await list.getByRole('searchbox').fill('absent-search-term');
+  await failed;
+  await expect(retry).toBeVisible();
+  await expect(list.locator('.list-empty')).toHaveCount(0);
+  await page.unroute(pattern);
+  await retry.click();
+  await expect(list.locator('.list-empty')).toBeVisible();
 });
 
 test('images attached together share one Markdown paragraph and one row', async ({ page }) => {
@@ -1935,6 +2010,38 @@ test('tags nest in the sidebar and rename, colour and delete with undo', async (
   await expect(renamed.locator('.tag-dot.tag-colour-indigo')).toBeVisible();
 });
 
+test('oversized tag undo explains the limit before posting', async ({ page }) => {
+  await login(page);
+  const word = `oversize${Date.now()}`;
+  await newMarkdownNote(page, word, `#${word}`);
+  await page.reload();
+  await page.route('**/api/tags', (route) =>
+    route.fulfill({
+      json: {
+        name: word,
+        colour: null,
+        notes: Array.from({ length: 2 }, () => ({
+          id: crypto.randomUUID(),
+          version: 2,
+          tags: [word],
+          content: '漢'.repeat(1_600_000),
+        })),
+      },
+    }),
+  );
+  let posted = false;
+  await page.route('**/api/tags/restore', (route) => {
+    posted = true;
+    return route.abort();
+  });
+  await page.locator(`.tag-navigation [data-tag="${word}"]`).press('Delete');
+  await expect(
+    page.getByText('Tag deleted. Too much data to undo at once. Reapply the tag manually.'),
+  ).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Undo', exact: true })).toHaveCount(0);
+  expect(posted).toBe(false);
+});
+
 test('several tags filter the list as removable chips, with search and rows showing three tags', async ({
   page,
 }) => {
@@ -2210,7 +2317,16 @@ test('a link to a list opens the list, and Load more survives the background ref
   const rows = page.locator('.note-list-panel').getByRole('option');
   await expect(rows).toHaveCount(50);
   await expect(page.locator('.list-caption')).toContainText('55 notes');
+  await page.route(
+    /\/api\/notes\?.*offset=50/,
+    (route) => route.fulfill({ status: 503, json: { error: 'server' } }),
+    { times: 1 },
+  );
   await page.getByRole('button', { name: 'Load more', exact: true }).click();
+  const retry = page.locator('.note-list-panel').getByRole('button', { name: 'Retry' });
+  await expect(retry).toBeVisible();
+  await expect(rows).toHaveCount(50);
+  await retry.click();
   await expect(rows).toHaveCount(55);
   const refreshed = page.waitForResponse((response) => response.url().includes('/api/notes?'));
   await page.clock.fastForward(21_000);

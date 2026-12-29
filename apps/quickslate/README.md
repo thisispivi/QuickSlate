@@ -64,7 +64,7 @@ file publishes no PostgreSQL port.
 | `UPLOAD_PATH`            | Host attachment directory                                        | `./data/uploads`                          |
 | `BACKUP_PATH`            | Host backup directory, suitable for a NAS or separate disk       | `./backups`                               |
 | `MAX_UPLOAD_MB`          | Per-file upload and import limit, from 1 to 500                  | `25`                                      |
-| `BACKUP_INTERVAL_HOURS`  | Interval between backups                                         | `24`                                      |
+| `BACKUP_INTERVAL_HOURS`  | Hours between backups (1–596)                                    | `24`                                      |
 | `BACKUP_RETENTION_DAYS`  | Completed backup retention                                       | `14`                                      |
 | `BACKUP_AGE_RECIPIENT`   | Optional age public key that backups are encrypted to            | empty                                     |
 | `TRUST_PROXY`            | Comma-separated proxy IPs/CIDRs; required behind a proxy         | empty                                     |

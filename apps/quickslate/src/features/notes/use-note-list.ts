@@ -40,9 +40,12 @@ export function useNoteList({
   const [rows, setRows] = useState<NoteSummary[]>([]);
   const [next, setNext] = useState<number | null>(null);
   const [loading, setLoading] = useState(false);
+  const [failure, setFailure] = useState<'list' | 'more' | null>(null);
   const [refreshCount, setRefreshCount] = useState(0);
   const refresh = useCallback(() => setRefreshCount((value) => value + 1), []);
   const reset = useCallback(() => {
+    listed.current = '';
+    setFailure(null);
     loaded.current = 0;
     setRows([]);
     setNext(null);
@@ -55,9 +58,13 @@ export function useNoteList({
     const scope = { location, query, scoped, sort };
     const params = listParams(scope);
     const changed = listed.current !== String(params);
-    listed.current = String(params);
-    if (changed) setLoading(true);
-    const wanted = changed ? 0 : loaded.current;
+    if (changed) {
+      listed.current = '';
+      setLoading(true);
+      setFailure(null);
+      loaded.current = 0;
+    }
+    const wanted = loaded.current;
     const load = async () => {
       const notes: NoteSummary[] = [];
       let offset: number | null = 0;
@@ -76,6 +83,10 @@ export function useNoteList({
         void load()
           .then((result) => {
             if (!cancelled) {
+              listed.current = String(params);
+              setFailure((current) =>
+                current === 'more' && result.next !== null ? current : null,
+              );
               loaded.current = result.notes.length;
               setRows(result.notes);
               setNext(result.next);
@@ -83,6 +94,7 @@ export function useNoteList({
           })
           .catch(() => {
             if (!cancelled && changed) {
+              setFailure('list');
               setRows([]);
               setNext(null);
             }
@@ -109,15 +121,34 @@ export function useNoteList({
     return () => clearInterval(timer);
   }, [refresh]);
   const loadMore = async () => {
-    const result = await api(
-      `/notes?${listParams({ location, query, scoped, sort }, next ?? 0)}`,
-      listSchema,
-    );
-    setRows((previous) => {
-      loaded.current = previous.length + result.notes.length;
-      return [...previous, ...result.notes];
-    });
-    setNext(result.next);
+    if (next === null || loading) return;
+    const scope = listed.current;
+    setLoading(true);
+    setFailure(null);
+    try {
+      const result = await api(
+        `/notes?${listParams({ location, query, scoped, sort }, next)}`,
+        listSchema,
+      );
+      if (scope !== listed.current) return;
+      loaded.current = rows.length + result.notes.length;
+      setRows([...rows, ...result.notes]);
+      setNext(result.next);
+    } catch {
+      if (scope === listed.current) setFailure('more');
+    } finally {
+      if (scope === listed.current) setLoading(false);
+    }
   };
-  return { rows, next, loading, refreshCount, refresh, reset, loadMore };
+  const retry = failure === 'more' ? loadMore : refresh;
+  return {
+    rows,
+    next,
+    loading,
+    retry: failure ? retry : null,
+    refreshCount,
+    refresh,
+    reset,
+    loadMore,
+  };
 }

@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 
+const maxBackupHours = 596;
 const environmentSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   DATABASE_URL: z.url(),
@@ -12,7 +13,7 @@ const environmentSchema = z.object({
   BACKUP_DIR: z.string().default('./backups'),
   BACKUP_WORK_DIR: z.string().default('./data/backup-work'),
   MAX_UPLOAD_MB: z.coerce.number().int().min(1).max(500).default(25),
-  BACKUP_INTERVAL_HOURS: z.coerce.number().int().min(1).default(24),
+  BACKUP_INTERVAL_HOURS: z.coerce.number().int().min(1).max(maxBackupHours).default(24),
   BACKUP_RETENTION_DAYS: z.coerce.number().int().min(1).default(14),
   TRUST_PROXY: z.string().trim().default(''),
   BUGSINK_DSN: z.union([z.literal(''), z.url()]).default(''),
@@ -43,9 +44,12 @@ export type Config = ReturnType<typeof readConfig>;
 export function readConfig(environment = process.env) {
   const parsed = environmentSchema.safeParse(environment);
   if (!parsed.success) {
-    throw new Error(
-      `Invalid configuration: ${parsed.error.issues.map((issue) => issue.path.join('.')).join(', ')}`,
+    const fields = parsed.error.issues.map((issue) =>
+      issue.path[0] === 'BACKUP_INTERVAL_HOURS'
+        ? `BACKUP_INTERVAL_HOURS (1–${maxBackupHours} whole hours)`
+        : issue.path.join('.'),
     );
+    throw new Error(`Invalid configuration: ${fields.join(', ')}`);
   }
   const config = parsed.data;
   const url = new URL(config.APP_URL);

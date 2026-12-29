@@ -1,5 +1,16 @@
 # Engineering notes
 
+## Release checks
+
+CI keeps a separate run for each main commit. Release checks for changes since
+an existing version tag and fails if shipping files changed. Documentation,
+tests and workflow changes can keep their version.
+
+Image builds verify the runtime against `.node-version`. Release rebuilds the
+runtime stage to fetch Alpine package updates while retaining the build cache.
+Image scanning is deferred until a scanner, update policy and triage process are
+agreed. Refreshing packages cannot detect vulnerabilities without fixes.
+
 ## Deliberate boundaries
 
 This is a single local-account workspace, with account-scoped storage for

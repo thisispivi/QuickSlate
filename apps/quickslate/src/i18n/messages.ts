@@ -330,6 +330,8 @@ export const en = {
   closeSplit: 'Close side note',
   openToSide: 'Open to the side',
   dropToSide: 'Drop here to open to the side',
+  undoTagTooLarge: 'Tag deleted. Too much data to undo at once. Reapply the tag manually.',
+  listFailed: 'Couldn’t load notes.',
   loadMore: 'Load more',
   retry: 'Retry',
   loading: 'Loading…',
@@ -706,6 +708,9 @@ export const it: Record<MessageKey, string> = {
   closeSplit: 'Chiudi la nota affiancata',
   openToSide: 'Apri di fianco',
   dropToSide: 'Rilascia qui per aprire di fianco',
+  undoTagTooLarge:
+    'Tag eliminato. Troppi dati per annullare la modifica. Riapplica il tag manualmente.',
+  listFailed: 'Impossibile caricare le note.',
   loadMore: 'Carica altre',
   retry: 'Riprova',
   loading: 'Caricamento…',

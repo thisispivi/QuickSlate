@@ -1,10 +1,9 @@
-FROM node:24-alpine@sha256:0b019592717d952c939500c73f855a8441f7b6d0b9ad4b4cdcaf086c7de477c4 AS build
+FROM node:26-alpine@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33 AS build
 # Build from the repository root: the lockfile and pnpm-workspace.yaml live there.
 WORKDIR /app
-RUN corepack enable
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY apps/quickslate/package.json apps/quickslate/
-RUN corepack install && pnpm install --frozen-lockfile --filter quickslate
+RUN npm install --global "$(node -p "require('./package.json').packageManager")" && pnpm install --frozen-lockfile --filter quickslate
 COPY apps/quickslate apps/quickslate
 WORKDIR /app/apps/quickslate
 ARG VITE_BUGSINK_DSN=
@@ -17,6 +16,8 @@ RUN --mount=type=secret,id=sentry_auth_token,required=false \
 FROM postgres:19-alpine@sha256:5486f5ec5895b1865a92723024e364ed90d09f3def5380251a0523df50608baa AS runtime
 RUN apk upgrade --no-cache && apk add --no-cache nodejs tar su-exec age && rm /usr/local/bin/gosu && addgroup -g 10001 quickslate && adduser -D -u 10001 -G quickslate quickslate
 WORKDIR /app/apps/quickslate
+COPY .node-version ./
+RUN test "$(node -p 'process.versions.node.split(".")[0]')" = "$(cat .node-version)"
 COPY --from=build --chown=quickslate:quickslate /app/node_modules /app/node_modules
 COPY --from=build --chown=quickslate:quickslate /app/apps/quickslate/node_modules ./node_modules
 COPY --from=build --chown=quickslate:quickslate /app/apps/quickslate/dist ./dist

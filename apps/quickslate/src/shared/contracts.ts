@@ -9,7 +9,10 @@ export const limits = {
   username: 100,
   excerpt: 220,
   content: 2_000_000,
+  tagRestoreNotes: 10_000,
 } as const;
+
+export const jsonBodyLimit = limits.content * 4 + 1_048_576;
 
 export const uuid = z.uuid();
 const timestamp = z.iso.datetime();

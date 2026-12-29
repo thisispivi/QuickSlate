@@ -6,6 +6,11 @@ for accounts, sessions, notes, folders, tags, revisions, and attachment
 metadata. The database is accessible only on the Compose network. SQL migrations
 run under a database advisory lock before HTTP startup.
 
+The Node 26 build writes gzip and Brotli copies of JavaScript, CSS and SVG.
+Fastify negotiates these for static files only. Fingerprinted assets are
+immutable for one year. Other files and navigation responses revalidate, and
+missing assets return 404.
+
 The separate GitHub Pages demo build uses the same browser client and a service
 worker implementing the workspace REST contract with IndexedDB. Fictional seed
 data, mutations and attachment blobs stay in each browser. Server account and
@@ -90,10 +95,13 @@ deleted on another device is sent again into the Inbox. Cached records are read
 one at a time: an unreadable cached note is dropped and fetched again, and an
 unreadable draft stays in storage, out of the queue, with a warning. JSON
 requests time out after 15 seconds; uploads and imports have no fixed timeout.
-Web Locks serialise synchronisation across tabs, and server versions are the
-last check between devices. A new note (Alt N, `+`, the capture button) is the
-only capture path. It stays in memory, unsaved, until its first edit, so closing
-an empty new note leaves nothing behind; anything typed is saved as usual.
+Web Locks reserve each tab's draft keys until the workspace closes. A new
+workspace takes over abandoned keys and continues the displayed draft on the
+next edit. Without Web Locks a reload reuses the tab ID in session storage. Web
+Locks serialise synchronisation across tabs, and server versions are the last
+check between devices. A new note (Alt N, `+`, the capture button) is the only
+capture path. It stays in memory, unsaved, until its first edit, so closing an
+empty new note leaves nothing behind; anything typed is saved as usual.
 Migration `002-remove-scratchpad.sql` turned each former Scratchpad with
 content, tags or history into an Inbox note titled "Scratchpad" with its
 revisions, deleted empty ones and dropped `notes.kind`. A queued edit to a
@@ -116,13 +124,14 @@ authorised routes. A file can be deleted permanently once no note's current text
 refers to it. Only PNG, JPEG, GIF, WebP, and AVIF render inline; every other
 file, including SVG, downloads as an attachment.
 
-Backups take an exclusive advisory lock while mutation transactions take its
-shared counterpart. The backup holds it for the database dump and the uploads
-copy only, which keeps them consistent; compression, encryption and retention
-run unlocked in a working folder outside the backup directory. A compressed
-archive, manifest, and checksum are completed before retention runs. The backup
-directory is a host bind mount. Restore verifies integrity and requires an
-explicit destructive confirmation; it is run with the app stopped.
+The backup interval accepts 1–596 whole hours to avoid timer overflow. Backups
+take an exclusive advisory lock while mutation transactions take its shared
+counterpart. The backup holds it for the database dump and the uploads copy
+only, which keeps them consistent; compression, encryption and retention run
+unlocked in a working folder outside the backup directory. A compressed archive,
+manifest, and checksum are completed before retention runs. The backup directory
+is a host bind mount. Restore verifies integrity and requires an explicit
+destructive confirmation; it is run with the app stopped.
 
 Optional Bugsink DSNs enable error reporting through the Sentry-compatible SDK,
 one project each for the server (`BUGSINK_DSN`), the backup worker
@@ -218,7 +227,8 @@ characters of the content without leading `#`, `>`, `*`, `-` and whitespace,
 compared case-insensitively, then the note id; accented names can still differ
 slightly between the database collation and the browser. The list header shows
 the number of loaded notes, the folder's total when a folder has more to load,
-and "50+ notes" elsewhere while more pages exist. The 20-second background
+and "50+ notes" elsewhere while more pages exist. Failed list, search and
+pagination requests offer Retry alongside local notes. The 20-second background
 refresh reloads as many rows as are loaded, so "Load more" results stay. A link
 or reload that names a view, folder or tag shows that list; only a bare address
 reopens the last note.
@@ -257,8 +267,10 @@ with their parent. Deleting removes only that tag and keeps its word in the
 text. The delete response carries each changed note's previous tags, content and
 new version, and the toast's Undo sends it to `/api/tags/restore`, which
 restores only notes whose version still matches, so a later edit is never
-overwritten. The client flushes pending drafts before a tag change and refreshes
-the notes it reports. "Edit tag…" in a tag's menu opens a dialog
+overwritten. Restores accept the same content length as saves. If the combined
+request exceeds the body or note count limit, Undo explains how to reapply the
+tag. The client flushes pending drafts before a tag change and refreshes the
+notes it reports. "Edit tag…" in a tag's menu opens a dialog
 (`src/features/notes/tag-dialog.tsx`) with its note count, its name, a colour
 swatch radio group and Delete; saving renames first, which merges into an
 existing tag of that name, then sets the colour. Colours are a fixed set of

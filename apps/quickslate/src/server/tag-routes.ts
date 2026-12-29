@@ -90,10 +90,10 @@ export function tagRoutes(app: FastifyInstance, db: Database) {
               id: uuid,
               version: z.number().int().positive(),
               tags: z.array(tagName).max(limits.tags),
-              content: z.string().max(1_000_000),
+              content: z.string().max(limits.content),
             }),
           )
-          .max(10_000),
+          .max(limits.tagRestoreNotes),
       })
       .parse(request.body);
     return transaction(db, async (client) => {
