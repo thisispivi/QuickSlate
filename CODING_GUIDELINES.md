@@ -28,7 +28,8 @@ rewrites and conflicts always keep one. Trash has no expiration.
 
 Local edits must be durable before sending network requests. A failed request
 must leave the draft queued. A response for an older draft must never erase
-newer typing. Changing editor mode must not discard unsupported Markdown.
+newer typing. Continue a recovered draft after reload and keep live tabs'
+edits independent. Changing editor mode must not discard unsupported Markdown.
 Permanent deletion of notes and folders is restricted to Trash; the only other
 permanent deletion is an attachment no note still uses. Both require explicit
 confirmation.
@@ -51,6 +52,7 @@ and explicit download headers. No external assets or telemetry; optional Bugsink
 error reporting is the only outbound integration. Log structured operational
 events, never passwords, tokens, cookies, note bodies, or raw request payloads.
 User errors should explain recovery without exposing implementation details.
+When a list fails to load, offer a retry and keep locally available rows visible.
 
 ## Comments and documentation
 

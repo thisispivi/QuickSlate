@@ -49,6 +49,8 @@ port. Examples:
 
 ```caddyfile
 notes.example.com {
+    @static path /assets/* /icon.svg /sw.js
+    encode @static zstd gzip
     reverse_proxy 127.0.0.1:15555
 }
 ```
@@ -58,6 +60,13 @@ server {
     listen 443 ssl;
     server_name notes.example.com;
     client_max_body_size 26m;
+    location /assets/ {
+        gzip on;
+        gzip_vary on;
+        gzip_types application/javascript text/javascript text/css image/svg+xml;
+        proxy_pass http://127.0.0.1:15555;
+        proxy_set_header Host $host;
+    }
     location / {
         proxy_pass http://127.0.0.1:15555;
         proxy_set_header Host $host;

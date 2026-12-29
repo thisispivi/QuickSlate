@@ -1,14 +1,14 @@
 {
   "name": "quickslate",
-  "version": "5.2.1",
+  "version": "6.0.0",
   "private": true,
   "type": "module",
   "engines": {
-    "node": ">=24"
+    "node": ">=26"
   },
   "scripts": {
     "dev": "concurrently -k \"tsx watch src/server/main.ts\" \"vite --host 0.0.0.0\"",
-    "build": "vite build && tsc -p tsconfig.server.json",
+    "build": "vite build && node scripts/compress.mjs && tsc -p tsconfig.server.json",
     "start": "node dist/server/src/server/main.js",
     "typecheck": "tsc --noEmit",
     "lint": "eslint . && prettier --check . && knip",

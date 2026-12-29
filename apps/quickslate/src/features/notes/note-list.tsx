@@ -32,6 +32,7 @@ import type { NoteLocation, View } from './note-location';
 import { ContextMenu } from '../../components/context-menu';
 import type { MenuItem } from '../../components/context-menu';
 import { TrashedFolders } from './trashed-folders';
+import { LoadError } from '../../components/load-error';
 import { ResultStatus } from '../../components/result-status';
 
 export function NoteList({
@@ -51,6 +52,7 @@ export function NoteList({
   loading,
   more,
   onMore,
+  onRetry,
   selected,
   onSelect,
   onSelectAll,
@@ -87,6 +89,7 @@ export function NoteList({
   loading: boolean;
   more: boolean;
   onMore: () => void;
+  onRetry: (() => void) | null;
   selected: Set<string>;
   onSelect: (id: string) => void;
   onSelectAll: (ids: string[]) => void;
@@ -322,19 +325,21 @@ export function NoteList({
           )}
         </div>
       )}
-      <ResultStatus query={loading ? '' : query} count={notes.length} />
+      <ResultStatus query={loading || onRetry ? '' : query} count={notes.length} />
       <div className="list-caption">
         <span>
-          {selected.size
-            ? t('selected', { count: selected.size })
-            : more && !(trail.length && !query)
-              ? t('notesMore', { count: notes.length })
-              : t('notes_other', {
-                  count:
-                    more && trail.length
-                      ? Math.max(noteCounts[trail[trail.length - 1]?.id ?? ''] ?? 0, notes.length)
-                      : notes.length,
-                })}
+          {onRetry && !notes.length
+            ? null
+            : selected.size
+              ? t('selected', { count: selected.size })
+              : more && !(trail.length && !query)
+                ? t('notesMore', { count: notes.length })
+                : t('notes_other', {
+                    count:
+                      more && trail.length
+                        ? Math.max(noteCounts[trail[trail.length - 1]?.id ?? ''] ?? 0, notes.length)
+                        : notes.length,
+                  })}
         </span>
         <span className="list-tools">
           <button
@@ -449,6 +454,7 @@ export function NoteList({
           </div>
         </div>
       )}
+      {onRetry && !offline && <LoadError message={t('listFailed')} onRetry={onRetry} />}
       {offline && <p className="list-offline">{t('localSearch')}</p>}
       <div className={`note-list layout-${layout}`} aria-busy={loading}>
         {view === 'trash' && <TrashedFolders folders={folders} onRestore={onRestoreFolder} />}
@@ -567,6 +573,7 @@ export function NoteList({
           ))}
         </div>
         {!loading &&
+          !onRetry &&
           !notes.length &&
           !(view === 'trash' && folders.some((folder) => folder.deletedAt)) && (
             <div className="list-empty">
@@ -615,7 +622,7 @@ export function NoteList({
             ))}
           </div>
         )}
-        {more && (
+        {more && !onRetry && (
           <button className="load-more" onClick={onMore} disabled={loading} aria-busy={loading}>
             {loading && <span className="spinner" aria-hidden />}
             {t('loadMore')}

@@ -188,7 +188,7 @@ function Workspace({
     ? data.folders.find((folder) => folder.id === location.folder)?.name
     : undefined;
   const scoped = Boolean(scopeName) && scopedTo === locationKey;
-  const { rows, next, loading, refreshCount, refresh, reset, loadMore } = useNoteList({
+  const { rows, next, loading, retry, refreshCount, refresh, reset, loadMore } = useNoteList({
     ready,
     location,
     query,
@@ -470,7 +470,8 @@ function Workspace({
           onMenu={() => setMobileNav(true)}
           loading={loading}
           more={next !== null}
-          onMore={() => void loadMore().catch(fail)}
+          onMore={() => void loadMore()}
+          onRetry={retry ? () => void retry() : null}
           selected={selected}
           onSelectAll={(ids) => setSelected(new Set(ids))}
           onSelect={actions.toggle}

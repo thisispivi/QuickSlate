@@ -9,6 +9,7 @@ export const limits = {
   username: 100,
   excerpt: 220,
   content: 2_000_000,
+  tagRestoreNotes: 10_000,
 } as const;
 
 export const uuid = z.uuid();

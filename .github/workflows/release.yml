@@ -64,6 +64,12 @@ jobs:
             if [[ "$(git rev-list -1 "$tag")" == "$sha" ]]; then
               gh release view "$tag" --json isDraft,isPrerelease --jq '(.isDraft or .isPrerelease) | not' | grep -qx true
               echo "image=true" >> "$GITHUB_OUTPUT"
+            else
+              changed=$(git diff --no-renames --name-only "$tag" "$sha")
+              if grep -qvE '(\.md$|^docs/|^\.github/|^\.claude/|^\.agents/|^LICENSE$|^apps/quickslate/tests/|^apps/quickslate/(playwright(\.demo)?|vitest)\.config\.ts$)' <<< "$changed" && [[ -n "$changed" ]]; then
+                echo "::error file=$VERSION_FILE::$tag already points to another commit. Bump the version to release the changed code."
+                exit 1
+              fi
             fi
             exit 0
           fi
@@ -113,7 +119,7 @@ jobs:
           persist-credentials: false
       - uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
         with:
-          runtime: node@26.14.0
+          runtime: node@26.15.1
           cache: true
           cache-dependency-path: pnpm-lock.yaml
           package-json-file: package.json
@@ -185,6 +191,7 @@ jobs:
           platforms: linux/amd64,linux/arm64
           push: true
           tags: ${{ steps.registry.outputs.image }}:sha-${{ env.SHA }}
+          no-cache-filters: runtime
           cache-from: type=gha
           cache-to: type=gha,mode=min,ignore-error=true
           labels: |

@@ -1351,6 +1351,9 @@
   .bulk-action:hover {
     color: var(--text);
   }
+  .note-list-panel > .load-error {
+    padding: 8px 22px;
+  }
   .list-offline {
     font-size: var(--text-xs);
     color: var(--muted);

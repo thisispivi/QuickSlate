@@ -170,8 +170,8 @@ You need Docker with Compose, and Node.js to run the setup script.
 
 ### Development
 
-You need Node.js 24 (the version in `.node-version`) and the pnpm version pinned
-in `package.json` under `packageManager`; `corepack enable` installs it. The
+You need Node.js 26 (the version in `.node-version`) and the pnpm version pinned
+in `package.json` under `packageManager`. The
 [development guide](./apps/quickslate/docs/DEVELOPMENT.md) covers the local
 database and environment.
 
@@ -219,6 +219,10 @@ publicly, and the
 backups are made and restored.
 
 ## Upgrading
+
+Before upgrading to 6.0.0, check `BACKUP_INTERVAL_HOURS`. If it exceeds 596,
+reduce it to a whole number from 1 to 596 or the app and backup worker will
+refuse to start. The default remains 24.
 
 Pull the release you want, read its notes, then rebuild:
 `docker compose up -d --build` from the repository root. A release that starts

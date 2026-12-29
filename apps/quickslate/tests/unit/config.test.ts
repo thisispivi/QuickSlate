@@ -15,6 +15,17 @@ describe('configuration', () => {
     expect(() => readConfig({})).toThrow('Invalid configuration');
     expect(preferencesSchema.parse({}).theme).toBe('system');
   });
+  it('rejects backup intervals that overflow the timer', () => {
+    const config = (hours: string) =>
+      readConfig({
+        DATABASE_URL: 'postgres://localhost/db',
+        APP_URL: 'http://localhost',
+        SETUP_TOKEN: 'x'.repeat(30),
+        BACKUP_INTERVAL_HOURS: hours,
+      });
+    expect(config('596').BACKUP_INTERVAL_HOURS).toBe(596);
+    expect(() => config('597')).toThrow('BACKUP_INTERVAL_HOURS');
+  });
   it('accepts only an age recipient for backup encryption', () => {
     const base = {
       DATABASE_URL: 'postgres://user:pass@localhost/db',

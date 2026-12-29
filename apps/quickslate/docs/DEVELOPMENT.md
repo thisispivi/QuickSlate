@@ -1,6 +1,6 @@
 # Development
 
-Use Node 24 and pnpm 12.21.0. The committed lockfile provides reproducible
+Use Node 26 and pnpm 12.30.1. The committed lockfile provides reproducible
 dependency installation. The app uses a compatible TypeScript 6 release because
 the current typescript-eslint release does not yet support TypeScript 7.
 

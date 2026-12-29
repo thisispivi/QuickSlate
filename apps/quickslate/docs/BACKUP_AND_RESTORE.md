@@ -3,8 +3,9 @@
 Run the commands on this page from the repository root.
 
 Compose runs a backup scheduler using the same application image. It backs up on
-startup, then every 24 hours by default, and keeps archives for 14 days.
-`BACKUP_INTERVAL_HOURS` changes the interval and `BACKUP_RETENTION_DAYS` the
+startup, then every 24 hours by default, and keeps archives for 14 days. Set
+`BACKUP_INTERVAL_HOURS` to a whole number from 1 to 596. Larger values overflow
+the scheduler timer and prevent startup. `BACKUP_RETENTION_DAYS` controls
 retention. Retention never touches Trash.
 
 The snapshot is assembled in `BACKUP_WORK_PATH` (default `./data/backup-work`),

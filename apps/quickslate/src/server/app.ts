@@ -159,10 +159,18 @@ export async function buildApp(
     };
   });
   if (serveStatic) {
-    await app.register(fastifyStatic, { root: resolve('dist/client'), maxAge: '1h' });
+    await app.register(fastifyStatic, {
+      root: resolve('dist/client'),
+      preCompressed: true,
+      cacheControl: false,
+      setHeaders(reply, path) {
+        const hashed = /[/\\]assets[/\\][^/\\]+-[\w-]{8}\.\w+(?:\.(?:br|gz))?$/.test(path);
+        reply.header('Cache-Control', hashed ? 'public, max-age=31536000, immutable' : 'no-cache');
+      },
+    });
     app.setNotFoundHandler((request, reply) => {
-      if (request.url.startsWith('/api/')) return reply.code(404).send({ error: 'notFound' });
-      reply.header('Cache-Control', 'no-cache');
+      if (request.url.startsWith('/api/') || request.url.startsWith('/assets/'))
+        return reply.code(404).send({ error: 'notFound' });
       return reply.sendFile('index.html');
     });
   }

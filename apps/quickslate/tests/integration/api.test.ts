@@ -736,6 +736,33 @@ describe.skipIf(!databaseUrl)('real PostgreSQL API', () => {
     ).toBe(400);
   });
 
+  it('undoes tag deletion on a maximum-length note', async () => {
+    const id = randomUUID();
+    const content = '#longundo '.padEnd(limits.content);
+    await db.query(
+      "INSERT INTO notes(id,user_id,content,tags) SELECT $1,id,$2,'{longundo}' FROM users WHERE username='tester'",
+      [id, content],
+    );
+    const removed = await app.inject({
+      method: 'DELETE',
+      url: '/api/tags',
+      headers: headers(),
+      payload: { name: 'longundo' },
+    });
+    expect(removed.statusCode).toBe(200);
+    const restored = await app.inject({
+      method: 'POST',
+      url: '/api/tags/restore',
+      headers: headers(),
+      payload: removed.json<object>(),
+    });
+    expect(restored.statusCode).toBe(200);
+    expect(restored.json()).toEqual({ ids: [id] });
+    expect(
+      (await db.query('SELECT content=$2 AS restored FROM notes WHERE id=$1', [id, content])).rows,
+    ).toEqual([{ restored: true }]);
+  });
+
   it('renames, colours, deletes and restores a tag across notes', async () => {
     const userId = "(SELECT id FROM users WHERE username='tester')";
     const word = `t${randomUUID().slice(0, 8)}`;

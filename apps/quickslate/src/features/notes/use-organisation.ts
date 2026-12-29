@@ -4,6 +4,7 @@ import type { z } from 'zod';
 import {
   bootstrapSchema,
   folderSchema,
+  limits,
   listSchema,
   idsSchema,
   treeBatch,
@@ -13,7 +14,7 @@ import {
 import type { Folder, Preferences, TagColour } from '../../shared/contracts';
 import { hasTag } from '../../shared/inline-tags';
 import { errorKey, useI18n } from '../../i18n/context';
-import { api, okSchema } from '../sync/api';
+import { api, ApiError, okSchema } from '../sync/api';
 import type { DraftStore } from '../sync/draft-store';
 import type { Notify } from '../../components/toast';
 import type { NoteLocation } from './note-location';
@@ -168,12 +169,20 @@ export function useOrganisation({
       if (location.tags?.includes(name))
         setLocation({ ...location, tags: location.tags.filter((tag) => tag !== name) });
       notify(t('tagDeleted', { name }), () => {
+        if (removed.notes.length > limits.tagRestoreNotes) {
+          notify(t('undoTagTooLarge'), undefined, 'error');
+          return;
+        }
         void api('/tags/restore', idsSchema, {
           method: 'POST',
           body: JSON.stringify(removed),
         })
           .then((result) => afterTagChange(result.ids))
-          .catch(fail);
+          .catch((error: unknown) => {
+            if (error instanceof ApiError && error.status === 413)
+              notify(t('undoTagTooLarge'), undefined, 'error');
+            else fail(error);
+          });
       });
     })().catch(fail);
   };

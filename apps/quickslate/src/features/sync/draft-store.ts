@@ -118,7 +118,28 @@ export function createDraftStore(userId: string) {
       void database.then((db) => db.close());
     },
   });
-  const tabId = crypto.randomUUID();
+  const tabKey = name + '-tab';
+  const navigation = performance.getEntriesByType('navigation')[0];
+  const reload = navigation instanceof PerformanceNavigationTiming && navigation.type === 'reload';
+  const previous = !navigator.locks && reload ? sessionStorage.getItem(tabKey) : null;
+  const tabId = previous ?? crypto.randomUUID();
+  if (!navigator.locks) sessionStorage.setItem(tabKey, tabId);
+  const lifetime = new AbortController();
+
+  function claim(owner: string) {
+    return new Promise<boolean>((resolve, reject) => {
+      void navigator.locks
+        .request(`${name}-drafts-${owner}`, { ifAvailable: true }, (lock) => {
+          resolve(Boolean(lock));
+          if (!lock || lifetime.signal.aborted) return;
+          return new Promise<void>((release) => {
+            lifetime.signal.addEventListener('abort', () => release(), { once: true });
+          });
+        })
+        .catch(reject);
+    });
+  }
+
   const prefix = `quickslate-journal:${userId}:`;
   const listeners = new Set<() => void>();
   const drafts = new Map<string, Draft>();
@@ -172,6 +193,7 @@ export function createDraftStore(userId: string) {
   }
 
   async function initialise() {
+    if (navigator.locks) await claim(tabId);
     const db = await database;
     await db.delete('metadata', IDBKeyRange.bound('list:', 'list:\uffff'));
     const keys = await db.getAllKeys('notes');
@@ -195,15 +217,27 @@ export function createDraftStore(userId: string) {
         if (!drafts.has(key.slice(prefix.length))) unreadable += 1;
       }
     }
+    const owners = new Map<string, boolean>([[tabId, true]]);
+    if (navigator.locks)
+      for (const key of drafts.keys()) {
+        const owner = key.split(':')[0] ?? '';
+        if (!owners.has(owner)) owners.set(owner, await claim(owner));
+        if (!owners.get(owner)) drafts.delete(key);
+      }
     snapshot = { ...snapshot, unreadable };
-    for (const draft of drafts.values()) notes.set(draft.note.id, draft.note);
+    const recovered = [...drafts.values()].sort((a, b) =>
+      a.note.updatedAt.localeCompare(b.note.updatedAt),
+    );
+    for (const draft of recovered) notes.set(draft.note.id, draft.note);
     publish(notes, navigator.onLine ? (drafts.size ? 'saving' : 'saved') : 'offline');
     void sync();
   }
 
   function edit(note: Note, fields: Partial<NoteFields>, options: { checkpoint?: boolean } = {}) {
-    const ownKey = `${tabId}:${note.id}`;
-    const own = drafts.get(ownKey);
+    const own = navigator.locks
+      ? [...drafts.values()].find((draft) => draft.note === snapshot.notes.get(note.id))
+      : drafts.get(`${tabId}:${note.id}`);
+    const ownKey = own?.key ?? `${tabId}:${note.id}`;
     const next = applyEdit(snapshot.notes, note, fields);
     const draft: Draft = {
       key: ownKey,
@@ -247,7 +281,14 @@ export function createDraftStore(userId: string) {
         const db = await database;
         const persisted = await db.get('drafts', key);
         const recovery = localStorage.getItem(prefix + key);
-        if (!persisted && !recovery) {
+        const foreign = !navigator.locks && !key.startsWith(tabId + ':');
+        if (
+          (!persisted && !recovery) ||
+          (foreign &&
+            (recovery
+              ? draftSchema.safeParse(JSON.parse(recovery)).data?.mutationId
+              : persisted?.mutationId) !== queued.mutationId)
+        ) {
           drafts.delete(key);
           continue;
         }
@@ -280,10 +321,22 @@ export function createDraftStore(userId: string) {
         }
         rejected.delete(sent.note.id);
         const current = drafts.get(key) ?? sent;
+        if (
+          foreign &&
+          (localStorage.getItem(prefix + key) !== recovery ||
+            (await db.get('drafts', key))?.mutationId !== persisted?.mutationId)
+        ) {
+          drafts.delete(key);
+          continue;
+        }
         const acknowledged = acknowledgeDraft(current, sent, result);
         const notes = new Map(snapshot.notes);
         notes.set(result.note.id, result.note);
         notes.set(acknowledged.note.id, acknowledged.note);
+        for (const pending of drafts.values()) {
+          if (pending.key !== key && pending.note === snapshot.notes.get(sent.note.id))
+            notes.set(sent.note.id, pending.note);
+        }
         if (result.conflict) snapshot = { ...snapshot, conflicts: snapshot.conflicts + 1 };
         drafts.delete(key);
         if (acknowledged.draft) {
@@ -292,13 +345,16 @@ export function createDraftStore(userId: string) {
         } else {
           localStorage.removeItem(prefix + key);
           void queuePersistence(async () => {
-            await db.delete('drafts', key);
+            const tx = db.transaction('drafts', 'readwrite');
+            const saved = await tx.store.get(key);
+            if (!foreign || saved?.mutationId === persisted?.mutationId) await tx.store.delete(key);
+            await tx.done;
           });
         }
         publish(notes, drafts.size ? 'saving' : 'saved');
         await queuePersistence(async () => {
-          await db.put('notes', result.note);
-          await db.put('notes', acknowledged.note);
+          await db.put('notes', notes.get(result.note.id) ?? result.note);
+          if (acknowledged.note.id !== result.note.id) await db.put('notes', acknowledged.note);
         });
       }
       const stuck = [...drafts.values()].every((draft) => rejected.has(draft.note.id));
@@ -395,6 +451,7 @@ export function createDraftStore(userId: string) {
   }, 30_000);
   function dispose() {
     disposed = true;
+    lifetime.abort();
     clearTimeout(timer);
     clearInterval(retry);
     window.removeEventListener('online', onOnline);
@@ -429,7 +486,11 @@ export function createDraftStore(userId: string) {
     async flush() {
       clearTimeout(timer);
       await sync();
-      return drafts.size === 0;
+      return (
+        drafts.size === 0 &&
+        (await (await database).count('drafts')) === 0 &&
+        !Object.keys(localStorage).some((key) => key.startsWith(prefix))
+      );
     },
     /** Sends every queued draft and throws `pendingChanges` if any is still unsent afterwards. */
     async flushOrThrow() {
