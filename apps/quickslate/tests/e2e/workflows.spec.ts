@@ -2010,6 +2010,38 @@ test('tags nest in the sidebar and rename, colour and delete with undo', async (
   await expect(renamed.locator('.tag-dot.tag-colour-indigo')).toBeVisible();
 });
 
+test('oversized tag undo explains the limit before posting', async ({ page }) => {
+  await login(page);
+  const word = `oversize${Date.now()}`;
+  await newMarkdownNote(page, word, `#${word}`);
+  await page.reload();
+  await page.route('**/api/tags', (route) =>
+    route.fulfill({
+      json: {
+        name: word,
+        colour: null,
+        notes: Array.from({ length: 2 }, () => ({
+          id: crypto.randomUUID(),
+          version: 2,
+          tags: [word],
+          content: '漢'.repeat(1_600_000),
+        })),
+      },
+    }),
+  );
+  let posted = false;
+  await page.route('**/api/tags/restore', (route) => {
+    posted = true;
+    return route.abort();
+  });
+  await page.locator(`.tag-navigation [data-tag="${word}"]`).press('Delete');
+  await expect(
+    page.getByText('Tag deleted. Too much data to undo at once. Reapply the tag manually.'),
+  ).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Undo', exact: true })).toHaveCount(0);
+  expect(posted).toBe(false);
+});
+
 test('several tags filter the list as removable chips, with search and rows showing three tags', async ({
   page,
 }) => {

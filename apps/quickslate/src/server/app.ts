@@ -11,7 +11,7 @@ import { ZodError } from 'zod';
 import { createHash, timingSafeEqual } from 'node:crypto';
 import type { Config } from './config.js';
 import { applicationVersion } from './config.js';
-import { backupStatusSchema, limits } from '../shared/contracts.js';
+import { backupStatusSchema, jsonBodyLimit } from '../shared/contracts.js';
 import type { BackupStatus } from '../shared/contracts.js';
 import type { Database } from './db.js';
 import { authRoutes } from './auth-routes.js';
@@ -47,7 +47,7 @@ export async function buildApp(
           }
         : false,
     logController: new LogController({ disableRequestLogging: true }),
-    bodyLimit: limits.content * 4 + 1_048_576,
+    bodyLimit: jsonBodyLimit,
     trustProxy: config.TRUST_PROXY
       ? config.TRUST_PROXY.split(',').map((value) => value.trim())
       : false,

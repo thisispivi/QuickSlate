@@ -4,6 +4,7 @@ import type { z } from 'zod';
 import {
   bootstrapSchema,
   folderSchema,
+  jsonBodyLimit,
   limits,
   listSchema,
   idsSchema,
@@ -168,14 +169,15 @@ export function useOrganisation({
       await afterTagChange(removed.notes.map((note) => note.id));
       if (location.tags?.includes(name))
         setLocation({ ...location, tags: location.tags.filter((tag) => tag !== name) });
+      const body = JSON.stringify(removed);
+      if (removed.notes.length > limits.tagRestoreNotes || new Blob([body]).size > jsonBodyLimit) {
+        notify(t('undoTagTooLarge'), undefined, 'error');
+        return;
+      }
       notify(t('tagDeleted', { name }), () => {
-        if (removed.notes.length > limits.tagRestoreNotes) {
-          notify(t('undoTagTooLarge'), undefined, 'error');
-          return;
-        }
         void api('/tags/restore', idsSchema, {
           method: 'POST',
-          body: JSON.stringify(removed),
+          body,
         })
           .then((result) => afterTagChange(result.ids))
           .catch((error: unknown) => {
