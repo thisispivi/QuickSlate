@@ -642,6 +642,9 @@ test('desktop and mobile visual review, dark theme, Italian and commands', async
   await page.getByRole('option', { name: 'Italiano' }).click();
   await expect(page.getByRole('heading', { name: 'Impostazioni' })).toBeVisible();
   await page.getByRole('button', { name: 'Chiudi', exact: true }).click();
+  const label = page.locator('.metadata-select > span').first();
+  await expect(label).toHaveText('Posta in arrivo · nessuna cartella');
+  expect(await label.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(page.getByRole('button', { name: 'Torna alle note' })).toBeVisible();
@@ -1208,7 +1211,7 @@ test('keyboard users reach every area quickly and assistive technology hears nam
     const results = await new AxeBuilder({ page })
       .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
       .analyze();
-    expect(results.violations.map((violation) => violation.id)).toEqual([]);
+    expect(results.violations).toEqual([]);
   }
   await page.keyboard.press('Escape');
   for (const scheme of ['light', 'dark'] as const) {
@@ -1216,7 +1219,7 @@ test('keyboard users reach every area quickly and assistive technology hears nam
     const results = await new AxeBuilder({ page })
       .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
       .analyze();
-    expect(results.violations.map((violation) => violation.id)).toEqual([]);
+    expect(results.violations).toEqual([]);
   }
 });
 
@@ -2316,6 +2319,18 @@ test('a corrupt cached bootstrap shows Retry and stale list caches are cleared',
   await page.unroute('**/api/bootstrap');
   await page.getByRole('button', { name: 'Retry', exact: true }).click();
   await expect(page.locator('.workspace')).toBeVisible();
+});
+
+test('empty Trash supports keyboard scrolling at high zoom', async ({ page }) => {
+  await login(page);
+  await page.setViewportSize({ width: 720, height: 450 });
+  await page.route('**/api/notes?*', (route) => route.fulfill({ json: { notes: [], next: null } }));
+  await page.goto('/?view=trash');
+  await expect(page.locator('.list-empty')).toBeVisible();
+  const results = await new AxeBuilder({ page })
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+    .analyze();
+  expect(results.violations).toEqual([]);
 });
 
 test('a link to a list opens the list, and Load more survives the background refresh', async ({

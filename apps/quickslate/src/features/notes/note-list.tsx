@@ -35,6 +35,21 @@ import { TrashedFolders } from './trashed-folders';
 import { LoadError } from '../../components/load-error';
 import { ResultStatus } from '../../components/result-status';
 
+function focusableWhenScrolling(empty: HTMLDivElement | null) {
+  const area = empty?.parentElement;
+  if (!empty || !area) return;
+  const observer = new ResizeObserver(() => {
+    if (area.scrollHeight > area.clientHeight && !area.querySelector('button')) area.tabIndex = 0;
+    else area.removeAttribute('tabindex');
+  });
+  observer.observe(area);
+  observer.observe(empty);
+  return () => {
+    observer.disconnect();
+    area.removeAttribute('tabindex');
+  };
+}
+
 export function NoteList({
   title,
   view,
@@ -581,7 +596,7 @@ export function NoteList({
           !onRetry &&
           !notes.length &&
           !(view === 'trash' && folders.some((folder) => folder.deletedAt)) && (
-            <div className="list-empty">
+            <div className="list-empty" ref={focusableWhenScrolling}>
               <NotePencilIcon />
               <h2>
                 {t(
