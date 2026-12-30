@@ -90,6 +90,12 @@ jobs:
           docker run --rm -v "$PWD:/repo:ro" -w /repo
           rhysd/actionlint:1.7.12@sha256:b1934ee5f1c509618f2508e6eb47ee0d3520686341fec936f3b79331f9315667
           .github/workflows/*.yml
+      - name: Check the settings table against the example environment
+        run: |
+          while IFS='=' read -r key _; do
+            [[ "$key" =~ ^[A-Z_]+$ ]] || continue
+            grep -F "| \`$key\`" README.md >/dev/null || { echo "Missing setting $key"; exit 1; }
+          done < ../../.env.example
       - run: pnpm lint
       - run: pnpm typecheck
       - run: pnpm exec vitest run tests/unit tests/integration --coverage

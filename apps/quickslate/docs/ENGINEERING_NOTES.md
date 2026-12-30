@@ -42,8 +42,8 @@ the entities from every visual edit before it reaches the draft store, skipping
 fenced code. Notes that already contain them are not rewritten until the next
 visual edit; they render as spaces.
 
-MDXEditor 4.6.2 renders table controls and checklists without accessible names:
-the add-row and add-column buttons have no label, table cells are unnamed
+MDXEditor renders table controls and checklists without accessible names: the
+add-row and add-column buttons have no label, table cells are unnamed
 `contenteditable` regions, and a checklist is a `ul` whose items have
 `role="checkbox"`. Until an upstream release fixes this, `visual-editor.tsx`
 watches the editor with a `MutationObserver` and adds localized names ("Add
