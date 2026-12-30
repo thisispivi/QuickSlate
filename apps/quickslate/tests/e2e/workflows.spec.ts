@@ -1061,6 +1061,24 @@ test('search finds filed notes from any view and can be limited to a folder', as
   await expect(list.getByRole('listbox').getByText(`Loose ${word}`)).toBeVisible();
 });
 
+test('the last visual key survives immediately closing the tab', async ({ page, context }) => {
+  await login(page);
+  const title = 'Close ' + Date.now();
+  await newMarkdownNote(page, title, 'start');
+  await page.getByRole('button', { name: 'Visual', exact: true }).click();
+  const editor = page.locator('.prose-editor[contenteditable]');
+  await editor.click();
+  await page.keyboard.press('End');
+  const url = page.url();
+  await context.setOffline(true);
+  await page.keyboard.type('XYZ');
+  await page.close();
+  await context.setOffline(false);
+  const reopened = await context.newPage();
+  await reopened.goto(url);
+  await expect(reopened.locator('.prose-editor[contenteditable]')).toHaveText('startXYZ');
+});
+
 test('visual typing never writes whitespace entities into the Markdown', async ({ page }) => {
   await login(page);
   await page.locator('.new-note').click();

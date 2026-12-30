@@ -5,6 +5,7 @@ import {
   useCallback,
   useEffect,
   useId,
+  useMemo,
   useRef,
   useState,
   useSyncExternalStore,
@@ -126,6 +127,16 @@ export function NotePanel({
   tagColours: Record<string, string>;
 }) {
   const { t, locale } = useI18n();
+  const editedDate = useMemo(
+    () =>
+      new Intl.DateTimeFormat(locale, {
+        day: 'numeric',
+        month: 'short',
+        hour: '2-digit',
+        minute: '2-digit',
+      }),
+    [locale],
+  );
   const rejected = useSyncExternalStore(store.subscribe, () => store.getSnapshot().rejected);
   const [menu, setMenu] = useState(false);
   const [history, setHistory] = useState(false);
@@ -322,7 +333,7 @@ export function NotePanel({
     );
   const title = noteTitle(note, t('untitled'));
   const folder = folders.find((folder) => folder.id === note.folderId);
-  const words = note.content.trim().split(/\s+/).filter(Boolean).length;
+  const words = note.content.match(/\S+/g)?.length ?? 0;
   return (
     <section
       className={`editor-panel ${onClose ? 'split-secondary' : ''}`}
@@ -746,12 +757,7 @@ export function NotePanel({
         <span>{t('words_other', { count: words })}</span>
         <time className="editor-date">
           {t('edited', {
-            date: new Intl.DateTimeFormat(locale, {
-              day: 'numeric',
-              month: 'short',
-              hour: '2-digit',
-              minute: '2-digit',
-            }).format(new Date(note.updatedAt)),
+            date: editedDate.format(new Date(note.updatedAt)),
           })}
         </time>
       </footer>
