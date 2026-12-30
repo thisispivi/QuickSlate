@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { FastifyInstance } from 'fastify';
 import type { Database } from '../../src/server/db';
-import { createPool, migrate } from '../../src/server/db';
+import { createPool, migrate, locks, withBackupLock } from '../../src/server/db';
 import { buildApp } from '../../src/server/app';
 import { readConfig } from '../../src/server/config';
 import { attachmentIds, attachmentPath, blankNote, limits } from '../../src/shared/contracts';
@@ -59,6 +59,26 @@ describe.skipIf(!databaseUrl)('real PostgreSQL API', () => {
     await app?.close();
     await db?.end();
     if (uploads) await rm(uploads, { recursive: true, force: true });
+  });
+
+  it('completes file cleanup while a backup waits for the writer', async () => {
+    const backup = await db.connect();
+    try {
+      await withBackupLock(db, async (run) => {
+        await backup.query("SET lock_timeout = '500ms'");
+        const waiting = backup.query('SELECT pg_advisory_xact_lock($1)', [locks.backup]);
+        const timeout = expect(waiting).rejects.toMatchObject({ code: '55P03' });
+        await run(async (client) => {
+          expect((await client.query('SHOW lock_timeout')).rows[0]).toEqual({
+            lock_timeout: '30s',
+          });
+        });
+        await timeout;
+      });
+      await backup.query('SELECT pg_advisory_xact_lock($1)', [locks.backup]);
+    } finally {
+      backup.release(true);
+    }
   });
 
   it('allows remote HTTPS images without sending a referrer', async () => {

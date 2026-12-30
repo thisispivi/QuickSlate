@@ -11,7 +11,12 @@ export const lockScopes = { mutation: 0, note: 1, folders: 2, tags: 3 } as const
 
 export function createPool(connectionString: string) {
   pg.types.setTypeParser(1184, (value) => new Date(value).toISOString());
-  return new pg.Pool({ connectionString, max: 12, connectionTimeoutMillis: 10_000 });
+  return new pg.Pool({
+    connectionString,
+    max: 12,
+    lock_timeout: 30_000,
+    connectionTimeoutMillis: 10_000,
+  });
 }
 
 export type Database = ReturnType<typeof createPool>;
@@ -21,35 +26,36 @@ export async function transaction<T>(
   db: Database,
   operation: (client: PoolClient) => Promise<T>,
 ): Promise<T> {
-  const client = await db.connect();
-  let broken = false;
-  try {
-    await client.query('BEGIN');
-    await client.query('SELECT pg_advisory_xact_lock_shared($1)', [locks.backup]);
-    const result = await operation(client);
-    await client.query('COMMIT');
-    return result;
-  } catch (error) {
-    await client.query('ROLLBACK').catch(() => {
-      broken = true;
-    });
-    throw error;
-  } finally {
-    client.release(broken);
-  }
+  return withBackupLock(db, (run) => run(operation));
 }
 
-export async function withBackupLock<T>(db: Database, operation: () => Promise<T>): Promise<T> {
-  const lock = await db.connect();
+export async function withBackupLock<T>(
+  db: Database,
+  operation: (run: <R>(work: (client: PoolClient) => Promise<R>) => Promise<R>) => Promise<T>,
+): Promise<T> {
+  const client = await db.connect();
   let broken = false;
+  async function run<R>(work: (client: PoolClient) => Promise<R>) {
+    await client.query('BEGIN');
+    try {
+      const result = await work(client);
+      await client.query('COMMIT');
+      return result;
+    } catch (error) {
+      await client.query('ROLLBACK').catch(() => {
+        broken = true;
+      });
+      throw error;
+    }
+  }
   try {
-    await lock.query('SELECT pg_advisory_lock_shared($1)', [locks.backup]);
-    return await operation();
+    await client.query('SELECT pg_advisory_lock_shared($1)', [locks.backup]);
+    return await operation(run);
   } finally {
-    await lock.query('SELECT pg_advisory_unlock_shared($1)', [locks.backup]).catch(() => {
+    await client.query('SELECT pg_advisory_unlock_shared($1)', [locks.backup]).catch(() => {
       broken = true;
     });
-    lock.release(broken);
+    client.release(broken);
   }
 }
 
