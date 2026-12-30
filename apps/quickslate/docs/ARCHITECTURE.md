@@ -274,8 +274,9 @@ new version, and the toast's Undo sends it to `/api/tags/restore`, which
 restores only notes whose version still matches, so a later edit is never
 overwritten. Restores accept the same content length as saves. If the combined
 request exceeds the body or note count limit, Undo explains how to reapply the
-tag. The client flushes pending drafts before a tag change and refreshes the
-notes it reports. "Edit tag…" in a tag's menu opens a dialog
+tag. The client flushes pending drafts before a tag change, reloads the list
+once and refreshes affected notes in the two visible editors. Other cached notes
+refresh on opening. "Edit tag…" in a tag's menu opens a dialog
 (`src/features/notes/tag-dialog.tsx`) with its note count, its name, a colour
 swatch radio group and Delete; saving renames first, which merges into an
 existing tag of that name, then sets the colour. Colours are a fixed set of

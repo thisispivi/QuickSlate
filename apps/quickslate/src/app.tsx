@@ -178,6 +178,7 @@ function Workspace({
     store,
     notify,
     refresh: () => refresh(),
+    editors: () => [selectedId, tabs.splitNote?.id],
     location,
     setLocation,
     saved: snapshot.status === 'saved',

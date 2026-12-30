@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { zipSync, strToU8 } from 'fflate';
 import AxeBuilder from '@axe-core/playwright';
 import type { Cookie, Locator, Page, Route } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
@@ -2528,3 +2529,39 @@ test('a second browser deleting a note removes it on the next poll', async ({ pa
     await other.close();
   }
 });
+
+for (const count of [700, 2000]) {
+  test(`renaming a tag on ${count} notes keeps requests bounded`, async ({ page }) => {
+    await login(page);
+    const tag = `many${Date.now()}`;
+    const files: Record<string, Uint8Array> = {};
+    for (let i = 0; i < count; i++) files[`${tag}-${i}.md`] = strToU8(`Entry #${tag}`);
+    const result = await page.request.post('/api/import', {
+      headers: { Origin: new URL(page.url()).origin, 'X-QuickSlate': '1' },
+      multipart: {
+        file: {
+          name: 'notes.zip',
+          mimeType: 'application/zip',
+          buffer: Buffer.from(zipSync(files)),
+        },
+      },
+    });
+    expect(result.ok()).toBe(true);
+    await page.goto('/?view=all');
+    const parent = page.locator(`.tag-navigation [data-tag="${tag}"]`);
+    await parent.focus();
+    await page.keyboard.press('F2');
+    const input = page.getByRole('textbox', { name: 'Tag name' });
+    await input.fill(tag + 'new');
+    const requests: string[] = [];
+    page.on('request', (req) => {
+      if (req.url().includes('/api/')) requests.push(req.url());
+    });
+    const loaded = page.waitForResponse((response) => response.url().includes('/api/notes?'));
+    await input.press('Enter');
+    await loaded;
+    await expect(page.locator(`.tag-navigation [data-tag="${tag}new"]`)).toBeVisible();
+    expect(requests.length).toBeLessThan(20);
+    await expect(page.locator('.note-list-panel .note-row').first()).toContainText(tag + 'new');
+  });
+}
