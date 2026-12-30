@@ -88,25 +88,27 @@ yields one revision per pause rather than one per autosave. A save marked
 `checkpoint`, sent when a revision is restored or that restore is undone, always
 records one, as do tag rewrites and conflicts. Clients reconcile
 acknowledgements against the exact draft sent, retaining edits made during a
-request. A draft the server refuses for good (a 4xx other than 401, 408, 409
-and 429) stays queued and journalled but no longer blocks the drafts after it;
-its note shows that it is saved on this device only. A draft whose folder was
-deleted on another device is sent again into the Inbox. Cached records are read
-one at a time: an unreadable cached note is dropped and fetched again, and an
-unreadable draft stays in storage, out of the queue, with a warning. JSON
-requests time out after 15 seconds; uploads and imports have no fixed timeout.
-Web Locks reserve each tab's draft keys until the workspace closes. A new
-workspace takes over abandoned keys and continues the displayed draft on the
-next edit. Without Web Locks a reload reuses the tab ID in session storage. Web
-Locks serialise synchronisation across tabs, and server versions are the last
-check between devices. A new note (Alt N, `+`, the capture button) is the only
-capture path. It stays in memory, unsaved, until its first edit, so closing an
-empty new note leaves nothing behind; anything typed is saved as usual.
-Migration `002-remove-scratchpad.sql` turned each former Scratchpad with
-content, tags or history into an Inbox note titled "Scratchpad" with its
-revisions, deleted empty ones and dropped `notes.kind`. A queued edit to a
-removed Scratchpad is kept as a conflict copy, and a Scratchpad in an older
-export imports as an ordinary note.
+request. Refresh and removal check the displayed note again after storage
+writes. An edit made while accepting a server version continues on that version.
+A draft the server refuses for good (a 4xx other than 401, 408, 409 and 429)
+stays queued and journalled but no longer blocks the drafts after it; its note
+shows that it is saved on this device only. A draft whose folder was deleted on
+another device is sent again into the Inbox. Cached records are read one at a
+time: an unreadable cached note is dropped and fetched again, and an unreadable
+draft stays in storage, out of the queue, with a warning. JSON requests time out
+after 15 seconds; uploads and imports have no fixed timeout. Web Locks reserve
+each tab's draft keys until the workspace closes. A new workspace takes over
+abandoned keys and continues the displayed draft on the next edit. Without Web
+Locks a reload reuses the tab ID in session storage. Web Locks serialise
+synchronisation across tabs, and server versions are the last check between
+devices. A new note (Alt N, `+`, the capture button) is the only capture path.
+It stays in memory, unsaved, until its first edit, so closing an empty new note
+leaves nothing behind; anything typed is saved as usual. Migration
+`002-remove-scratchpad.sql` turned each former Scratchpad with content, tags or
+history into an Inbox note titled "Scratchpad" with its revisions, deleted empty
+ones and dropped `notes.kind`. A queued edit to a removed Scratchpad is kept as
+a conflict copy, and a Scratchpad in an older export imports as an ordinary
+note.
 
 Authentication is local and registration closes after the first account. Initial
 setup requires the operator's one-time setup token. Passwords use Argon2id.
@@ -227,10 +229,13 @@ characters of the content without leading `#`, `>`, `*`, `-` and whitespace,
 compared case-insensitively, then the note id; accented names can still differ
 slightly between the database collation and the browser. The list header shows
 the number of loaded notes, the folder's total when a folder has more to load,
-and "50+ notes" elsewhere while more pages exist. Failed list, search and
-pagination requests offer Retry alongside local notes. The 20-second background
-refresh reloads as many rows as are loaded, so "Load more" results stay. A link
-or reload that names a view, folder or tag shows that list; only a bare address
+and "50+ notes" elsewhere while more pages exist. Online lists include new
+in-memory notes and overlay queued edits, marked as unsaved. A missing note is
+removed from the device after a 404 unless it has local changes. Offline lists
+and failed requests retain cached notes. Failed list, search and pagination
+requests offer Retry alongside local notes. The 20-second background refresh
+reloads as many rows as are loaded, so "Load more" results stay. A link or
+reload that names a view, folder or tag shows that list; only a bare address
 reopens the last note.
 
 Tags: writing `#tag` in a note tags it. `src/shared/inline-tags.ts` finds inline
@@ -269,8 +274,9 @@ new version, and the toast's Undo sends it to `/api/tags/restore`, which
 restores only notes whose version still matches, so a later edit is never
 overwritten. Restores accept the same content length as saves. If the combined
 request exceeds the body or note count limit, Undo explains how to reapply the
-tag. The client flushes pending drafts before a tag change and refreshes the
-notes it reports. "Edit tag…" in a tag's menu opens a dialog
+tag. The client flushes pending drafts before a tag change, reloads the list
+once and refreshes affected notes in the two visible editors. Other cached notes
+refresh on opening. "Edit tag…" in a tag's menu opens a dialog
 (`src/features/notes/tag-dialog.tsx`) with its note count, its name, a colour
 swatch radio group and Delete; saving renames first, which merges into an
 existing tag of that name, then sets the colour. Colours are a fixed set of
@@ -296,9 +302,10 @@ notes (drawer, URL sync, global shortcuts and their editor, the command palette,
 workspace chrome and dialogs) lives in `src/features/workspace`. Opening a note
 or changing view pushes a history entry; startup and `popstate` restore state
 without pushing, so Back and Forward move between notes and views and a reload
-keeps them. Reversible actions (moving notes to Trash, archiving, bulk moves and
-tags, restoring a revision) show a toast whose Undo edits the notes back through
-the normal versioned save, so a conflict follows the usual conflict path. Toasts
+keeps them. Bulk actions open every selected note before editing any of them.
+Reversible actions (moving notes to Trash, archiving, bulk moves and tags,
+restoring a revision) show a toast whose Undo edits the notes back through the
+normal versioned save, so a conflict follows the usual conflict path. Toasts
 stay 10 seconds with an action and 5 without, pause while hovered or focused,
 and close with Escape. Errors that belong to a field or a form (a folder or tag
 name, a password, an import) stay inline next to it with `role="alert"`; errors

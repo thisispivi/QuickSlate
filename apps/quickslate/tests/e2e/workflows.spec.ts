@@ -1,8 +1,9 @@
 import { test, expect } from '@playwright/test';
+import { zipSync, strToU8 } from 'fflate';
 import AxeBuilder from '@axe-core/playwright';
 import type { Cookie, Locator, Page, Route } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
-import { blankNote, saveResultSchema } from '../../src/shared/contracts';
+import { blankNote, noteSchema, saveResultSchema } from '../../src/shared/contracts';
 
 const username = process.env.E2E_USERNAME ?? 'verification';
 const password = process.env.E2E_PASSWORD ?? 'verification-password-only';
@@ -2446,3 +2447,121 @@ test('narrow screens reach every toolbar button, and the palette and folder head
     expect((await heading.boundingBox())?.y).toBeGreaterThanOrEqual(top - 1);
   await expect(page.getByRole('button', { name: 'Commands Ctrl K' })).toBeVisible();
 });
+
+test('typing during a refresh write survives the next edit and reload', async ({ page }) => {
+  await login(page);
+  const title = `Race ${Date.now()}`;
+  await newMarkdownNote(page, title, 'before');
+  await showList(page);
+  await page.evaluate((name) => {
+    const descriptor: TypedPropertyDescriptor<IDBObjectStore['put']> | undefined =
+      Object.getOwnPropertyDescriptor(IDBObjectStore.prototype, 'put');
+    if (!descriptor?.value) throw new Error('Missing IndexedDB put');
+    IDBObjectStore.prototype.put = new Proxy(descriptor.value, {
+      apply(original, target: IDBObjectStore, args: Parameters<IDBObjectStore['put']>) {
+        const result = Reflect.apply(original, target, args);
+        const value: unknown = args[0];
+        if (
+          target.name === 'notes' &&
+          value &&
+          typeof value === 'object' &&
+          'title' in value &&
+          value.title === name
+        ) {
+          IDBObjectStore.prototype.put = original;
+          const input = document.querySelector('input[aria-label="Give it a title, if you like"]');
+          if (input instanceof HTMLInputElement) {
+            Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(
+              input,
+              name + '!',
+            );
+            input.dispatchEvent(new Event('input', { bubbles: true }));
+          }
+        }
+        return result;
+      },
+    });
+  }, title);
+  await page.locator('.note-list-panel').getByRole('option', { name: title }).click();
+  const field = page.getByLabel('Give it a title, if you like');
+  await expect(field).toHaveValue(title + '!');
+  await field.press('End');
+  await field.press('x');
+  await expect(page.locator('.sync-state')).toHaveText('Saved');
+  await page.reload();
+  await expect(field).toHaveValue(title + '!x');
+});
+
+test('a second browser deleting a note removes it on the next poll', async ({ page, browser }) => {
+  await page.clock.install();
+  await login(page);
+  const title = `Remote ${Date.now()}`;
+  await newMarkdownNote(page, title, 'cached');
+  const id = new URL(page.url()).searchParams.get('note');
+  await showList(page);
+  const row = page.locator('.note-list-panel').getByRole('option', { name: title });
+  await expect(row).toBeVisible();
+  const other = await browser.newContext({ storageState: { cookies, origins: [] } });
+  try {
+    const path = new URL('/api/notes/' + id, page.url()).href;
+    const headers = { 'X-QuickSlate': '1', Origin: new URL(page.url()).origin };
+    const note = noteSchema.parse(await (await other.request.get(path)).json());
+    const trash = await other.request.put(path, {
+      headers,
+      data: {
+        ...note,
+        deletedAt: new Date().toISOString(),
+        baseVersion: note.version,
+        mutationId: crypto.randomUUID(),
+      },
+    });
+    const saved = saveResultSchema.parse(await trash.json());
+    const removed = await other.request.delete(path, {
+      headers,
+      data: { confirmation: 'DELETE', version: saved.note.version },
+    });
+    expect(removed.ok()).toBe(true);
+    const refreshed = page.waitForResponse((response) => response.url().includes('/api/notes?'));
+    await page.clock.fastForward(21_000);
+    await refreshed;
+    await expect(row).toHaveCount(0);
+  } finally {
+    await other.close();
+  }
+});
+
+for (const count of [700, 2000]) {
+  test(`renaming a tag on ${count} notes keeps requests bounded`, async ({ page }) => {
+    await login(page);
+    const tag = `many${Date.now()}`;
+    const files: Record<string, Uint8Array> = {};
+    for (let i = 0; i < count; i++) files[`${tag}-${i}.md`] = strToU8(`Entry #${tag}`);
+    const result = await page.request.post('/api/import', {
+      headers: { Origin: new URL(page.url()).origin, 'X-QuickSlate': '1' },
+      multipart: {
+        file: {
+          name: 'notes.zip',
+          mimeType: 'application/zip',
+          buffer: Buffer.from(zipSync(files)),
+        },
+      },
+    });
+    expect(result.ok()).toBe(true);
+    await page.goto('/?view=all');
+    const parent = page.locator(`.tag-navigation [data-tag="${tag}"]`);
+    await parent.focus();
+    await page.keyboard.press('F2');
+    const input = page.getByRole('textbox', { name: 'Tag name' });
+    await input.fill(tag + 'new');
+    const requests: string[] = [];
+    page.on('request', (req) => {
+      if (req.url().includes('/api/')) requests.push(req.url());
+    });
+    const loaded = page.waitForResponse((response) => response.url().includes('/api/notes?'));
+    await input.press('Enter');
+    await loaded;
+    await expect(page.locator(`.tag-navigation [data-tag="${tag}new"]`)).toBeVisible();
+    expect(requests.length).toBeLessThan(20);
+    await expect(page.locator('.note-list-panel .note-row').first()).toContainText(tag + 'new');
+  });
+}

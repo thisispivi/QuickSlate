@@ -46,6 +46,7 @@ export function useOrganisation({
   store,
   notify,
   refresh,
+  editors,
   location,
   setLocation,
   saved,
@@ -54,6 +55,7 @@ export function useOrganisation({
   store: DraftStore;
   notify: Notify;
   refresh: () => void;
+  editors: () => (string | null | undefined)[];
   location: NoteLocation;
   setLocation: Dispatch<SetStateAction<NoteLocation>>;
   saved: boolean;
@@ -134,7 +136,8 @@ export function useOrganisation({
       .catch(() => undefined);
   }, [loadOrganisation]);
   const afterTagChange = async (ids: string[]) => {
-    await Promise.all(ids.map((id) => store.refresh(id)));
+    const visible = new Set(editors());
+    await Promise.all(ids.filter((id) => visible.has(id)).map((id) => store.refresh(id)));
     await loadOrganisation().catch(() => undefined);
     refresh();
   };
