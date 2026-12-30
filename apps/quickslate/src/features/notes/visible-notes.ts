@@ -60,10 +60,12 @@ export function visibleNotes(
   folders: Folder[],
   scoped = false,
   sort: NoteSort = 'modified',
+  queued?: ReadonlySet<string>,
 ): NoteSummary[] {
   const notes = new Map(rows.map((note) => [note.id, note]));
   const needle = query.toLocaleLowerCase();
   for (const note of drafts) {
+    if (queued && note.version > 0 && !queued.has(note.id)) continue;
     const server = notes.get(note.id);
     if (server && server.updatedAt > note.updatedAt) continue;
     const summary = summarise(note);

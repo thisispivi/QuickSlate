@@ -57,6 +57,7 @@ export function NoteList({
   onSelect,
   onSelectAll,
   onBulk,
+  queued,
   offline,
   folders,
   onRestoreFolder,
@@ -94,6 +95,7 @@ export function NoteList({
   onSelect: (id: string) => void;
   onSelectAll: (ids: string[]) => void;
   onBulk: (action: 'move' | 'tag' | 'archive' | 'trash') => void;
+  queued: ReadonlySet<string>;
   offline: boolean;
   folders: Folder[];
   onRestoreFolder: (id: string) => void;
@@ -543,6 +545,7 @@ export function NoteList({
                     : t('editorPlaceholder')}
                 </p>
                 <div className="note-row-meta" id={`note-${note.id}-meta`}>
+                  {queued.has(note.id) && <span>{t('unsavedChanges')}</span>}
                   <time dateTime={note.updatedAt}>
                     {new Intl.DateTimeFormat(locale, { month: 'short', day: 'numeric' }).format(
                       new Date(note.updatedAt),

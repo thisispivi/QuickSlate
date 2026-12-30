@@ -123,3 +123,27 @@ describe('visibleNotes', () => {
     expect(ids).toEqual(['a', 'b']);
   });
 });
+
+it('excludes sent notes missing from the server page while keeping queued drafts', () => {
+  const sent = { ...blankNote(), version: 1 };
+  const draft = { ...blankNote(), version: 1 };
+  expect(
+    visibleNotes(
+      [],
+      [sent, draft],
+      { view: 'all' },
+      '',
+      [],
+      false,
+      'modified',
+      new Set([draft.id]),
+    ),
+  ).toEqual([summarise(draft)]);
+});
+
+it('shows a new unsaved note before its first edit', () => {
+  const fresh = blankNote();
+  expect(
+    visibleNotes([], [fresh], { view: 'inbox' }, '', [], false, 'modified', new Set()),
+  ).toEqual([summarise(fresh)]);
+});
