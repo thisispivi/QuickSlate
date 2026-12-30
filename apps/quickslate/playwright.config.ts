@@ -6,6 +6,7 @@ export default defineConfig({
   workers: 1,
   timeout: 45_000,
   expect: { timeout: 12_000 },
+  failOnFlakyTests: Boolean(process.env.CI),
   retries: process.env.CI ? 1 : 0,
   reporter: [['list'], ['html', { open: 'never' }]],
   use: {
