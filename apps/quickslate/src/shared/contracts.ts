@@ -180,7 +180,7 @@ export type Preferences = z.infer<typeof preferencesSchema>;
 
 export function noteTitle(note: Pick<Note, 'title' | 'content'>, untitled: string): string {
   if (note.title.trim()) return note.title.trim();
-  const heading = /^#{1,6}\s+(.+)$/m.exec(note.content)?.[1];
+  const heading = /^#{1,6}[ \t]+(\S.*)$/m.exec(note.content)?.[1];
   const line = note.content.split('\n').find((value) => value.trim());
   return (heading ?? line?.replace(/^[>*\-\s]+/, '') ?? untitled).slice(0, 150);
 }
@@ -188,7 +188,7 @@ export function noteTitle(note: Pick<Note, 'title' | 'content'>, untitled: strin
 function plainLine(line: string): string {
   return line
     .replace(/^\s*(?:#{1,6}\s+|>\s?|[-*+]\s+(?:\[[ xX]\]\s+)?|\d+[.)]\s+)/, '')
-    .replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1')
+    .replace(/!?\[([^\][]*)\]\([^)[]*\)/g, '$1')
     .replace(/[*_~`]+/g, '')
     .trim();
 }

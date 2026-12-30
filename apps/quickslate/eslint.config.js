@@ -1,3 +1,4 @@
+import regexp from 'eslint-plugin-regexp';
 import js from '@eslint/js';
 import ts from 'typescript-eslint';
 import hooks from 'eslint-plugin-react-hooks';
@@ -14,6 +15,13 @@ export default ts.config(
     ],
   },
   js.configs.recommended,
+  {
+    plugins: { regexp },
+    rules: {
+      'regexp/no-super-linear-backtracking': 'error',
+      'regexp/no-super-linear-move': 'error',
+    },
+  },
   ts.configs.recommendedTypeChecked,
   {
     languageOptions: {

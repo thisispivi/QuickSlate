@@ -31,7 +31,7 @@ const safeName = (name: string) =>
     .filter((character) => character.charCodeAt(0) >= 32)
     .join('')
     .replace(/[<>:"/\\|?*]/g, '_')
-    .replace(/^\.+|\.+$/g, '')
+    .replace(/^\.+|(?<!\.)\.+$/g, '')
     .slice(0, 100) || 'Untitled';
 
 /** One import inside its transaction; `written` collects stored attachment ids for cleanup. */

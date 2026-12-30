@@ -68,6 +68,7 @@
     "concurrently": "^10.1.0",
     "eslint": "^10.17.0",
     "eslint-plugin-react-hooks": "^7.1.1",
+    "eslint-plugin-regexp": "3.3.3",
     "knip": "^6.57.0",
     "lint-staged": "^17.7.1",
     "prettier": "^3.10.3",
