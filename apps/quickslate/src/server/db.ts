@@ -11,12 +11,20 @@ export const lockScopes = { mutation: 0, note: 1, folders: 2, tags: 3 } as const
 
 export function createPool(connectionString: string) {
   pg.types.setTypeParser(1184, (value) => new Date(value).toISOString());
-  return new pg.Pool({
+  const pool = new pg.Pool({
     connectionString,
     max: 12,
     lock_timeout: 30_000,
     connectionTimeoutMillis: 10_000,
   });
+  pool.on('error', (error) => {
+    const code =
+      'code' in error && typeof error.code === 'string' && /^[A-Z0-9_]{2,32}$/.test(error.code)
+        ? error.code
+        : 'unknown';
+    console.error(JSON.stringify({ event: 'database_connection_lost', code }));
+  });
+  return pool;
 }
 
 export type Database = ReturnType<typeof createPool>;

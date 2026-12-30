@@ -1771,6 +1771,23 @@ describe.skipIf(!databaseUrl)('real PostgreSQL API', () => {
     });
   });
 
+  it('replaces an idle database connection after a disconnect', async () => {
+    const pool = createPool(String(databaseUrl));
+    try {
+      const pid = async () =>
+        (await pool.query<{ pid: number }>('SELECT pg_backend_pid() AS pid')).rows[0]?.pid;
+      const previous = await pid();
+      await db.query('SELECT pg_terminate_backend($1)', [previous]);
+      await expect.poll(() => pool.totalCount).toBe(0);
+      expect(await pid()).not.toBe(previous);
+      expect((await app.inject({ url: '/api/auth/sessions', headers: headers() })).statusCode).toBe(
+        200,
+      );
+    } finally {
+      await pool.end();
+    }
+  });
+
   it('answers 503 from the health route when the database is unreachable', async () => {
     const unreachable = createPool('postgres://nobody:nothing@127.0.0.1:1/missing_test');
     const down = await buildApp(
