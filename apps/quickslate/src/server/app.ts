@@ -21,7 +21,7 @@ import { tagRoutes } from './tag-routes.js';
 import { attachmentRoutes } from './attachment-routes.js';
 import { transferRoutes } from './transfer-routes.js';
 import { HttpError } from './http-error.js';
-import { reportError } from './observability.js';
+import { errorDetails, reportError } from './observability.js';
 
 /** Whether PostgreSQL refused a value itself (SQLSTATE class 22), such as a NUL or a year 0. */
 const isDataException = (error: unknown) =>
@@ -112,6 +112,8 @@ export async function buildApp(
     if (status >= 500)
       app.log.error({
         event: 'request_failed',
+        route: request.routeOptions.url,
+        ...errorDetails(error),
         requestId: request.id,
         errorType: error instanceof Error ? error.name : 'unknown',
       });
