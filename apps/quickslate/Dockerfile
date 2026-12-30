@@ -17,6 +17,7 @@ FROM postgres:19-alpine@sha256:6b82e2d3451fb17269ec8993e3aaad8e02f8d729c8c207a0a
 RUN apk upgrade --no-cache && apk add --no-cache nodejs tar su-exec age && rm /usr/local/bin/gosu && addgroup -g 10001 quickslate && adduser -D -u 10001 -G quickslate quickslate
 WORKDIR /app/apps/quickslate
 COPY .node-version ./
+COPY LICENSE ./
 RUN test "$(node -p 'process.versions.node.split(".")[0]')" = "$(cat .node-version)"
 COPY --from=build --chown=quickslate:quickslate /app/node_modules /app/node_modules
 COPY --from=build --chown=quickslate:quickslate /app/apps/quickslate/node_modules ./node_modules

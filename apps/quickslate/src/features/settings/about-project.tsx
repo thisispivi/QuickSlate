@@ -70,6 +70,10 @@ export function AboutProject() {
           </li>
         ))}
       </ul>
+      <a href="/third-party-notices.txt" target="_blank" rel="noopener noreferrer">
+        {t('thirdPartyNotices')}
+        <NewTab />
+      </a>
       <h4>{t('credits')}</h4>
       <ul className="about-credits">
         {credits.map((credit) => (
