@@ -2446,3 +2446,47 @@ test('narrow screens reach every toolbar button, and the palette and folder head
     expect((await heading.boundingBox())?.y).toBeGreaterThanOrEqual(top - 1);
   await expect(page.getByRole('button', { name: 'Commands Ctrl K' })).toBeVisible();
 });
+
+test('typing during a refresh write survives the next edit and reload', async ({ page }) => {
+  await login(page);
+  const title = `Race ${Date.now()}`;
+  await newMarkdownNote(page, title, 'before');
+  await showList(page);
+  await page.evaluate((name) => {
+    const descriptor: TypedPropertyDescriptor<IDBObjectStore['put']> | undefined =
+      Object.getOwnPropertyDescriptor(IDBObjectStore.prototype, 'put');
+    if (!descriptor?.value) throw new Error('Missing IndexedDB put');
+    IDBObjectStore.prototype.put = new Proxy(descriptor.value, {
+      apply(original, target: IDBObjectStore, args: Parameters<IDBObjectStore['put']>) {
+        const result = Reflect.apply(original, target, args);
+        const value: unknown = args[0];
+        if (
+          target.name === 'notes' &&
+          value &&
+          typeof value === 'object' &&
+          'title' in value &&
+          value.title === name
+        ) {
+          IDBObjectStore.prototype.put = original;
+          const input = document.querySelector('input[aria-label="Give it a title, if you like"]');
+          if (input instanceof HTMLInputElement) {
+            Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(
+              input,
+              name + '!',
+            );
+            input.dispatchEvent(new Event('input', { bubbles: true }));
+          }
+        }
+        return result;
+      },
+    });
+  }, title);
+  await page.locator('.note-list-panel').getByRole('option', { name: title }).click();
+  const field = page.getByLabel('Give it a title, if you like');
+  await expect(field).toHaveValue(title + '!');
+  await field.press('End');
+  await field.press('x');
+  await expect(page.locator('.sync-state')).toHaveText('Saved');
+  await page.reload();
+  await expect(field).toHaveValue(title + '!x');
+});

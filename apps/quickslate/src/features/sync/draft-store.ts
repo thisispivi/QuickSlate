@@ -233,11 +233,23 @@ export function createDraftStore(userId: string) {
     void sync();
   }
 
+  function pendingDraft(id: string) {
+    return [...drafts.values()].find((draft) => draft.note.id === id);
+  }
+
   function edit(note: Note, fields: Partial<NoteFields>, options: { checkpoint?: boolean } = {}) {
-    const own = navigator.locks
-      ? [...drafts.values()].find((draft) => draft.note === snapshot.notes.get(note.id))
-      : drafts.get(`${tabId}:${note.id}`);
-    const ownKey = own?.key ?? `${tabId}:${note.id}`;
+    const key = `${tabId}:${note.id}`;
+    const current = drafts.get(key);
+    const own =
+      current?.note.id === note.id
+        ? current
+        : [...drafts.values()]
+            .filter(
+              (draft) =>
+                draft.note.id === note.id && (navigator.locks || draft.key.startsWith(tabId + ':')),
+            )
+            .sort((a, b) => b.note.updatedAt.localeCompare(a.note.updatedAt))[0];
+    const ownKey = own?.key ?? (current ? `${key}:${crypto.randomUUID()}` : key);
     const next = applyEdit(snapshot.notes, note, fields);
     const draft: Draft = {
       key: ownKey,
@@ -397,12 +409,13 @@ export function createDraftStore(userId: string) {
   }
 
   async function refresh(id: string) {
-    if ([...drafts.values()].some((draft) => draft.note.id === id)) return;
+    if (pendingDraft(id)) return;
+    const before = snapshot.notes.get(id);
     try {
       const note = await api(`/notes/${id}`, noteSchema);
-      if ([...drafts.values()].some((draft) => draft.note.id === id)) return;
+      if (snapshot.notes.get(id) !== before) return;
       await (await database).put('notes', note);
-      publish(new Map(snapshot.notes).set(id, note));
+      if (snapshot.notes.get(id) === before) publish(new Map(snapshot.notes).set(id, note));
     } catch (error) {
       if (error instanceof ApiError && error.status === 401)
         publish(snapshot.notes, 'sessionExpired');
@@ -410,7 +423,9 @@ export function createDraftStore(userId: string) {
   }
 
   async function accept(note: Note) {
-    const pending = [...drafts.values()].find((draft) => draft.note.id === note.id);
+    const before = snapshot.notes.get(note.id);
+    if (!pendingDraft(note.id)) await (await database).put('notes', note);
+    const pending = pendingDraft(note.id);
     if (pending) {
       const rebased = {
         ...pending,
@@ -423,14 +438,14 @@ export function createDraftStore(userId: string) {
       publish(new Map(snapshot.notes).set(note.id, rebased.note));
       return;
     }
-    await (await database).put('notes', note);
-    publish(new Map(snapshot.notes).set(note.id, note));
+    if (snapshot.notes.get(note.id) === before) publish(new Map(snapshot.notes).set(note.id, note));
   }
 
   async function remove(id: string) {
-    if ([...drafts.values()].some((draft) => draft.note.id === id))
-      throw new Error('pendingChanges');
+    if (pendingDraft(id)) throw new Error('pendingChanges');
+    const before = snapshot.notes.get(id);
     await (await database).delete('notes', id);
+    if (snapshot.notes.get(id) !== before) return;
     const notes = new Map(snapshot.notes);
     notes.delete(id);
     publish(notes);
