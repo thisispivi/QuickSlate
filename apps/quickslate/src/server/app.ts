@@ -100,7 +100,8 @@ export async function buildApp(
   app.setErrorHandler((error, request, reply) => {
     if (error instanceof ZodError || isDataException(error))
       return reply.code(400).send({ error: 'validation' });
-    if (error instanceof HttpError) return reply.code(error.statusCode).send({ error: error.code });
+    if (error instanceof HttpError)
+      return reply.code(error.statusCode).send({ error: error.code, tag: error.tag });
     const status =
       typeof error === 'object' &&
       error !== null &&

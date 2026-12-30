@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { CheckIcon, TrashIcon } from '@phosphor-icons/react';
+import { ApiError } from '../sync/api';
 import { Dialog } from '../../components/dialog';
 import { limits, tagColourSchema } from '../../shared/contracts';
 import type { TagColour } from '../../shared/contracts';
@@ -40,7 +41,8 @@ export function TagDialog({
       if (next !== name) await onRename(name, next);
       if (chosen !== colour) await onColour(next, chosen);
       onClose();
-    } catch {
+    } catch (cause) {
+      if (cause instanceof ApiError && cause.tag) setError(t('tagTooLong', { name: cause.tag }));
       setBusy(false);
     }
   };

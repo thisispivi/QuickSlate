@@ -796,6 +796,17 @@ describe.skipIf(!databaseUrl)('real PostgreSQL API', () => {
     expect((await send('PUT', '/api/tags/colour', { name: word, colour: 'teal' })).statusCode).toBe(
       200,
     );
+    const before = await notes();
+    const replacement = 'x'.repeat(limits.tag);
+    const invalid = await send('PATCH', '/api/tags', { name: word, replacement });
+    expect(invalid.statusCode).toBe(400);
+    expect(invalid.json()).toEqual({ error: 'tagTooLong', tag: replacement + '/child' });
+    expect(await notes()).toEqual(before);
+    expect(
+      (await db.query('SELECT name FROM tags WHERE name=ANY($1)', [[word, word + '/child']]))
+        .rowCount,
+    ).toBe(2);
+    expect((await app.inject({ url: '/api/export', headers: headers() })).statusCode).toBe(200);
     const renamed = await send('PATCH', '/api/tags', { name: word, replacement: `${word}x` });
     expect(renamed.statusCode).toBe(200);
     expect(renamed.json<{ ids: string[] }>().ids.sort()).toEqual([first, second].sort());
