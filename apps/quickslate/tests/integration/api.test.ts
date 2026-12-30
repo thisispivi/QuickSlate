@@ -1583,6 +1583,22 @@ describe.skipIf(!databaseUrl)('real PostgreSQL API', () => {
     }
   });
 
+  it('saves and imports distinct words at the content limit', async () => {
+    const content =
+      Array.from({ length: 250000 }, (_, i) => String(i).padStart(7, '0')).join(' ') + '!';
+    expect(content).toHaveLength(limits.content);
+    const id = randomUUID();
+    const response = await app.inject({
+      method: 'PUT',
+      url: '/api/notes/' + id,
+      headers: headers(),
+      payload: { ...blankNote(), id, content, baseVersion: 0, mutationId: randomUUID() },
+    });
+    expect(response.statusCode).toBe(200);
+    expect((await importArchive({ 'large.md': strToU8(content) })).statusCode).toBe(200);
+    expect((await db.query('SELECT id FROM notes WHERE content=$1', [content])).rowCount).toBe(2);
+  });
+
   it('saves a note at the content limit in three-byte characters', async () => {
     const id = randomUUID();
     const response = await app.inject({
