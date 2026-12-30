@@ -13,7 +13,7 @@ RUN --mount=type=secret,id=sentry_auth_token,required=false \
     if [ -n "$token" ] && [ "$token" != "disabled" ]; then export SENTRY_AUTH_TOKEN="$token"; fi; \
     pnpm build && pnpm prune --prod --ignore-scripts
 
-FROM postgres:19-alpine@sha256:5486f5ec5895b1865a92723024e364ed90d09f3def5380251a0523df50608baa AS runtime
+FROM postgres:19-alpine@sha256:6b82e2d3451fb17269ec8993e3aaad8e02f8d729c8c207a0a3cb83a3e938b6b8 AS runtime
 RUN apk upgrade --no-cache && apk add --no-cache nodejs tar su-exec age && rm /usr/local/bin/gosu && addgroup -g 10001 quickslate && adduser -D -u 10001 -G quickslate quickslate
 WORKDIR /app/apps/quickslate
 COPY .node-version ./

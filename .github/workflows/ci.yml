@@ -54,7 +54,7 @@ jobs:
         working-directory: apps/quickslate
     services:
       postgres:
-        image: postgres:19-alpine@sha256:5486f5ec5895b1865a92723024e364ed90d09f3def5380251a0523df50608baa
+        image: postgres:19-alpine@sha256:6b82e2d3451fb17269ec8993e3aaad8e02f8d729c8c207a0a3cb83a3e938b6b8
         env:
           POSTGRES_USER: quickslate
           POSTGRES_PASSWORD: integration-only
@@ -76,6 +76,14 @@ jobs:
           cache: pnpm
           cache-dependency-path: pnpm-lock.yaml
       - run: pnpm install --frozen-lockfile
+      - name: Compare PostgreSQL images
+        working-directory: .
+        run: |
+          pattern='postgres:[^ ]+@sha256:[a-f0-9]{64}'
+          image=$(grep -oE "$pattern" docker-compose.yml)
+          for file in compose.ghcr.yml apps/quickslate/Dockerfile .github/workflows/ci.yml; do
+            test "$(grep -oE "$pattern" "$file")" = "$image" || { echo "PostgreSQL image differs in $file"; exit 1; }
+          done
       - name: Validate workflows and shell steps
         working-directory: .
         run: >-
