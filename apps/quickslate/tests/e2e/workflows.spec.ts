@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import type { Cookie, Locator, Page, Route } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
-import { blankNote, saveResultSchema } from '../../src/shared/contracts';
+import { blankNote, noteSchema, saveResultSchema } from '../../src/shared/contracts';
 
 const username = process.env.E2E_USERNAME ?? 'verification';
 const password = process.env.E2E_PASSWORD ?? 'verification-password-only';
@@ -2489,4 +2489,42 @@ test('typing during a refresh write survives the next edit and reload', async ({
   await expect(page.locator('.sync-state')).toHaveText('Saved');
   await page.reload();
   await expect(field).toHaveValue(title + '!x');
+});
+
+test('a second browser deleting a note removes it on the next poll', async ({ page, browser }) => {
+  await page.clock.install();
+  await login(page);
+  const title = `Remote ${Date.now()}`;
+  await newMarkdownNote(page, title, 'cached');
+  const id = new URL(page.url()).searchParams.get('note');
+  await showList(page);
+  const row = page.locator('.note-list-panel').getByRole('option', { name: title });
+  await expect(row).toBeVisible();
+  const other = await browser.newContext({ storageState: { cookies, origins: [] } });
+  try {
+    const path = new URL('/api/notes/' + id, page.url()).href;
+    const headers = { 'X-QuickSlate': '1', Origin: new URL(page.url()).origin };
+    const note = noteSchema.parse(await (await other.request.get(path)).json());
+    const trash = await other.request.put(path, {
+      headers,
+      data: {
+        ...note,
+        deletedAt: new Date().toISOString(),
+        baseVersion: note.version,
+        mutationId: crypto.randomUUID(),
+      },
+    });
+    const saved = saveResultSchema.parse(await trash.json());
+    const removed = await other.request.delete(path, {
+      headers,
+      data: { confirmation: 'DELETE', version: saved.note.version },
+    });
+    expect(removed.ok()).toBe(true);
+    const refreshed = page.waitForResponse((response) => response.url().includes('/api/notes?'));
+    await page.clock.fastForward(21_000);
+    await refreshed;
+    await expect(row).toHaveCount(0);
+  } finally {
+    await other.close();
+  }
 });

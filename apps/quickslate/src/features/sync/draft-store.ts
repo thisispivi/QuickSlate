@@ -419,6 +419,14 @@ export function createDraftStore(userId: string) {
     } catch (error) {
       if (error instanceof ApiError && error.status === 401)
         publish(snapshot.notes, 'sessionExpired');
+      if (
+        error instanceof ApiError &&
+        error.status === 404 &&
+        before &&
+        before.version > 0 &&
+        snapshot.notes.get(id) === before
+      )
+        await remove(id).catch(() => publish(snapshot.notes, 'storageError'));
     }
   }
 

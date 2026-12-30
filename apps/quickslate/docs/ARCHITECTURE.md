@@ -229,10 +229,13 @@ characters of the content without leading `#`, `>`, `*`, `-` and whitespace,
 compared case-insensitively, then the note id; accented names can still differ
 slightly between the database collation and the browser. The list header shows
 the number of loaded notes, the folder's total when a folder has more to load,
-and "50+ notes" elsewhere while more pages exist. Failed list, search and
-pagination requests offer Retry alongside local notes. The 20-second background
-refresh reloads as many rows as are loaded, so "Load more" results stay. A link
-or reload that names a view, folder or tag shows that list; only a bare address
+and "50+ notes" elsewhere while more pages exist. Online lists include new
+in-memory notes and overlay queued edits, marked as unsaved. A missing note is
+removed from the device after a 404 unless it has local changes. Offline lists
+and failed requests retain cached notes. Failed list, search and pagination
+requests offer Retry alongside local notes. The 20-second background refresh
+reloads as many rows as are loaded, so "Load more" results stay. A link or
+reload that names a view, folder or tag shows that list; only a bare address
 reopens the last note.
 
 Tags: writing `#tag` in a note tags it. `src/shared/inline-tags.ts` finds inline

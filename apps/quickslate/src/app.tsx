@@ -262,6 +262,12 @@ function Workspace({
       refresh();
     }
   }, [snapshot.conflicts, notify, refresh, t]);
+  const previousPending = useRef(snapshot.pending);
+  useEffect(() => {
+    if (snapshot.pending < previousPending.current) refresh();
+    previousPending.current = snapshot.pending;
+  }, [snapshot.pending, refresh]);
+  const overlay = snapshot.status === 'offline' || retry ? undefined : snapshot.queued;
   const visible = useMemo(
     () =>
       visibleNotes(
@@ -272,8 +278,9 @@ function Workspace({
         data.folders,
         scoped,
         preferences.sort,
+        overlay,
       ),
-    [rows, snapshot.notes, location, query, data.folders, scoped, preferences.sort],
+    [rows, overlay, snapshot.notes, location, query, data.folders, scoped, preferences.sort],
   );
   const actions = useNoteActions({
     store,
@@ -446,6 +453,7 @@ function Workspace({
       )}
       <main id="main" className="workspace-main">
         <NoteList
+          queued={snapshot.queued}
           title={heading.title}
           tagColours={data.tagColours}
           view={location.view}

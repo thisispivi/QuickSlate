@@ -211,3 +211,20 @@ it.each(['gone', 'changed', 'replaced', 'unchanged'])(
     expect(store.getSnapshot().pending).toBe(0);
   },
 );
+
+it('drops missing clean notes but preserves typing during a 404', async () => {
+  const note = { ...blankNote(), version: 1 };
+  await store.accept(note);
+  request.mockResolvedValueOnce(failure(404));
+  await store.refresh(note.id);
+  expect(store.getSnapshot().notes.has(note.id)).toBe(false);
+  expect(db.delete).toHaveBeenCalledWith('notes', note.id);
+  await store.accept(note);
+  request.mockImplementationOnce(() => {
+    store.edit(note, { title: 'keep' });
+    return Promise.resolve(failure(404));
+  });
+  await store.refresh(note.id);
+  expect(store.getSnapshot().notes.get(note.id)?.title).toBe('keep');
+  expect(store.getSnapshot().queued.has(note.id)).toBe(true);
+});
