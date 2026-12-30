@@ -16,10 +16,19 @@ SameSite=Strict. Under an `https:` `APP_URL` the cookie is named
 `__Host-quickslate_session`, which forces `Secure`, `Path=/` and no `Domain`;
 over local HTTP it is `quickslate_session`. A session ends after 30 days, or
 sooner when it goes unused for 7 days; its last use is recorded at most once an
-hour. Only token hashes are stored. Password changes revoke other sessions.
-Login, setup and password change have rate limits; first-run setup additionally
-requires a random operator token and uses a database lock to prevent concurrent
-registrations.
+hour. Only token hashes are stored. Password changes replace the current token
+and revoke all previous sessions. There is no fixed session count limit. Setup
+and password changes reject a small local list of common passwords. Existing
+passwords still work at login.
+
+QuickSlate keeps single-account setup simple by relying on a password. For a
+second factor, restrict access through a VPN or an authenticating proxy. While
+signed in, notes are readable by anyone with access to the browser profile.
+Protect the device and sign out on shared devices. Security fixes are
+prioritized by impact and shipped through normal checked releases. There is no
+guaranteed patch deadline. Login, setup and password change have rate limits;
+first-run setup additionally requires a random operator token and uses a
+database lock to prevent concurrent registrations.
 
 Failed authentication is logged as structured warnings for tools such as
 fail2ban. Each carries `event` and the client address `ip`, which respects

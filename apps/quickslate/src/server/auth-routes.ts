@@ -5,6 +5,7 @@ import type { FastifyInstance, FastifyRequest, FastifyReply } from 'fastify';
 import type { Database } from './db.js';
 import type { Config } from './config.js';
 import { locks, transaction } from './db.js';
+import { checkNewPassword } from './password-policy.js';
 import { HttpError } from './http-error.js';
 import { pruneMutations } from './note-service.js';
 import { limits } from '../shared/contracts.js';
@@ -112,6 +113,7 @@ export async function authRoutes(app: FastifyInstance, db: Database, config: Con
       request.log.warn({ event: 'setup_token_rejected', ip: request.ip });
       throw new HttpError(403, 'setupToken');
     }
+    checkNewPassword(input.password);
     const passwordHash = await hash(input.password, passwordOptions);
     const userId = await transaction(db, async (client) => {
       await client.query('SELECT pg_advisory_xact_lock($1)', [locks.setup]);
@@ -178,6 +180,7 @@ export async function authRoutes(app: FastifyInstance, db: Database, config: Con
       request.log.warn({ event: 'password_change_failed', ip: request.ip });
       throw new HttpError(400, 'credentials');
     }
+    checkNewPassword(input.password);
     const passwordHash = await hash(input.password, passwordOptions);
     return createSession(request.userId, current, request, reply, passwordHash);
   });
