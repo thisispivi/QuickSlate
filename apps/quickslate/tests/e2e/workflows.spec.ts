@@ -1175,8 +1175,9 @@ test('keyboard users reach every area quickly and assistive technology hears nam
   await expect(list.getByRole('option', { name: `Beta ${word}` })).toBeFocused();
   await page.keyboard.press('Enter');
   await expect(page.getByLabel('Give it a title, if you like')).toHaveValue(`Beta ${word}`);
-  await showList(page);
-  await list.getByRole('option', { name: `Beta ${word}` }).focus();
+  await expect(page.getByLabel('Give it a title, if you like')).toBeFocused();
+  await page.locator('.list-tab[aria-pressed="false"]').press('Enter');
+  await expect(list.getByRole('option', { name: `Beta ${word}` })).toBeFocused();
   await page.keyboard.press('Delete');
   await expect(list.getByRole('option')).toHaveCount(2);
   await expect(list.getByRole('option', { name: `Alpha ${word}` })).toBeFocused();

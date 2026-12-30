@@ -340,6 +340,17 @@ function Workspace({
     compact: () => onPreferences({ sidebarHidden: !preferences.sidebarHidden }),
   });
   const heading = viewHeading(location, data.folders, t);
+  const keyboardRow = useRef<string | null>(null);
+  useEffect(() => {
+    const id = keyboardRow.current;
+    if (!id) return;
+    if (editing && id === selectedId) {
+      document.querySelector<HTMLElement>('.editor-panel .note-title')?.focus();
+    } else {
+      keyboardRow.current = null;
+      if (!editing) document.querySelector<HTMLElement>(`.note-list [data-note="${id}"]`)?.focus();
+    }
+  }, [editing, selectedId]);
   const listTab = { label: heading.title, icon: heading.icon, onShow: () => setEditing(false) };
   const panelProps = {
     store,
@@ -473,7 +484,10 @@ function Workspace({
                 }
               : undefined
           }
-          onOpen={(id, permanent) => void openNote(id, true, permanent ?? false)}
+          onOpen={(id, permanent, keyboard) => {
+            keyboardRow.current = keyboard ? id : null;
+            void openNote(id, true, permanent ?? false);
+          }}
           onTrash={actions.trash}
           onNew={create}
           onMenu={() => setMobileNav(true)}

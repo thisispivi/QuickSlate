@@ -83,7 +83,7 @@ export function NoteList({
   tags: string[];
   onTags: (tags: string[]) => void;
   scope?: { name: string; active: boolean; onChange: (active: boolean) => void };
-  onOpen: (id: string, permanent?: boolean) => void;
+  onOpen: (id: string, permanent?: boolean, keyboard?: boolean) => void;
   onTrash: (id: string) => void;
   onNew: () => void;
   onMenu: () => void;
@@ -529,7 +529,9 @@ export function NoteList({
                   tabIndex={note.id === tabbable ? 0 : -1}
                   aria-selected={selecting ? selected.has(note.id) : selectedId === note.id}
                   aria-describedby={`note-${note.id}-excerpt note-${note.id}-meta`}
-                  onClick={() => (selecting ? onSelect(note.id) : onOpen(note.id))}
+                  onClick={(event) =>
+                    selecting ? onSelect(note.id) : onOpen(note.id, false, event.detail === 0)
+                  }
                   onDoubleClick={() => onOpen(note.id, true)}
                   onFocus={() => setFocused(note.id)}
                   onKeyDown={(event) => keyDown(event, note.id)}

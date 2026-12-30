@@ -157,13 +157,14 @@ sent, and the browser bundle leaves the SDK out.
 Keyboard model: each composite widget has one Tab stop and moves with the arrow
 keys, following the WAI-ARIA Authoring Practices, through `moveFocus` in
 `src/components/roving.ts`. The note list is a listbox: ↑/↓/Home/End move,
-typing jumps to a title, Enter opens and Delete moves the note to Trash with
-Undo; the "Select notes" button enters selection mode, where a click or Space
-toggles a note, the bar offers Select all and Cancel, and the bulk actions stay
-disabled until something is selected. Each option holds only the title, so it is
-the accessible name, while the excerpt and date describe it and a stretched
-pseudo-element keeps the whole row clickable. The folders are an ARIA tree in
-its flat form (each row is a `treeitem` with `aria-level`, `aria-setsize` and
+typing jumps to a title, Enter focuses the opened note title and returning to
+the list restores the row. Delete moves the note to Trash with Undo; the "Select
+notes" button enters selection mode, where a click or Space toggles a note, the
+bar offers Select all and Cancel, and the bulk actions stay disabled until
+something is selected. Each option holds only the title, so it is the accessible
+name, while the excerpt and date describe it and a stretched pseudo-element
+keeps the whole row clickable. The folders are an ARIA tree in its flat form
+(each row is a `treeitem` with `aria-level`, `aria-setsize` and
 `aria-posinset`), in `src/features/notes/folder-tree.tsx`: ↑/↓/Home/End move,
 typing jumps to a name, →/← open, close or move to the child or parent, Enter
 opens, F2 renames inline, Delete moves the folder to Trash with Undo, and
