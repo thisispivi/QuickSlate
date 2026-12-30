@@ -1,7 +1,7 @@
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import type { PoolClient } from 'pg';
 import type { Note, SaveNote, SaveResult } from '../shared/contracts.js';
-import { attachmentIds } from '../shared/contracts.js';
+import { attachmentIds, noteSchema } from '../shared/contracts.js';
 import { noteColumns } from './sql-columns.js';
 import { HttpError } from './http-error.js';
 import { lockScopes } from './db.js';
@@ -65,11 +65,22 @@ export async function saveNote(
     userId + input.mutationId,
     lockScopes.mutation,
   ]);
-  const replay = await client.query<{ result: SaveResult }>(
+  type Receipt = Pick<Note, 'id' | 'createdAt' | 'updatedAt' | 'version'> & { digest: string };
+  const digest = () =>
+    createHash('sha256')
+      .update(JSON.stringify([id, input]))
+      .digest('hex');
+  const replay = await client.query<{ result: SaveResult | Receipt }>(
     'SELECT result FROM mutations WHERE id=$1 AND user_id=$2',
     [input.mutationId, userId],
   );
-  if (replay.rows[0]) return replay.rows[0].result;
+  const previous = replay.rows[0]?.result;
+  if (previous) {
+    if ('note' in previous) return previous;
+    if (previous.id !== id || previous.digest !== digest())
+      throw new HttpError(409, 'versionConflict');
+    return { note: noteSchema.parse({ ...input, ...previous }), conflict: null };
+  }
   await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1,$2))', [
     id,
     lockScopes.note,
@@ -127,7 +138,17 @@ export async function saveNote(
   await client.query('INSERT INTO mutations(id,user_id,result,note_ids) VALUES($1,$2,$3,$4)', [
     input.mutationId,
     userId,
-    JSON.stringify(result),
+    JSON.stringify(
+      result.conflict
+        ? result
+        : {
+            id: result.note.id,
+            version: result.note.version,
+            createdAt: result.note.createdAt,
+            updatedAt: result.note.updatedAt,
+            digest: digest(),
+          },
+    ),
     [result.note.id, ...(result.conflict ? [result.conflict.id] : [])],
   ]);
   return result;

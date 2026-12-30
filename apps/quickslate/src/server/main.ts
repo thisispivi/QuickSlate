@@ -1,3 +1,4 @@
+import { pruneMutations } from './note-service.js';
 import { existsSync } from 'node:fs';
 import { applicationVersion, readConfig } from './config.js';
 import { createPool, migrate } from './db.js';
@@ -26,10 +27,18 @@ process.on('uncaughtException', (error) => {
   reportError('process_crashed', error);
   void flushErrors().finally(() => process.exit(1));
 });
+const cleanup = setInterval(
+  () => {
+    void pruneMutations(db).catch(() => app.log.error({ event: 'mutation_cleanup_failed' }));
+  },
+  24 * 60 * 60 * 1000,
+);
+cleanup.unref();
 let stopping = false;
 async function shutdown() {
   if (stopping) return;
   stopping = true;
+  clearInterval(cleanup);
   await app.close();
   await db.end();
   await flushErrors();

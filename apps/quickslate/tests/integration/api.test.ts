@@ -1604,6 +1604,36 @@ describe.skipIf(!databaseUrl)('real PostgreSQL API', () => {
     expect(rows.rows.map((row) => row.name)).toEqual(['Home', 'inlineexport', 'inlinework/x']);
   });
 
+  it('replays a compact receipt after later edits', async () => {
+    const id = randomUUID();
+    const first = randomUUID();
+    const put = (version: number) =>
+      app.inject({
+        method: 'PUT',
+        url: '/api/notes/' + id,
+        headers: headers(),
+        payload: {
+          ...blankNote(),
+          id,
+          content: 'x'.repeat(100000) + version,
+          baseVersion: version,
+          mutationId: version ? randomUUID() : first,
+        },
+      });
+    const original = await put(0);
+    expect(original.statusCode).toBe(200);
+    for (let i = 1; i < 60; i++) expect((await put(i)).statusCode).toBe(200);
+    const sizes = await db.query<{ bytes: number }>(
+      'SELECT sum(pg_column_size(m))::int AS bytes FROM mutations m WHERE $1=ANY(note_ids)',
+      [id],
+    );
+    expect(sizes.rows[0]?.bytes).toBeLessThan(100000);
+    expect((await put(0)).json()).toEqual(original.json());
+    expect((await db.query('SELECT version FROM notes WHERE id=$1', [id])).rows[0]).toEqual({
+      version: 60,
+    });
+  });
+
   it('prunes old save records on sign-in and an old replay becomes a conflict copy', async () => {
     const id = randomUUID();
     const first = randomUUID();
