@@ -1176,7 +1176,12 @@ test('keyboard users reach every area quickly and assistive technology hears nam
   await page.keyboard.press('Enter');
   await expect(page.getByLabel('Give it a title, if you like')).toHaveValue(`Beta ${word}`);
   await expect(page.getByLabel('Give it a title, if you like')).toBeFocused();
+  await expect(page).toHaveTitle(`Beta ${word} – QuickSlate`);
+  await expect(
+    page.getByRole('heading', { level: 1, name: `Beta ${word}`, exact: true }),
+  ).toBeVisible();
   await page.locator('.list-tab[aria-pressed="false"]').press('Enter');
+  await expect(page).toHaveTitle('Inbox – QuickSlate');
   await expect(list.getByRole('option', { name: `Beta ${word}` })).toBeFocused();
   await page.keyboard.press('Delete');
   await expect(list.getByRole('option')).toHaveCount(2);

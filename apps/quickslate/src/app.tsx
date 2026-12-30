@@ -9,7 +9,7 @@ import {
 } from 'react';
 import { z } from 'zod';
 import { SidebarSimpleIcon } from '@phosphor-icons/react';
-import { bootstrapSchema } from './shared/contracts';
+import { bootstrapSchema, noteTitle } from './shared/contracts';
 import type { Preferences, Folder } from './shared/contracts';
 import { LocaleContext, useI18n, errorKey } from './i18n/context';
 import { api, ApiError } from './features/sync/api';
@@ -340,6 +340,13 @@ function Workspace({
     compact: () => onPreferences({ sidebarHidden: !preferences.sidebarHidden }),
   });
   const heading = viewHeading(location, data.folders, t);
+  const pageName = editing && selectedNote ? noteTitle(selectedNote, t('untitled')) : heading.title;
+  useEffect(() => {
+    document.title = pageName + ' – QuickSlate';
+    return () => {
+      document.title = 'QuickSlate';
+    };
+  }, [pageName]);
   const keyboardRow = useRef<string | null>(null);
   useEffect(() => {
     const id = keyboardRow.current;
@@ -464,6 +471,7 @@ function Workspace({
         </button>
       )}
       <main id="main" className="workspace-main">
+        {editing && selectedNote && <h1 className="visually-hidden">{pageName}</h1>}
         <NoteList
           queued={snapshot.queued}
           title={heading.title}
