@@ -65,8 +65,11 @@ services:
     restart: unless-stopped
     environment:
       POSTGRES_DB: quickslate
-      POSTGRES_USER: quickslate
+      POSTGRES_USER: postgres
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Run pnpm run setup first}
+    configs:
+      - source: database-init
+        target: /docker-entrypoint-initdb.d/01-quickslate.sql
     volumes:
       - ${POSTGRES_PATH:-./data/postgres}:/var/lib/postgresql
     healthcheck:
@@ -105,3 +108,11 @@ services:
 secrets:
   sentry_auth_token:
     file: ${SENTRY_AUTH_TOKEN_FILE:-.sentry-auth-token.disabled}
+
+configs:
+  database-init:
+    content: |
+      \getenv app_password POSTGRES_PASSWORD
+      CREATE ROLE quickslate LOGIN PASSWORD :'app_password';
+      ALTER DATABASE quickslate OWNER TO quickslate;
+      ALTER ROLE postgres PASSWORD NULL;
