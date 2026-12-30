@@ -8,8 +8,10 @@ tests and workflow changes can keep their version.
 
 Image builds verify the runtime against `.node-version`. Release rebuilds the
 runtime stage to fetch Alpine package updates while retaining the build cache.
-Image scanning is deferred until a scanner, update policy and triage process are
-agreed. Refreshing packages cannot detect vulnerabilities without fixes.
+Trivy checks the lockfile and built image on code pull requests. A weekly run
+checks the current lockfile and published latest image. Fixable high and
+critical findings block the check. Review the affected package and update the
+dependency or base image before merging. Scanner failures also fail the job.
 
 ## Deliberate boundaries
 

@@ -113,6 +113,9 @@ jobs:
       - run: docker compose -f compose.ghcr.yml config --quiet
         working-directory: .
       - run: docker compose up -d --build --wait
+      - name: Scan packages and the built image
+        working-directory: .
+        run: bash .github/scan.sh quickslate:local
       - run: |
           set -a
           . ../../.env
