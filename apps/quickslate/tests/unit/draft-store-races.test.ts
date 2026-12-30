@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { useNoteActions } from '../../src/features/notes/use-note-actions';
 import { blankNote } from '../../src/shared/contracts';
 import { createDraftStore } from '../../src/features/sync/draft-store';
 
@@ -227,4 +228,34 @@ it('drops missing clean notes but preserves typing during a 404', async () => {
   await store.refresh(note.id);
   expect(store.getSnapshot().notes.get(note.id)?.title).toBe('keep');
   expect(store.getSnapshot().queued.has(note.id)).toBe(true);
+});
+
+vi.mock('react', () => ({ useState: (value: unknown) => [value, vi.fn()] }));
+vi.mock('../../src/i18n/context', () => ({
+  useI18n: () => ({ t: (key: string) => key }),
+  errorKey: () => 'error',
+}));
+
+it('leaves the first note unchanged when opening the second fails', async () => {
+  const first = blankNote();
+  const second = blankNote();
+  const notify = vi.fn();
+  const open = vi
+    .spyOn(store, 'open')
+    .mockResolvedValueOnce(first)
+    .mockRejectedValueOnce(new Error('offline'));
+  const edit = vi.spyOn(store, 'edit');
+  const actions = useNoteActions({
+    store,
+    notify,
+    openNote: vi.fn(),
+    selectedId: null,
+    selected: new Set([first.id, second.id]),
+    setSelected: vi.fn(),
+  });
+  actions.onBulk('trash');
+  await vi.waitFor(() => expect(notify).toHaveBeenCalledWith('error', undefined, 'error'));
+  expect(open).toHaveBeenCalledTimes(2);
+  expect(edit).not.toHaveBeenCalled();
+  expect(store.getSnapshot().pending).toBe(0);
 });

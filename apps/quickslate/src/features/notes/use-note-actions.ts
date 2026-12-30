@@ -92,8 +92,12 @@ export function useNoteActions({
   }
   async function bulk(fields: Partial<NoteFields>) {
     const previous: { id: string; fields: Partial<NoteFields> }[] = [];
-    for (const id of selected) {
-      const note = await store.open(id);
+    const opened = [];
+    for (const id of selected) opened.push(await store.open(id));
+    const notes = store.getSnapshot().notes;
+    for (const original of opened) {
+      const { id } = original;
+      const note = notes.get(id) ?? original;
       const changes = fields.tags ? { tags: [...new Set([...note.tags, ...fields.tags])] } : fields;
       const before: Partial<NoteFields> = {};
       for (const key of Object.keys(changes) as (keyof NoteFields)[])

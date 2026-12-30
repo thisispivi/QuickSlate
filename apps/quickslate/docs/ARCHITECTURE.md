@@ -302,9 +302,10 @@ notes (drawer, URL sync, global shortcuts and their editor, the command palette,
 workspace chrome and dialogs) lives in `src/features/workspace`. Opening a note
 or changing view pushes a history entry; startup and `popstate` restore state
 without pushing, so Back and Forward move between notes and views and a reload
-keeps them. Reversible actions (moving notes to Trash, archiving, bulk moves and
-tags, restoring a revision) show a toast whose Undo edits the notes back through
-the normal versioned save, so a conflict follows the usual conflict path. Toasts
+keeps them. Bulk actions open every selected note before editing any of them.
+Reversible actions (moving notes to Trash, archiving, bulk moves and tags,
+restoring a revision) show a toast whose Undo edits the notes back through the
+normal versioned save, so a conflict follows the usual conflict path. Toasts
 stay 10 seconds with an action and 5 without, pause while hovered or focused,
 and close with Escape. Errors that belong to a field or a form (a folder or tag
 name, a password, an import) stay inline next to it with `role="alert"`; errors
