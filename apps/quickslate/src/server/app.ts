@@ -4,15 +4,15 @@ import helmet from '@fastify/helmet';
 import rateLimit from '@fastify/rate-limit';
 import multipart from '@fastify/multipart';
 import fastifyStatic from '@fastify/static';
-import { mkdir, readFile } from 'node:fs/promises';
-import { resolve, join } from 'node:path';
+import { mkdir } from 'node:fs/promises';
+import { resolve } from 'node:path';
 import pg from 'pg';
 import { ZodError } from 'zod';
 import { createHash, timingSafeEqual } from 'node:crypto';
 import type { Config } from './config.js';
 import { applicationVersion } from './config.js';
-import { backupStatusSchema, jsonBodyLimit } from '../shared/contracts.js';
-import type { BackupStatus } from '../shared/contracts.js';
+import { jsonBodyLimit } from '../shared/contracts.js';
+import { backupStatus } from './backup-status.js';
 import type { Database } from './db.js';
 import { authRoutes } from './auth-routes.js';
 import { noteRoutes } from './note-routes.js';
@@ -150,16 +150,7 @@ export async function buildApp(
   tagRoutes(app, db);
   attachmentRoutes(app, db, config);
   transferRoutes(app, db, config);
-  app.get('/api/backup-status', async (): Promise<BackupStatus> => {
-    const last = await readFile(join(config.BACKUP_DIR, 'status.json'), 'utf8')
-      .then((text) => backupStatusSchema.shape.last.parse(JSON.parse(text)))
-      .catch(() => null);
-    return {
-      last,
-      retentionDays: config.BACKUP_RETENTION_DAYS,
-      intervalHours: config.BACKUP_INTERVAL_HOURS,
-    };
-  });
+  app.get('/api/backup-status', async () => backupStatus(config));
   if (serveStatic) {
     await app.register(fastifyStatic, {
       root: resolve('dist/client'),

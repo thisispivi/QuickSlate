@@ -1,4 +1,5 @@
 import { spawn } from 'node:child_process';
+import { backupStatus } from '../src/server/backup-status.js';
 import { createHash } from 'node:crypto';
 import { createReadStream } from 'node:fs';
 import { cp, mkdir, mkdtemp, readdir, rename, rm, stat, writeFile } from 'node:fs/promises';
@@ -198,6 +199,7 @@ export async function backup(config: Config, progress = { step: 'prepare' }) {
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   process.umask(0o077);
   const config = readConfig();
+  if (process.argv.includes('--health')) process.exit((await backupStatus(config)).overdue ? 1 : 0);
   initObservability(config.BUGSINK_DSN_BACKUP, config.NODE_ENV, await applicationVersion());
   const run = async () => {
     const progress = { step: 'prepare' };

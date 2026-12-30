@@ -73,6 +73,11 @@ services:
     image: ghcr.io/thisispivi/quickslate:${IMAGE_TAG:-latest}
     restart: unless-stopped
     init: true
+    healthcheck:
+      test: ["CMD", "node", "dist/server/scripts/backup.js", "--health"]
+      interval: 1m
+      timeout: 10s
+      retries: 2
     command: ["node", "dist/server/scripts/backup.js", "--schedule"]
     environment:
       <<: *environment

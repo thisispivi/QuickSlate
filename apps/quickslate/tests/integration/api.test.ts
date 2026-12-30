@@ -1515,7 +1515,16 @@ describe.skipIf(!databaseUrl)('real PostgreSQL API', () => {
     expect(await status()).toMatchObject({
       last: { completedAt: '2026-12-19T08:00:00.000Z', file: 'a.tar.gz' },
     });
-    await rm(join(uploads, 'status.json'));
+    const file = join(uploads, 'status.json');
+    await writeFile(
+      file,
+      JSON.stringify({ completedAt: new Date(Date.now() - 49 * 3600000).toISOString() }),
+    );
+    expect(await status()).toMatchObject({ overdue: true });
+    await writeFile(file, JSON.stringify({ completedAt: new Date().toISOString() }));
+    expect(await status()).toMatchObject({ overdue: false });
+    await rm(file);
+    expect(await status()).toMatchObject({ overdue: true, last: null });
   });
 
   it('expires a session left idle for seven days and refreshes active ones hourly', async () => {

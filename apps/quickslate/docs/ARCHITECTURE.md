@@ -127,8 +127,10 @@ authorised routes. A file can be deleted permanently once no note's current text
 refers to it. Only PNG, JPEG, GIF, WebP, and AVIF render inline; every other
 file, including SVG, downloads as an attachment.
 
-The backup interval accepts 1–596 whole hours to avoid timer overflow. Backups
-take an exclusive advisory lock while mutation transactions take its shared
+Settings and the worker health check warn when no valid backup status exists or
+the last completed backup is older than twice the configured interval. The
+backup interval accepts 1–596 whole hours to avoid timer overflow. Backups take
+an exclusive advisory lock while mutation transactions take its shared
 counterpart. The backup holds it for the database dump and the uploads copy
 only, which keeps them consistent; compression, encryption and retention run
 unlocked in a working folder outside the backup directory. A compressed archive,
