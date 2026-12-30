@@ -71,6 +71,7 @@ export default defineConfig(({ mode }) => ({
       : []),
   ],
   build: {
+    target: 'baseline-widely-available',
     outDir: mode === 'demo' ? 'dist/demo' : 'dist/client',
     sourcemap: uploadsSourceMaps && mode === 'production' ? 'hidden' : false,
   },

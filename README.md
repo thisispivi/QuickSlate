@@ -131,6 +131,10 @@ model and sync design in detail.
 
 ## Getting Started
 
+QuickSlate targets Baseline Widely Available browsers. The current build targets
+Chrome and Edge 111+, Firefox 114+ and Safari 16.4+. The main script budget is
+215 kB over Brotli, or 260 kB with optional browser error reporting enabled.
+
 **[Install QuickSlate from GHCR](#install-from-ghcr)** with Docker Compose.
 The [published image](https://github.com/thisispivi/QuickSlate/pkgs/container/quickslate)
 runs both the app and backup worker. The steps below build from source.
