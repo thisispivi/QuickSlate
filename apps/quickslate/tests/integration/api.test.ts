@@ -945,6 +945,25 @@ describe.skipIf(!databaseUrl)('real PostgreSQL API', () => {
     expect(offline.map((note) => note.id)).toEqual(server.map((note) => note.id));
   });
 
+  it.each(['_', '%', '\\'])('matches %s literally in searches', async (character) => {
+    const word = 'literal' + randomUUID().slice(0, 8);
+    const title = word + character + 'text';
+    await db.query(
+      "INSERT INTO notes(id,user_id,title) SELECT gen_random_uuid(),id,unnest($1::text[]) FROM users WHERE username='tester'",
+      [[title, word + 'Xtext']],
+    );
+    for (const q of [character, title]) {
+      const response = await app.inject({
+        url: '/api/notes',
+        query: { view: 'all', q },
+        headers: headers(),
+      });
+      const titles = response.json<{ notes: NoteSummary[] }>().notes.map((note) => note.title);
+      expect(titles).toContain(title);
+      expect(titles).not.toContain(word + 'Xtext');
+    }
+  });
+
   it('searches every note unless the search is limited to a folder or tag', async () => {
     const userId = "(SELECT id FROM users WHERE username='tester')";
     const work = randomUUID();
