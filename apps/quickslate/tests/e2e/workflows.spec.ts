@@ -1536,15 +1536,28 @@ test('folders reorder and nest by drag and drop or with Alt and the arrow keys',
 
   const drag = async (source: Locator, zone: 'before' | 'inside') => {
     const target = item(a);
-    await target.evaluate((row) => row.scrollIntoView({ block: 'center' }));
-    await expect(source).toBeInViewport({ ratio: 1 });
-    await source.hover();
-    const box = await target.boundingBox();
-    if (!box) throw new Error('missing row');
+    const points = await target.evaluate(
+      (row, { name, zone }) => {
+        const start = Array.from(row.parentElement?.querySelectorAll('[data-name]') ?? []).find(
+          (element) => element.getAttribute('data-name') === name,
+        );
+        if (!start) throw new Error('missing drag source');
+        row.scrollIntoView({ block: 'center', behavior: 'instant' });
+        const point = (element: Element, before = false) => {
+          const box = element.getBoundingClientRect();
+          const x = box.left + box.width / 2;
+          const y = box.top + (before ? 3 : box.height / 2);
+          if (!element.contains(document.elementFromPoint(x, y)))
+            throw new Error('covered folder row');
+          return { x, y };
+        };
+        return { from: point(start), to: point(row, zone === 'before') };
+      },
+      { name: await source.getAttribute('data-name'), zone },
+    );
+    await page.mouse.move(points.from.x, points.from.y);
     await page.mouse.down();
-    await page.mouse.move(box.x + box.width / 2, box.y + (zone === 'before' ? 3 : box.height / 2), {
-      steps: 8,
-    });
+    await page.mouse.move(points.to.x, points.to.y, { steps: 8 });
     await expect(target).toHaveAttribute('data-drop', zone);
     await page.mouse.up();
   };
