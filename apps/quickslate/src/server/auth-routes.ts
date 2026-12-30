@@ -153,7 +153,7 @@ export async function authRoutes(app: FastifyInstance, db: Database, config: Con
 
   app.get('/api/auth/sessions', async (request) => {
     const result = await db.query<DeviceSession>(
-      `SELECT id=$2 AS current, created_at AS "createdAt", expires_at AS "expiresAt", agent FROM sessions WHERE user_id=$1 AND expires_at > now() AND last_seen_at > now() - interval '7 days' ORDER BY created_at DESC`,
+      `SELECT id=$2 AS current, created_at AS "createdAt", last_seen_at AS "lastSeenAt", expires_at AS "expiresAt", agent FROM sessions WHERE user_id=$1 AND expires_at > now() AND last_seen_at > now() - interval '7 days' ORDER BY created_at DESC`,
       [request.userId, request.sessionHash],
     );
     return result.rows;

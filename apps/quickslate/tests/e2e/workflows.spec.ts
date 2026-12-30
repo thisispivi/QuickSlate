@@ -911,6 +911,28 @@ test('signing out removes offline notes from the browser', async ({ page }) => {
   await expect.poll(stored).toEqual({ databases: 0, journal: 0 });
 });
 
+test('sessions on the same day show sign-in and activity times', async ({ page }) => {
+  await login(page);
+  await page.route('**/api/auth/sessions', (route) =>
+    route.fulfill({
+      json: [1, 2].map((hour) => ({
+        current: false,
+        agent: 'Test browser',
+        createdAt: `2026-01-02T0${hour}:00:00.000Z`,
+        lastSeenAt: `2026-01-02T0${hour}:15:00.000Z`,
+        expiresAt: '2026-02-01T01:00:00.000Z',
+      })),
+    }),
+  );
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await page.getByRole('tab', { name: 'Account', exact: true }).click();
+  const times = page.locator('.session-list small');
+  await expect(times).toHaveCount(2);
+  await expect(times.first()).toContainText('Signed in');
+  await expect(times.first()).toContainText('Last active');
+  expect(new Set(await times.allTextContents()).size).toBe(2);
+});
+
 test('failed loads show an error with Retry instead of empty lists', async ({ page }) => {
   await login(page);
   await newMarkdownNote(page, `Load errors ${Date.now()}`, 'Load errors');

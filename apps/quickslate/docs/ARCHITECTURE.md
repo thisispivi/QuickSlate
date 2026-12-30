@@ -180,7 +180,8 @@ cycle check as saving a folder. Tags move with ↑/↓ and Shift F10 or the Menu
 opens a tag's actions. Settings sections are tabs: General (language, editor),
 Appearance (theme, list layout and order), Sidebar (notes in folders, tag order,
 compact mode), Keyboard shortcuts (hidden on touch devices), Import and export,
-Backups, Account (password, sessions, sign out) and About; each panel loads its
+Backups, Account (password, sessions, sign out) and About. Account shows sign-in
+and last activity times, with activity refreshed hourly. Each panel loads its
 own data and shows its own loading, error and retry states. Two skip links come
 first in the page. The sync status announces only problems and the recovery from
 them; "Saved" is visual only. End-to-end tests run axe against WCAG 2.1 A and
