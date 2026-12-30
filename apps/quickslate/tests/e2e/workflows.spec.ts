@@ -1247,6 +1247,7 @@ test('back and forward move between notes and views, and changes can be undone',
   await expect(toast).toBeVisible();
   await toast.getByRole('button', { name: 'Undo', exact: true }).click();
   await expect(toast).toBeHidden();
+  await expect(page.locator('.sync-state')).toHaveText('Saved');
   await showList(page);
   await page.locator('#note-search').fill(word);
   const list = page.getByRole('listbox', { name: 'Inbox' });
@@ -1533,9 +1534,21 @@ test('folders reorder and nest by drag and drop or with Alt and the arrow keys',
     (await tree.getByRole('treeitem').allTextContents()).filter((text) => text.includes(word));
   await expect.poll(order).toEqual([a, b, c]);
 
-  const box = await item(a).boundingBox();
-  if (!box) throw new Error('missing row');
-  await item(c).dragTo(item(a), { targetPosition: { x: box.width / 2, y: 3 } });
+  const drag = async (source: Locator, zone: 'before' | 'inside') => {
+    const target = item(a);
+    await target.evaluate((row) => row.scrollIntoView({ block: 'center' }));
+    await expect(source).toBeInViewport({ ratio: 1 });
+    await source.hover();
+    const box = await target.boundingBox();
+    if (!box) throw new Error('missing row');
+    await page.mouse.down();
+    await page.mouse.move(box.x + box.width / 2, box.y + (zone === 'before' ? 3 : box.height / 2), {
+      steps: 8,
+    });
+    await expect(target).toHaveAttribute('data-drop', zone);
+    await page.mouse.up();
+  };
+  await drag(item(c), 'before');
   await expect.poll(order).toEqual([c, a, b]);
 
   await item(c).focus();
@@ -1543,7 +1556,7 @@ test('folders reorder and nest by drag and drop or with Alt and the arrow keys',
   await expect.poll(order).toEqual([a, c, b]);
   await expect(item(c)).toBeFocused();
 
-  await item(b).dragTo(item(a), { targetPosition: { x: box.width / 2, y: box.height / 2 } });
+  await drag(item(b), 'inside');
   await expect(item(b)).toHaveAttribute('aria-level', '2');
   await expect(item(a)).toHaveAttribute('aria-expanded', 'true');
   await page.reload();
