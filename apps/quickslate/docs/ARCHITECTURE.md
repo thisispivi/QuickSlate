@@ -177,77 +177,77 @@ reorders a folder among its siblings and "Move to…" changes its parent, so
 neither needs a mouse. `POST /api/folders/:id/move` takes the new parent and
 index and renumbers that parent's folders in one transaction, after the same
 cycle check as saving a folder. Tags move with ↑/↓ and Shift F10 or the Menu key
-opens a tag's actions. Settings sections are tabs: General (language, editor),
-Appearance (theme, list layout and order), Sidebar (notes in folders, tag order,
-compact mode), Keyboard shortcuts (hidden on touch devices), Import and export,
-Backups, Account (password, sessions, sign out) and About. Account shows sign-in
-and last activity times, with activity refreshed hourly. Each panel loads its
-own data and shows its own loading, error and retry states. Two skip links come
-first in the page. The sync status announces only problems and the recovery from
-them; "Saved" is visual only. End-to-end tests run axe against WCAG 2.1 A and
-AA. Layout: the sidebar and one main area. The main area shows either the list
-page of the current view, folder or tag, or the editor; there is no permanent
-list column. The list page's search field searches only that view, folder or tag
-and is labelled after it ("Search in Work"); the palette keeps "Search notes".
-Choosing a view, folder or tag in the sidebar shows its list page; opening a
-note from the list, the tree, the switcher or a tab shows the editor (the
-`editing` state in `src/features/editor/use-open-note.ts`, the same switch
-phones use). The tab strip starts with a button named after the current list
-that returns to it, and the list page shows the same strip, so the open notes
-stay one click away. Open notes sit in Notepad-style tabs above the editor
-(`src/features/editor/tabs.ts` holds the pure model, `tab-strip.tsx` the strip).
-A single click in the list or tree opens a preview tab (italic) that the next
-single click replaces; a double click, the quick switcher, a new note or editing
-makes it permanent. Tabs close with ×, middle click, Delete or Alt W and never
-discard data, since drafts are already durable. Pinned tabs stay first, show
-only the icon and survive Close others and Close to the right. A dot replaces ×
-while the note has a queued draft. The open tabs, their order, pins and the
-preview tab live in preferences (at most 50), so a reload restores them; notes
-that no longer exist are dropped. Alt PageDown/PageUp switch tabs and Alt 1…9
-jumps to one. On mobile the strip is hidden and a count in the editor header
-lists the open notes. Below 768px dialogs open as bottom sheets with a handle
-and safe-area padding, the drawer closes before a dialog opens from it, and
-every control is at least 44px. On touch devices (`hover: none`) the
-command-palette button, shortcut hints and the keyboard-shortcuts setting are
-hidden. At 1280px and wider, "Open to the side" in a tab's menu, or dropping a
-tab on the right half of the editor, shows a second note beside the first; the
-side note is transient and closes below that width or when trashed. Compact mode
-(the former "Hide navigation") gives the editor the whole width; hovering the
-left edge slides the sidebar back over it until the pointer moves away or Escape
-is pressed. With "Show notes in folders" on (the default, a preference), an
-expanded folder also lists its own notes after its subfolders, sorted by title.
-They load on expand, 50 at a time with a "Show N more" row; the first page of
-every open folder and the Inbox comes from one `GET /api/notes/tree` request per
-100 folders, on load and on each background refresh, so a large tree stays
-within the API rate limit, and are cached in the offline store's metadata; local
-drafts are layered on top (`src/features/notes/tree-notes.ts`), so an unsynced
-rename shows at once. Notes in no folder follow the top-level folders at the
-root of the tree, with a "Load more" row since no count is kept for them; the
-Inbox itself appears only once, in the navigation above, which is also where a
-note is dropped to take it out of its folder. Clicking a note opens it without
-changing the list. The open note is highlighted, and opening a note from
-anywhere expands its folders and scrolls it into view. Note rows have Enter, F2
-rename, Delete to Trash, ← to the folder, dragging to another folder, and a
-context menu with Open, Rename, Move to…, Pin, Duplicate, Archive and Move to
-Trash. Inside a folder, the list header is a breadcrumb from Inbox to the
-folder: each ancestor is a link, and each `›` opens a menu of that level's
-folders. Subfolders are listed above the notes when not searching. The list has
-List, Details (columns for name, modified date and tags; List on phones) and
-Grid layouts, and sorts by last modified, date created or name. Both choices are
-preferences, and the server applies the same order (`sort` on `GET /api/notes`)
-as the offline list. Name order uses the trimmed title, otherwise the first 200
-characters of the content without leading `#`, `>`, `*`, `-` and whitespace,
-compared case-insensitively, then the note id; accented names can still differ
-slightly between the database collation and the browser. The list header shows
-the number of loaded notes, the folder's total when a folder has more to load,
-and "50+ notes" elsewhere while more pages exist. Online lists include new
-in-memory notes and overlay queued edits, marked as unsaved. A missing note is
-removed from the device after a 404 unless it has local changes. Offline lists
-and failed requests retain cached notes. Failed list, search and pagination
-requests offer Retry alongside local notes. The 20-second background refresh
-reloads as many rows as are loaded, so "Load more" results stay. A link or
-reload that names a view, folder or tag shows that list; only a bare address
-reopens the last note.
+opens a tag's actions. Settings loads on demand. Its sections are tabs: General
+(language, editor), Appearance (theme, list layout and order), Sidebar (notes in
+folders, tag order, compact mode), Keyboard shortcuts (hidden on touch devices),
+Import and export, Backups, Account (password, sessions, sign out) and About.
+Account shows sign-in and last activity times, with activity refreshed hourly.
+Each panel loads its own data and shows its own loading, error and retry states.
+Two skip links come first in the page. The sync status announces only problems
+and the recovery from them; "Saved" is visual only. End-to-end tests run axe
+against WCAG 2.1 A and AA. Layout: the sidebar and one main area. The main area
+shows either the list page of the current view, folder or tag, or the editor;
+there is no permanent list column. The list page's search field searches only
+that view, folder or tag and is labelled after it ("Search in Work"); the
+palette keeps "Search notes". Choosing a view, folder or tag in the sidebar
+shows its list page; opening a note from the list, the tree, the switcher or a
+tab shows the editor (the `editing` state in
+`src/features/editor/use-open-note.ts`, the same switch phones use). The tab
+strip starts with a button named after the current list that returns to it, and
+the list page shows the same strip, so the open notes stay one click away. Open
+notes sit in Notepad-style tabs above the editor (`src/features/editor/tabs.ts`
+holds the pure model, `tab-strip.tsx` the strip). A single click in the list or
+tree opens a preview tab (italic) that the next single click replaces; a double
+click, the quick switcher, a new note or editing makes it permanent. Tabs close
+with ×, middle click, Delete or Alt W and never discard data, since drafts are
+already durable. Pinned tabs stay first, show only the icon and survive Close
+others and Close to the right. A dot replaces × while the note has a queued
+draft. The open tabs, their order, pins and the preview tab live in preferences
+(at most 50), so a reload restores them; notes that no longer exist are dropped.
+Alt PageDown/PageUp switch tabs and Alt 1…9 jumps to one. On mobile the strip is
+hidden and a count in the editor header lists the open notes. Below 768px
+dialogs open as bottom sheets with a handle and safe-area padding, the drawer
+closes before a dialog opens from it, and every control is at least 44px. On
+touch devices (`hover: none`) the command-palette button, shortcut hints and the
+keyboard-shortcuts setting are hidden. At 1280px and wider, "Open to the side"
+in a tab's menu, or dropping a tab on the right half of the editor, shows a
+second note beside the first; the side note is transient and closes below that
+width or when trashed. Compact mode (the former "Hide navigation") gives the
+editor the whole width; hovering the left edge slides the sidebar back over it
+until the pointer moves away or Escape is pressed. With "Show notes in folders"
+on (the default, a preference), an expanded folder also lists its own notes
+after its subfolders, sorted by title. They load on expand, 50 at a time with a
+"Show N more" row; the first page of every open folder and the Inbox comes from
+one `GET /api/notes/tree` request per 100 folders, on load and on each
+background refresh, so a large tree stays within the API rate limit, and are
+cached in the offline store's metadata; local drafts are layered on top
+(`src/features/notes/tree-notes.ts`), so an unsynced rename shows at once. Notes
+in no folder follow the top-level folders at the root of the tree, with a "Load
+more" row since no count is kept for them; the Inbox itself appears only once,
+in the navigation above, which is also where a note is dropped to take it out of
+its folder. Clicking a note opens it without changing the list. The open note is
+highlighted, and opening a note from anywhere expands its folders and scrolls it
+into view. Note rows have Enter, F2 rename, Delete to Trash, ← to the folder,
+dragging to another folder, and a context menu with Open, Rename, Move to…, Pin,
+Duplicate, Archive and Move to Trash. Inside a folder, the list header is a
+breadcrumb from Inbox to the folder: each ancestor is a link, and each `›` opens
+a menu of that level's folders. Subfolders are listed above the notes when not
+searching. The list has List, Details (columns for name, modified date and tags;
+List on phones) and Grid layouts, and sorts by last modified, date created or
+name. Both choices are preferences, and the server applies the same order
+(`sort` on `GET /api/notes`) as the offline list. Name order uses the trimmed
+title, otherwise the first 200 characters of the content without leading `#`,
+`>`, `*`, `-` and whitespace, compared case-insensitively, then the note id;
+accented names can still differ slightly between the database collation and the
+browser. The list header shows the number of loaded notes, the folder's total
+when a folder has more to load, and "50+ notes" elsewhere while more pages
+exist. Online lists include new in-memory notes and overlay queued edits, marked
+as unsaved. A missing note is removed from the device after a 404 unless it has
+local changes. Offline lists and failed requests retain cached notes. Failed
+list, search and pagination requests offer Retry alongside local notes. The
+20-second background refresh reloads as many rows as are loaded, so "Load more"
+results stay. A link or reload that names a view, folder or tag shows that list;
+only a bare address reopens the last note.
 
 Tags: writing `#tag` in a note tags it. `src/shared/inline-tags.ts` finds inline
 tags (nested with `/`, needing a letter, skipping fenced and inline code, links,

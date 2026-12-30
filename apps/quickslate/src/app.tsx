@@ -1,4 +1,6 @@
 import {
+  lazy,
+  Suspense,
   useCallback,
   useContext,
   useEffect,
@@ -22,7 +24,7 @@ import type { NoteLocation } from './features/notes/note-location';
 import { NoteList } from './features/notes/note-list';
 import { MoveFolderDialog } from './features/notes/organisation-dialogs';
 import { NotePanel } from './features/editor/note-panel';
-import { SettingsDialog } from './features/settings/settings-dialog';
+
 import { usePreferences } from './features/settings/use-preferences';
 import type { PreferenceChange } from './features/settings/use-preferences';
 import { CommandPalette } from './features/workspace/command-palette';
@@ -58,6 +60,12 @@ import { WorkspaceDialogs } from './features/workspace/workspace-dialogs';
 import { MobileBottomNav, SkipLinks, SyncBanner } from './features/workspace/workspace-chrome';
 
 type Bootstrap = z.infer<typeof bootstrapSchema>;
+
+const SettingsDialog = lazy(() =>
+  import('./features/settings/settings-dialog').then((module) => ({
+    default: module.SettingsDialog,
+  })),
+);
 
 export default function App() {
   const [preferences, onPreferences] = usePreferences();
@@ -559,20 +567,22 @@ function Workspace({
         onRetry={() => void store.sync()}
       />
       {settings && (
-        <SettingsDialog
-          preferences={preferences}
-          onPreferences={onPreferences}
-          onClose={() => setSettings(false)}
-          notify={notify}
-          onImported={reloadOrganisation}
-          onLogout={() => {
-            void signOut(store)
-              .then((done) =>
-                done ? onLoggedOut() : notify(t('pendingLogout'), undefined, 'error'),
-              )
-              .catch(fail);
-          }}
-        />
+        <Suspense fallback={null}>
+          <SettingsDialog
+            preferences={preferences}
+            onPreferences={onPreferences}
+            onClose={() => setSettings(false)}
+            notify={notify}
+            onImported={reloadOrganisation}
+            onLogout={() => {
+              void signOut(store)
+                .then((done) =>
+                  done ? onLoggedOut() : notify(t('pendingLogout'), undefined, 'error'),
+                )
+                .catch(fail);
+            }}
+          />
+        </Suspense>
       )}
       {commandsOpen && (
         <CommandPalette

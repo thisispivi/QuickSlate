@@ -165,22 +165,6 @@ export function NoteList({
     name: 'sortName',
   } as const;
   const sortIcons = { modified: ClockIcon, created: CalendarBlankIcon, name: TextAaIcon };
-  const siblingsMenu = (parentId: string | null, current: string, opener: HTMLElement) => {
-    const parent = folders.find((folder) => folder.id === parentId);
-    openMenu(
-      t('foldersIn', { name: parent?.name ?? t('inbox') }),
-      folders
-        .filter((folder) => folder.parentId === parentId && !folder.deletedAt)
-        .map((folder) => ({
-          id: folder.id,
-          label: folder.name,
-          icon: FolderIcon,
-          checked: folder.id === current,
-          run: () => onNavigate({ view: 'all', folder: folder.id }),
-        })),
-      opener,
-    );
-  };
   const typed = useRef({ text: '', at: 0 });
   const [selectMode, setSelectMode] = useState(false);
   const hadSelection = useRef(false);
@@ -251,41 +235,7 @@ export function NoteList({
           <ListIcon />
         </button>
         {trail.length ? (
-          <nav className="breadcrumb" aria-label={t('breadcrumb')}>
-            <ol>
-              <li>
-                <button className="crumb" onClick={() => onNavigate({ view: 'inbox' })}>
-                  {t('inbox')}
-                </button>
-              </li>
-              {trail.map((folder, index) => (
-                <li key={folder.id}>
-                  <button
-                    className="crumb-separator"
-                    aria-label={t('foldersIn', {
-                      name: trail[index - 1]?.name ?? t('inbox'),
-                    })}
-                    aria-haspopup="menu"
-                    onClick={(event) =>
-                      siblingsMenu(folder.parentId, folder.id, event.currentTarget)
-                    }
-                  >
-                    <CaretRightIcon aria-hidden />
-                  </button>
-                  {index === trail.length - 1 ? (
-                    <h1 aria-current="page">{folder.name}</h1>
-                  ) : (
-                    <button
-                      className="crumb"
-                      onClick={() => onNavigate({ view: 'all', folder: folder.id })}
-                    >
-                      {folder.name}
-                    </button>
-                  )}
-                </li>
-              ))}
-            </ol>
-          </nav>
+          <Breadcrumb trail={trail} folders={folders} onNavigate={onNavigate} openMenu={openMenu} />
         ) : (
           <h1>{title}</h1>
         )}
@@ -660,5 +610,70 @@ export function NoteList({
         />
       )}
     </section>
+  );
+}
+
+function Breadcrumb({
+  trail,
+  folders,
+  onNavigate,
+  openMenu,
+}: {
+  trail: Folder[];
+  folders: Folder[];
+  onNavigate: (location: NoteLocation) => void;
+  openMenu: (label: string, items: MenuItem[], opener: HTMLElement) => void;
+}) {
+  const { t } = useI18n();
+  const siblingsMenu = (parentId: string | null, current: string, opener: HTMLElement) => {
+    const parent = folders.find((folder) => folder.id === parentId);
+    openMenu(
+      t('foldersIn', { name: parent?.name ?? t('inbox') }),
+      folders
+        .filter((folder) => folder.parentId === parentId && !folder.deletedAt)
+        .map((folder) => ({
+          id: folder.id,
+          label: folder.name,
+          icon: FolderIcon,
+          checked: folder.id === current,
+          run: () => onNavigate({ view: 'all', folder: folder.id }),
+        })),
+      opener,
+    );
+  };
+  return (
+    <nav className="breadcrumb" aria-label={t('breadcrumb')}>
+      <ol>
+        <li>
+          <button className="crumb" onClick={() => onNavigate({ view: 'inbox' })}>
+            {t('inbox')}
+          </button>
+        </li>
+        {trail.map((folder, index) => (
+          <li key={folder.id}>
+            <button
+              className="crumb-separator"
+              aria-label={t('foldersIn', {
+                name: trail[index - 1]?.name ?? t('inbox'),
+              })}
+              aria-haspopup="menu"
+              onClick={(event) => siblingsMenu(folder.parentId, folder.id, event.currentTarget)}
+            >
+              <CaretRightIcon aria-hidden />
+            </button>
+            {index === trail.length - 1 ? (
+              <h1 aria-current="page">{folder.name}</h1>
+            ) : (
+              <button
+                className="crumb"
+                onClick={() => onNavigate({ view: 'all', folder: folder.id })}
+              >
+                {folder.name}
+              </button>
+            )}
+          </li>
+        ))}
+      </ol>
+    </nav>
   );
 }

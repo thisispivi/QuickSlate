@@ -681,7 +681,7 @@ export function FolderTree({
           const open = isOpen(folder);
           const count = noteCounts[folder.id] ?? 0;
           const renaming = editing?.mode === 'rename' && editing.id === folder.id;
-          const Glyph = open ? FolderOpenIcon : FolderIcon;
+
           return (
             <Fragment key={folder.id}>
               <div
@@ -770,34 +770,13 @@ export function FolderTree({
                 >
                   {expandable && <CaretRightIcon className={open ? 'expanded' : ''} />}
                 </span>
-                <Glyph className="folder-glyph" aria-hidden />
-                {renaming ? (
-                  editor(folder.name)
-                ) : (
-                  <span className="folder-label" data-tooltip={folder.name} data-tooltip-overflow>
-                    {folder.name}
-                  </span>
-                )}
-                {count > 0 && !renaming && (
-                  <span className="folder-count" aria-hidden>
-                    {new Intl.NumberFormat(locale).format(count)}
-                  </span>
-                )}
-                {!renaming && (
-                  <button
-                    className="row-action icon-button"
-                    aria-hidden
-                    aria-label={`${t('folderActions')}: ${folder.name}`}
-                    tabIndex={-1}
-                    onClick={(event) => {
-                      event.stopPropagation();
-                      const rect = event.currentTarget.getBoundingClientRect();
-                      openMenu(folder, rect.left, rect.bottom + 4, event.currentTarget);
-                    }}
-                  >
-                    <DotsThreeIcon />
-                  </button>
-                )}
+                <FolderRowContent
+                  folder={folder}
+                  open={open}
+                  count={count}
+                  renameField={renaming ? editor(folder.name) : null}
+                  openMenu={openMenu}
+                />
               </div>
               {(open || (editing?.mode === 'create' && editing.parentId === folder.id)) &&
                 branch(folder.id, depth + 1)}
@@ -842,6 +821,53 @@ export function FolderTree({
           onClose={() => setMenu(null)}
           items={menu.items}
         />
+      )}
+    </>
+  );
+}
+
+function FolderRowContent({
+  folder,
+  open,
+  count,
+  renameField,
+  openMenu,
+}: {
+  folder: Folder;
+  open: boolean;
+  count: number;
+  renameField: ReactNode;
+  openMenu: (folder: Folder, x: number, y: number, opener: HTMLElement) => void;
+}) {
+  const { t, locale } = useI18n();
+  const Glyph = open ? FolderOpenIcon : FolderIcon;
+  return (
+    <>
+      <Glyph className="folder-glyph" aria-hidden />
+      {renameField ?? (
+        <span className="folder-label" data-tooltip={folder.name} data-tooltip-overflow>
+          {folder.name}
+        </span>
+      )}
+      {count > 0 && !renameField && (
+        <span className="folder-count" aria-hidden>
+          {new Intl.NumberFormat(locale).format(count)}
+        </span>
+      )}
+      {!renameField && (
+        <button
+          className="row-action icon-button"
+          aria-hidden
+          aria-label={`${t('folderActions')}: ${folder.name}`}
+          tabIndex={-1}
+          onClick={(event) => {
+            event.stopPropagation();
+            const rect = event.currentTarget.getBoundingClientRect();
+            openMenu(folder, rect.left, rect.bottom + 4, event.currentTarget);
+          }}
+        >
+          <DotsThreeIcon />
+        </button>
       )}
     </>
   );

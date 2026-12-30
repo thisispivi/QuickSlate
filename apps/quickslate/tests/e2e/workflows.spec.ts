@@ -1368,6 +1368,7 @@ test('motion stays quiet: no list replay, delayed tooltips, an editor skeleton w
   });
   await page.clock.install();
   await login(page);
+  await expect(page.locator('.note-list')).toHaveAttribute('aria-busy', 'false');
   await page.evaluate(() => {
     (window as unknown as { layoutShift: number }).layoutShift = 0;
   });
