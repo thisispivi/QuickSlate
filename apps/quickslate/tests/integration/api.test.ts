@@ -1395,7 +1395,7 @@ describe.skipIf(!databaseUrl)('real PostgreSQL API', () => {
     expect(await sessionStatus(cookie)).toBe(200);
   });
 
-  it('changes the password, keeps this session and ends the others', async () => {
+  it('rotates the session and ends the others on password change', async () => {
     const original = 'correct horse battery staple';
     const replacement = 'a different long passphrase';
     const change = (current: string, password: string) =>
@@ -1414,12 +1414,20 @@ describe.skipIf(!databaseUrl)('real PostgreSQL API', () => {
     expect(await sessionStatus(other.cookie)).toBe(200);
     expect((await signIn(original, '198.51.100.13')).status).toBe(200);
 
-    expect((await change(original, replacement)).statusCode).toBe(200);
+    const changedToreplacement = await change(original, replacement);
+    expect(changedToreplacement.statusCode).toBe(200);
+    expect(await sessionStatus(cookie)).toBe(401);
+    cookie = changedToreplacement.cookies.map((value) => value.name + '=' + value.value).join('; ');
+    expect(await sessionStatus(cookie)).toBe(200);
     expect(await sessionStatus(other.cookie)).toBe(401);
     expect(await sessionStatus(cookie)).toBe(200);
     expect((await signIn(original, '198.51.100.14')).status).toBe(401);
     expect((await signIn(replacement, '198.51.100.14')).status).toBe(200);
-    expect((await change(replacement, original)).statusCode).toBe(200);
+    const changedTooriginal = await change(replacement, original);
+    expect(changedTooriginal.statusCode).toBe(200);
+    expect(await sessionStatus(cookie)).toBe(401);
+    cookie = changedTooriginal.cookies.map((value) => value.name + '=' + value.value).join('; ');
+    expect(await sessionStatus(cookie)).toBe(200);
   });
 
   it('restores a folder with its subfolders and the notes trashed with it only', async () => {
