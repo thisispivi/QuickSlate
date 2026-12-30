@@ -1022,6 +1022,18 @@ describe.skipIf(!databaseUrl)('real PostgreSQL API', () => {
         headers: headers(),
         payload: {},
       });
+    await rm(join(uploads, id));
+    const missing = await app.inject({ url: '/api/attachments/' + id, headers: headers() });
+    expect(missing.statusCode).toBe(404);
+    expect(missing.json()).toEqual({ error: 'notFound' });
+    const archive = await app.inject({ url: '/api/export', headers: headers() });
+    expect(archive.statusCode).toBe(200);
+    const files = unzipSync(archive.rawPayload);
+    expect(files['attachments/' + id]).toBeUndefined();
+    expect(JSON.parse(new TextDecoder().decode(files['quickslate.json']))).toMatchObject({
+      missingAttachments: [{ id, name: 'receipt.txt' }],
+    });
+    await writeFile(join(uploads, id), 'Paid');
     const inUse = await remove();
     expect(inUse.statusCode).toBe(409);
     expect(inUse.json()).toEqual({ error: 'attachmentInUse' });

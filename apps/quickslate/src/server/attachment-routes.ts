@@ -1,6 +1,4 @@
 import { randomUUID } from 'node:crypto';
-import { createReadStream } from 'node:fs';
-import { join } from 'node:path';
 import { z } from 'zod';
 import type { FastifyInstance } from 'fastify';
 import type { Database } from './db.js';
@@ -10,7 +8,7 @@ import { attachmentPath, uuid } from '../shared/contracts.js';
 import { transaction, withBackupLock } from './db.js';
 import { attachmentColumns } from './sql-columns.js';
 import { HttpError } from './http-error.js';
-import { removeAttachmentFiles, storeAttachment } from './attachments.js';
+import { openAttachment, removeAttachmentFiles, storeAttachment } from './attachments.js';
 
 export function attachmentRoutes(app: FastifyInstance, db: Database, config: Config) {
   app.get('/api/notes/:id/attachments', async (request) => {
@@ -80,6 +78,8 @@ export function attachmentRoutes(app: FastifyInstance, db: Database, config: Con
     );
     const attachment = result.rows[0];
     if (!attachment) throw new HttpError(404, 'notFound');
+    const file = await openAttachment(config.UPLOAD_DIR, id);
+    if (!file) throw new HttpError(404, 'notFound');
     const inline = ['image/png', 'image/jpeg', 'image/gif', 'image/webp', 'image/avif'].includes(
       attachment.mime,
     );
@@ -89,6 +89,6 @@ export function attachmentRoutes(app: FastifyInstance, db: Database, config: Con
       `${inline ? 'inline' : 'attachment'}; filename="attachment"; filename*=UTF-8''${encodeURIComponent(attachment.name)}`,
     );
     reply.header('Content-Security-Policy', "default-src 'none'; sandbox");
-    return reply.send(createReadStream(join(config.UPLOAD_DIR, id)));
+    return reply.send(file.createReadStream());
   });
 }

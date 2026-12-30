@@ -1,6 +1,4 @@
 import { randomUUID } from 'node:crypto';
-import { readFile } from 'node:fs/promises';
-import { join } from 'node:path';
 import { Unzip, UnzipInflate, zip, strToU8, strFromU8 } from 'fflate';
 import { z } from 'zod';
 import type { FastifyInstance } from 'fastify';
@@ -18,7 +16,7 @@ import {
 } from '../shared/contracts.js';
 import { transaction } from './db.js';
 import { importKeep } from './keep-import.js';
-import { removeAttachmentFiles, sha256, storeAttachment } from './attachments.js';
+import { openAttachment, removeAttachmentFiles, sha256, storeAttachment } from './attachments.js';
 import { noteColumns, folderColumns, attachmentColumns } from './sql-columns.js';
 import { HttpError } from './http-error.js';
 import { ancestors, descendants } from '../shared/folders.js';
@@ -260,14 +258,17 @@ export function transferRoutes(app: FastifyInstance, db: Database, config: Confi
         .reverse()
         .map((folder) => `${safeName(folder.name)}-${folder.id.slice(0, 8)}`)
         .join('/') || 'Inbox';
+    const attachments: Attachment[] = [];
+    const missingAttachments: Attachment[] = [];
     const manifest = {
       format: 'quickslate',
       version: 1,
       exportedAt: new Date().toISOString(),
       ...snapshot,
+      attachments,
+      missingAttachments,
     };
-    files['quickslate.json'] = strToU8(JSON.stringify(manifest, null, 2));
-    let size = files['quickslate.json'].length;
+    let size = 0;
     for (const note of snapshot.notes) {
       const path = `${folderPath(note.folderId)}/${safeName(noteTitle(note, 'Untitled'))}-${note.id.slice(0, 8)}.md`;
       const prefix = '../'.repeat(path.split('/').length - 1);
@@ -277,12 +278,23 @@ export function transferRoutes(app: FastifyInstance, db: Database, config: Confi
       size += files[path].length;
     }
     for (const attachment of snapshot.attachments) {
-      size += attachment.size;
-      if (size > MAX_ARCHIVE_BYTES) throw new HttpError(413, 'exportTooLarge');
-      files[`attachments/${attachment.id}`] = await readFile(
-        join(config.UPLOAD_DIR, attachment.id),
-      );
+      const file = await openAttachment(config.UPLOAD_DIR, attachment.id);
+      if (!file) {
+        missingAttachments.push(attachment);
+        continue;
+      }
+      try {
+        size += attachment.size;
+        if (size > MAX_ARCHIVE_BYTES) throw new HttpError(413, 'exportTooLarge');
+        files[`attachments/${attachment.id}`] = await file.readFile();
+        attachments.push(attachment);
+      } finally {
+        await file.close();
+      }
     }
+    files['quickslate.json'] = strToU8(JSON.stringify(manifest, null, 2));
+    if (size + files['quickslate.json'].length > MAX_ARCHIVE_BYTES)
+      throw new HttpError(413, 'exportTooLarge');
     const buffer = await new Promise<Uint8Array>((resolve, reject) =>
       zip(files, { level: 6 }, (error, data) => (error ? reject(error) : resolve(data))),
     );

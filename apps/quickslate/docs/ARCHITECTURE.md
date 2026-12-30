@@ -62,6 +62,10 @@ unchanged and portable. Fenced code blocks tagged `mermaid` keep their editable
 source and show the diagram beneath it, rendered in the browser by Mermaid with
 the current theme tokens.
 
+Workspace exports list absent uploads in `missingAttachments` in
+`quickslate.json` and include only available files in the importable attachment
+list.
+
 A note exports from the browser as Markdown, HTML, PDF or Word, always in the
 light theme. Marked turns the Markdown into HTML with raw HTML escaped, as in
 the editor; Mermaid blocks become SVG and attachments are embedded as data URLs.
