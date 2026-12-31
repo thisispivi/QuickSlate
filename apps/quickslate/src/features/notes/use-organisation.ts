@@ -158,7 +158,7 @@ export function useOrganisation({
         });
       notify(t('tagRenamed_other', { count: result.ids.length }));
     } catch (error) {
-      fail(error);
+      if (!(error instanceof ApiError && error.code === 'tagTooLong')) fail(error);
       throw error;
     }
   };

@@ -83,3 +83,11 @@ describe('hasTag', () => {
     expect(hasTag(['home'], 'work')).toBe(false);
   });
 });
+
+it.each(['[', '`', 'a'])('processes a full line of %s promptly', (character) => {
+  const content = character.repeat(2_000_000);
+  const started = performance.now();
+  expect(inlineTags(content)).toEqual([]);
+  expect(renameTag({ tags: [], content }, 'a', 'b').content === content).toBe(true);
+  expect(performance.now() - started).toBeLessThan(1000);
+});

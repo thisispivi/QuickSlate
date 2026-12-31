@@ -119,11 +119,11 @@ it.each([401, 429, 500, 422])('keeps unsent edits after status %i', async (statu
   expect(state.rejected.has(note.id)).toBe(status === 422);
 });
 
-it('sends the next change after a permanent refusal', async () => {
+it.each([422, 500])('sends the next change after status %i', async (status) => {
   const first = store.create({ title: 'first' });
   const note = store.create({ title: 'second' });
   request
-    .mockResolvedValueOnce(failure(422))
+    .mockResolvedValueOnce(failure(status))
     .mockResolvedValueOnce(Response.json({ note, conflict: null }));
   await store.sync();
   expect(store.getSnapshot().queued).toEqual(new Set([first.id]));

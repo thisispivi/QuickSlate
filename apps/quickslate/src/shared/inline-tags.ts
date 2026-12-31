@@ -3,10 +3,12 @@ const fence = /^ {0,3}(`{3,}|~{3,})/;
 const heading = /^ {0,3}#{1,6}(?:[ \t]|$)/;
 const tag = /(^|[^\p{L}\p{N}_&/\\#])#([\p{L}\p{N}_][\p{L}\p{N}_/-]*)/gu;
 const ignored =
-  /`[^`\n]*`|!?\[[^\]\n]*\]\([^)\n]*\)|<[a-z][\w+.-]*:[^>\s]*>|\b[a-z][\w+.-]*:\/\/\S+/giu;
+  /`[^`\n]*`|!?\[[^\][\n]*\]\([^)\n[]*\)|<[a-z][\w+.-]*:[^>\s]*>|(?<![\w+.-])[a-z][\w+.-]*:\/\/\S+/giu;
 
 function clean(name: string) {
-  const trimmed = name.replace(/[/-]+$/u, '').slice(0, limits.tag);
+  let end = name.length;
+  while (end && (name[end - 1] === '/' || name[end - 1] === '-')) end--;
+  const trimmed = name.slice(0, Math.min(end, limits.tag));
   return /\p{L}/u.test(trimmed) ? trimmed : '';
 }
 

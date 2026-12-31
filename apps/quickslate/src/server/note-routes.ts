@@ -31,8 +31,8 @@ export function noteRoutes(app: FastifyInstance, db: Database, config: Config) {
 
   app.delete('/api/trash', async (request) => {
     z.object({ confirmation: z.literal('DELETE') }).parse(request.body);
-    return withBackupLock(db, async () => {
-      const { ids, files } = await transaction(db, async (client) => {
+    return withBackupLock(db, async (run) => {
+      const { ids, files } = await run(async (client) => {
         const attachments = await client.query<{ attachment_id: string }>(
           'SELECT DISTINCT attachment_id FROM attachment_links JOIN notes ON notes.id=attachment_links.note_id WHERE notes.user_id=$1 AND notes.deleted_at IS NOT NULL',
           [request.userId],
@@ -199,8 +199,8 @@ export function noteRoutes(app: FastifyInstance, db: Database, config: Config) {
     const input = z
       .object({ confirmation: z.literal('DELETE'), version: z.number().int() })
       .parse(request.body);
-    return withBackupLock(db, async () => {
-      const files = await transaction(db, async (client) => {
+    return withBackupLock(db, async (run) => {
+      const files = await run(async (client) => {
         const note = await getNote(client, request.userId, id, true);
         if (!note) throw new HttpError(404, 'notFound');
         if (!note.deletedAt) throw new HttpError(400, 'trashOnly');

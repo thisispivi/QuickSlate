@@ -53,8 +53,8 @@ export function attachmentRoutes(app: FastifyInstance, db: Database, config: Con
 
   app.delete('/api/attachments/:id', async (request) => {
     const { id } = z.object({ id: uuid }).parse(request.params);
-    await withBackupLock(db, async () => {
-      await transaction(db, async (client) => {
+    await withBackupLock(db, async (run) => {
+      await run(async (client) => {
         const attachment = await client.query(
           'SELECT id FROM attachments WHERE id=$1 AND user_id=$2 FOR UPDATE',
           [id, request.userId],

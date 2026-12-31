@@ -5,6 +5,7 @@ import type { FastifyInstance, FastifyRequest, FastifyReply } from 'fastify';
 import type { Database } from './db.js';
 import type { Config } from './config.js';
 import { locks, transaction } from './db.js';
+import { checkNewPassword } from './password-policy.js';
 import { HttpError } from './http-error.js';
 import { pruneMutations } from './note-service.js';
 import { limits } from '../shared/contracts.js';
@@ -43,16 +44,33 @@ export async function authRoutes(app: FastifyInstance, db: Database, config: Con
       }),
   };
 
-  async function createSession(userId: string, request: FastifyRequest, reply: FastifyReply) {
+  async function createSession(
+    userId: string,
+    expectedHash: string,
+    request: FastifyRequest,
+    reply: FastifyReply,
+    replacement?: string,
+  ) {
     const token = randomBytes(32).toString('base64url');
-    await db.query(
-      "INSERT INTO sessions(id, user_id, expires_at, agent) VALUES($1,$2,now() + interval '30 days',$3)",
-      [tokenHash(token), userId, (request.headers['user-agent'] ?? '').slice(0, 250)],
-    );
-    await db.query(
-      "DELETE FROM sessions WHERE expires_at < now() OR last_seen_at < now() - interval '7 days'",
-    );
-    await pruneMutations(db);
+    await transaction(db, async (client) => {
+      const current = await client.query(
+        'SELECT id FROM users WHERE id=$1 AND password_hash=$2 FOR UPDATE',
+        [userId, expectedHash],
+      );
+      if (!current.rowCount) throw new HttpError(401, 'credentials');
+      if (replacement) {
+        await client.query('UPDATE users SET password_hash=$2 WHERE id=$1', [userId, replacement]);
+        await client.query('DELETE FROM sessions WHERE user_id=$1', [userId]);
+      }
+      await client.query(
+        "INSERT INTO sessions(id, user_id, expires_at, agent) VALUES($1,$2,now() + interval '30 days',$3)",
+        [tokenHash(token), userId, (request.headers['user-agent'] ?? '').slice(0, 250)],
+      );
+      await client.query(
+        "DELETE FROM sessions WHERE expires_at < now() OR last_seen_at < now() - interval '7 days'",
+      );
+      await pruneMutations(client);
+    });
     reply.setCookie(sessionCookie, token, cookieOptions);
     return { ok: true };
   }
@@ -95,6 +113,7 @@ export async function authRoutes(app: FastifyInstance, db: Database, config: Con
       request.log.warn({ event: 'setup_token_rejected', ip: request.ip });
       throw new HttpError(403, 'setupToken');
     }
+    checkNewPassword(input.password);
     const passwordHash = await hash(input.password, passwordOptions);
     const userId = await transaction(db, async (client) => {
       await client.query('SELECT pg_advisory_xact_lock($1)', [locks.setup]);
@@ -108,7 +127,7 @@ export async function authRoutes(app: FastifyInstance, db: Database, config: Con
       ]);
       return id;
     });
-    return createSession(userId, request, reply);
+    return createSession(userId, passwordHash, request, reply);
   });
 
   app.post('/api/auth/login', { config: { rateLimit } }, async (request, reply) => {
@@ -123,7 +142,7 @@ export async function authRoutes(app: FastifyInstance, db: Database, config: Con
       request.log.warn({ event: 'authentication_failed', ip: request.ip });
       throw new HttpError(401, 'credentials');
     }
-    return createSession(user.id, request, reply);
+    return createSession(user.id, user.password_hash, request, reply);
   });
 
   app.post('/api/auth/logout', async (request, reply) => {
@@ -148,7 +167,7 @@ export async function authRoutes(app: FastifyInstance, db: Database, config: Con
     return { ok: true };
   });
 
-  app.post('/api/auth/password', { config: { rateLimit } }, async (request) => {
+  app.post('/api/auth/password', { config: { rateLimit } }, async (request, reply) => {
     const input = z
       .object({ current: z.string().max(200), password: credentials.shape.password })
       .parse(request.body);
@@ -156,21 +175,13 @@ export async function authRoutes(app: FastifyInstance, db: Database, config: Con
       'SELECT password_hash FROM users WHERE id=$1',
       [request.userId],
     );
-    if (!(await verify(result.rows[0]?.password_hash ?? dummyHash, input.current))) {
+    const current = result.rows[0]?.password_hash;
+    if (!current || !(await verify(current, input.current))) {
       request.log.warn({ event: 'password_change_failed', ip: request.ip });
       throw new HttpError(400, 'credentials');
     }
+    checkNewPassword(input.password);
     const passwordHash = await hash(input.password, passwordOptions);
-    await transaction(db, async (client) => {
-      await client.query('UPDATE users SET password_hash=$2 WHERE id=$1', [
-        request.userId,
-        passwordHash,
-      ]);
-      await client.query('DELETE FROM sessions WHERE user_id=$1 AND id<>$2', [
-        request.userId,
-        request.sessionHash,
-      ]);
-    });
-    return { ok: true };
+    return createSession(request.userId, current, request, reply, passwordHash);
   });
 }

@@ -288,6 +288,7 @@ export function createDraftStore(userId: string) {
             ...(draft.checkpoint && { checkpoint: true }),
           }),
         });
+      let serverError = false;
       for (const [key, queued] of [...drafts]) {
         publish(snapshot.notes, 'syncing');
         const db = await database;
@@ -309,6 +310,10 @@ export function createDraftStore(userId: string) {
         try {
           result = await save(sent);
         } catch (error) {
+          if (error instanceof ApiError && error.status === 500) {
+            serverError = true;
+            continue;
+          }
           if (!isPermanent(error)) throw error;
           const latest = drafts.get(key) ?? sent;
           if (!(
@@ -326,6 +331,10 @@ export function createDraftStore(userId: string) {
           try {
             result = await save(sent);
           } catch (again) {
+            if (again instanceof ApiError && again.status === 500) {
+              serverError = true;
+              continue;
+            }
             if (!isPermanent(again)) throw again;
             rejected.add(sent.note.id);
             continue;
@@ -370,7 +379,10 @@ export function createDraftStore(userId: string) {
         });
       }
       const stuck = [...drafts.values()].every((draft) => rejected.has(draft.note.id));
-      publish(snapshot.notes, !drafts.size ? 'saved' : stuck ? 'syncError' : 'saving');
+      publish(
+        snapshot.notes,
+        !drafts.size ? 'saved' : serverError || stuck ? 'syncError' : 'saving',
+      );
     } catch (error) {
       publish(
         snapshot.notes,

@@ -122,3 +122,17 @@ After recovery, sign in, open notes and attachments, inspect revision history,
 and create a fresh backup. Test recovery periodically using a separate Compose
 project and empty data paths. Do not test destructive restoration against your
 only copy.
+
+## Database ownership
+
+A new Compose database gives the application and backup worker ownership of only
+the QuickSlate database. The administrator has no password and uses the
+container's local socket. Initialization runs only on an empty data directory.
+
+For an existing installation, stop writes and take a final verified backup
+before stopping the stack. Keep the old database directory intact. Set
+`POSTGRES_PATH` to a new empty directory, start only PostgreSQL, then use the
+restore procedure above with that backup. Check that
+`docker compose exec postgres psql -U quickslate -c 'SELECT rolsuper FROM pg_roles WHERE rolname=current_user'`
+returns `f`. Start the stack and verify notes and uploads before resuming edits.
+To roll back before accepting writes, stop the stack and restore the old path.

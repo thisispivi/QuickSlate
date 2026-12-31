@@ -1,3 +1,4 @@
+import { HttpError } from './http-error.js';
 import { z } from 'zod';
 import type { FastifyInstance } from 'fastify';
 import type { PoolClient } from 'pg';
@@ -19,6 +20,9 @@ async function rewrite(client: PoolClient, userId: string, from: string, to: str
   const before: { id: string; version: number; tags: string[]; content: string }[] = [];
   for (const note of candidates.rows) {
     const next = renameTag(note, from, to);
+    const long = next.tags.find((name) => name.length > limits.tag);
+    if (long) throw new HttpError(400, 'tagTooLong', long);
+    if (next.content.length > limits.content) throw new HttpError(400, 'validation');
     const same =
       next.content === note.content &&
       next.tags.length === note.tags.length &&
@@ -48,6 +52,7 @@ export function tagRoutes(app: FastifyInstance, db: Database) {
       );
       for (const row of names.rows) {
         const next = `${input.replacement}${row.name.slice(input.name.length)}`;
+        if (next.length > limits.tag) throw new HttpError(400, 'tagTooLong', next);
         await client.query(
           'INSERT INTO tags(user_id,name,colour) VALUES($1,$2,$3) ON CONFLICT(user_id,name) DO UPDATE SET colour=COALESCE(tags.colour,EXCLUDED.colour)',
           [request.userId, next, row.colour],

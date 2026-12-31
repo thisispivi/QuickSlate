@@ -220,6 +220,10 @@ backups are made and restored.
 
 ## Upgrading
 
+New databases use a limited QuickSlate role. For an existing installation,
+[move to a fresh database directory](apps/quickslate/docs/BACKUP_AND_RESTORE.md#database-ownership)
+to apply the same permissions. Existing directories continue to work.
+
 Before upgrading to 6.0.0, check `BACKUP_INTERVAL_HOURS`. If it exceeds 596,
 reduce it to a whole number from 1 to 596 or the app and backup worker will
 refuse to start. The default remains 24.

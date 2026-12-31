@@ -118,7 +118,13 @@ jobs:
           . ../../.env
           set +a
           E2E_URL=http://localhost:15555 pnpm test:e2e
-      - run: docker compose run --rm backup node dist/server/scripts/backup.js
+      - name: Verify the application role and restore a test backup
+        run: |
+          test "$(docker compose exec -T postgres psql -U quickslate -Atc 'SELECT rolsuper FROM pg_roles WHERE rolname=current_user')" = f
+          docker compose stop app backup
+          docker compose run --rm --no-deps backup node dist/server/scripts/backup.js
+          docker compose run --rm --no-deps backup sh -ec 'set -- /backups/quickslate-*.tar.gz; node dist/server/scripts/restore.js "$1" --confirm-restore'
+          docker compose exec -T postgres psql -U quickslate -c 'SELECT count(*) FROM notes'
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:

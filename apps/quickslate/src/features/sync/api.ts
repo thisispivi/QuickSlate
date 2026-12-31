@@ -4,6 +4,7 @@ export class ApiError extends Error {
   constructor(
     public status: number,
     public code: string,
+    public tag?: string,
   ) {
     super(code);
   }
@@ -52,8 +53,12 @@ export async function api<T>(
   });
   const body: unknown = await response.json().catch(() => null);
   if (!response.ok) {
-    const error = z.object({ error: z.string() }).safeParse(body);
-    throw new ApiError(response.status, error.success ? error.data.error : 'server');
+    const error = z.object({ error: z.string(), tag: z.string().optional() }).safeParse(body);
+    throw new ApiError(
+      response.status,
+      error.success ? error.data.error : 'server',
+      error.data?.tag,
+    );
   }
   return schema.parse(body);
 }

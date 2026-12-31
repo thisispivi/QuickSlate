@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { FastifyInstance } from 'fastify';
 import type { Database } from '../../src/server/db';
-import { createPool, migrate } from '../../src/server/db';
+import { createPool, migrate, locks, withBackupLock } from '../../src/server/db';
 import { buildApp } from '../../src/server/app';
 import { readConfig } from '../../src/server/config';
 import { attachmentIds, attachmentPath, blankNote, limits } from '../../src/shared/contracts';
@@ -59,6 +59,26 @@ describe.skipIf(!databaseUrl)('real PostgreSQL API', () => {
     await app?.close();
     await db?.end();
     if (uploads) await rm(uploads, { recursive: true, force: true });
+  });
+
+  it('completes file cleanup while a backup waits for the writer', async () => {
+    const backup = await db.connect();
+    try {
+      await withBackupLock(db, async (run) => {
+        await backup.query("SET lock_timeout = '500ms'");
+        const waiting = backup.query('SELECT pg_advisory_xact_lock($1)', [locks.backup]);
+        const timeout = expect(waiting).rejects.toMatchObject({ code: '55P03' });
+        await run(async (client) => {
+          expect((await client.query('SHOW lock_timeout')).rows[0]).toEqual({
+            lock_timeout: '30s',
+          });
+        });
+        await timeout;
+      });
+      await backup.query('SELECT pg_advisory_xact_lock($1)', [locks.backup]);
+    } finally {
+      backup.release(true);
+    }
   });
 
   it('allows remote HTTPS images without sending a referrer', async () => {
@@ -796,6 +816,17 @@ describe.skipIf(!databaseUrl)('real PostgreSQL API', () => {
     expect((await send('PUT', '/api/tags/colour', { name: word, colour: 'teal' })).statusCode).toBe(
       200,
     );
+    const before = await notes();
+    const replacement = 'x'.repeat(limits.tag);
+    const invalid = await send('PATCH', '/api/tags', { name: word, replacement });
+    expect(invalid.statusCode).toBe(400);
+    expect(invalid.json()).toEqual({ error: 'tagTooLong', tag: replacement + '/child' });
+    expect(await notes()).toEqual(before);
+    expect(
+      (await db.query('SELECT name FROM tags WHERE name=ANY($1)', [[word, word + '/child']]))
+        .rowCount,
+    ).toBe(2);
+    expect((await app.inject({ url: '/api/export', headers: headers() })).statusCode).toBe(200);
     const renamed = await send('PATCH', '/api/tags', { name: word, replacement: `${word}x` });
     expect(renamed.statusCode).toBe(200);
     expect(renamed.json<{ ids: string[] }>().ids.sort()).toEqual([first, second].sort());
@@ -1364,7 +1395,7 @@ describe.skipIf(!databaseUrl)('real PostgreSQL API', () => {
     expect(await sessionStatus(cookie)).toBe(200);
   });
 
-  it('changes the password, keeps this session and ends the others', async () => {
+  it('rotates the session and ends the others on password change', async () => {
     const original = 'correct horse battery staple';
     const replacement = 'a different long passphrase';
     const change = (current: string, password: string) =>
@@ -1383,12 +1414,20 @@ describe.skipIf(!databaseUrl)('real PostgreSQL API', () => {
     expect(await sessionStatus(other.cookie)).toBe(200);
     expect((await signIn(original, '198.51.100.13')).status).toBe(200);
 
-    expect((await change(original, replacement)).statusCode).toBe(200);
+    const changedToreplacement = await change(original, replacement);
+    expect(changedToreplacement.statusCode).toBe(200);
+    expect(await sessionStatus(cookie)).toBe(401);
+    cookie = changedToreplacement.cookies.map((value) => value.name + '=' + value.value).join('; ');
+    expect(await sessionStatus(cookie)).toBe(200);
     expect(await sessionStatus(other.cookie)).toBe(401);
     expect(await sessionStatus(cookie)).toBe(200);
     expect((await signIn(original, '198.51.100.14')).status).toBe(401);
     expect((await signIn(replacement, '198.51.100.14')).status).toBe(200);
-    expect((await change(replacement, original)).statusCode).toBe(200);
+    const changedTooriginal = await change(replacement, original);
+    expect(changedTooriginal.statusCode).toBe(200);
+    expect(await sessionStatus(cookie)).toBe(401);
+    cookie = changedTooriginal.cookies.map((value) => value.name + '=' + value.value).join('; ');
+    expect(await sessionStatus(cookie)).toBe(200);
   });
 
   it('restores a folder with its subfolders and the notes trashed with it only', async () => {
@@ -1581,6 +1620,22 @@ describe.skipIf(!databaseUrl)('real PostgreSQL API', () => {
     } finally {
       client.release();
     }
+  });
+
+  it('saves and imports distinct words at the content limit', async () => {
+    const content =
+      Array.from({ length: 250000 }, (_, i) => String(i).padStart(7, '0')).join(' ') + '!';
+    expect(content).toHaveLength(limits.content);
+    const id = randomUUID();
+    const response = await app.inject({
+      method: 'PUT',
+      url: '/api/notes/' + id,
+      headers: headers(),
+      payload: { ...blankNote(), id, content, baseVersion: 0, mutationId: randomUUID() },
+    });
+    expect(response.statusCode).toBe(200);
+    expect((await importArchive({ 'large.md': strToU8(content) })).statusCode).toBe(200);
+    expect((await db.query('SELECT id FROM notes WHERE content=$1', [content])).rowCount).toBe(2);
   });
 
   it('saves a note at the content limit in three-byte characters', async () => {

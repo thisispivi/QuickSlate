@@ -25,7 +25,8 @@ import { reportError } from './observability.js';
 
 /** Whether PostgreSQL refused a value itself (SQLSTATE class 22), such as a NUL or a year 0. */
 const isDataException = (error: unknown) =>
-  error instanceof pg.DatabaseError && error.code?.startsWith('22') === true;
+  error instanceof pg.DatabaseError &&
+  (error.code?.startsWith('22') === true || error.code?.startsWith('54') === true);
 
 /**
  * Builds the Fastify application. Logging is off when `NODE_ENV` is `test` unless `logStream`
@@ -99,7 +100,8 @@ export async function buildApp(
   app.setErrorHandler((error, request, reply) => {
     if (error instanceof ZodError || isDataException(error))
       return reply.code(400).send({ error: 'validation' });
-    if (error instanceof HttpError) return reply.code(error.statusCode).send({ error: error.code });
+    if (error instanceof HttpError)
+      return reply.code(error.statusCode).send({ error: error.code, tag: error.tag });
     const status =
       typeof error === 'object' &&
       error !== null &&
