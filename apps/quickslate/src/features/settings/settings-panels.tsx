@@ -138,6 +138,11 @@ export function BackupPanel() {
   if (!backup) return <Loading />;
   return (
     <>
+      {backup.overdue && (
+        <p className="error" role="alert">
+          {t('backupOverdue')}
+        </p>
+      )}
       <p className="settings-status">
         {backup.last
           ? t('lastBackup', {

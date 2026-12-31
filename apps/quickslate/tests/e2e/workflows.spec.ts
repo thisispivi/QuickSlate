@@ -944,12 +944,16 @@ test('failed loads show an error with Retry instead of empty lists', async ({ pa
   await expect(sessions.getByRole('alert')).toBeVisible();
   await expect(sessions.locator('.session-list > li')).toHaveCount(0);
   await page.unroute('**/api/backup-status');
+  await page.route('**/api/backup-status', (route) =>
+    route.fulfill({ json: { last: null, overdue: true, intervalHours: 24, retentionDays: 14 } }),
+  );
   await page.unroute('**/api/auth/sessions');
   await sessions.getByRole('button', { name: 'Retry', exact: true }).click();
   await expect(sessions.getByText('This device')).toBeVisible();
   await expect(sessions.getByRole('alert')).toHaveCount(0);
   await dialog.getByRole('tab', { name: 'Backups', exact: true }).click();
-  await expect(backup.getByRole('alert')).toHaveCount(0);
+  await expect(backup.getByRole('button', { name: 'Retry' })).toHaveCount(0);
+  await expect(backup.getByRole('alert')).toContainText('No recent backup');
   await expect(backup.locator('.settings-status')).toBeVisible();
 });
 

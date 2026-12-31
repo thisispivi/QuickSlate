@@ -1,6 +1,6 @@
 import { beforeEach, expect, it, vi } from 'vitest';
 import * as Sentry from '@sentry/node';
-import { initObservability, reportError } from '../../src/server/observability';
+import { errorDetails, initObservability, reportError } from '../../src/server/observability';
 
 vi.mock('@sentry/node', () => ({ init: vi.fn(), captureException: vi.fn(), flush: vi.fn() }));
 
@@ -44,4 +44,15 @@ it('reports a useful location without an exception message or request data', () 
   };
   options?.beforeSend?.(event, { originalException: error });
   expect(event).toEqual({ type: undefined });
+});
+
+it('retains the database code without logging the rejected value', () => {
+  const error = Object.assign(new Error('private note body\n    at fake (/private:1:1)'), {
+    code: '22001',
+  });
+  error.stack = 'Error: ' + error.message + '\n    at insert (/server/notes.ts:8:4)';
+  expect(errorDetails(error)).toEqual({
+    code: '22001',
+    frames: ['    at insert (/server/notes.ts:8:4)'],
+  });
 });

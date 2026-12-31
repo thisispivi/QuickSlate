@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { unlink, writeFile } from 'node:fs/promises';
+import { open, unlink, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fileTypeFromBuffer } from 'file-type';
 import type { FastifyBaseLogger } from 'fastify';
@@ -86,3 +86,12 @@ export const removeAttachmentFiles = (uploadDir: string, ids: string[], log?: Fa
       }),
     ),
   );
+
+export async function openAttachment(directory: string, id: string) {
+  try {
+    return await open(join(directory, id), 'r');
+  } catch (error) {
+    if (error instanceof Error && 'code' in error && error.code === 'ENOENT') return null;
+    throw error;
+  }
+}

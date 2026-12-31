@@ -62,6 +62,10 @@ unchanged and portable. Fenced code blocks tagged `mermaid` keep their editable
 source and show the diagram beneath it, rendered in the browser by Mermaid with
 the current theme tokens.
 
+Workspace exports list absent uploads in `missingAttachments` in
+`quickslate.json` and include only available files in the importable attachment
+list.
+
 A note exports from the browser as Markdown, HTML, PDF or Word, always in the
 light theme. Marked turns the Markdown into HTML with raw HTML escaped, as in
 the editor; Mermaid blocks become SVG and attachments are embedded as data URLs.
@@ -75,41 +79,43 @@ active content and other accounts' data.
 
 IndexedDB stores opened notes and pending changes per account. An immediate
 localStorage recovery journal closes the asynchronous IndexedDB write window.
-Server saves use optimistic versions and a stable mutation ID. Each save's
-result is kept for 30 days so a retried request gets the same answer; signing in
-prunes older records, and a retry after that is treated as a fresh save, so an
-outdated one becomes a conflict copy. The request body limit is four times the
-note content limit plus 1 MiB, so a note at the limit saves even in three-byte
-characters, and the editor warns from 90% of the limit. The server preserves
-conflicting submissions as separate notes and revisions. A save that changes the
-title or content keeps the replaced version as a revision only if the same
-session has not recorded one for that note in the last 10 minutes
-(`revisions.session_id`, migration `006-revision-sessions.sql`), so typing
-yields one revision per pause rather than one per autosave. A save marked
-`checkpoint`, sent when a revision is restored or that restore is undone, always
-records one, as do tag rewrites and conflicts. Clients reconcile
-acknowledgements against the exact draft sent, retaining edits made during a
-request. Refresh and removal check the displayed note again after storage
-writes. An edit made while accepting a server version continues on that version.
-A draft the server refuses for good (a 4xx other than 401, 408, 409 and 429)
-stays queued and journalled but no longer blocks the drafts after it; its note
-shows that it is saved on this device only. A draft whose folder was deleted on
-another device is sent again into the Inbox. Cached records are read one at a
-time: an unreadable cached note is dropped and fetched again, and an unreadable
-draft stays in storage, out of the queue, with a warning. JSON requests time out
-after 15 seconds; uploads and imports have no fixed timeout. Web Locks reserve
-each tab's draft keys until the workspace closes. A new workspace takes over
-abandoned keys and continues the displayed draft on the next edit. Without Web
-Locks a reload reuses the tab ID in session storage. Web Locks serialise
-synchronisation across tabs, and server versions are the last check between
-devices. A new note (Alt N, `+`, the capture button) is the only capture path.
-It stays in memory, unsaved, until its first edit, so closing an empty new note
-leaves nothing behind; anything typed is saved as usual. Migration
-`002-remove-scratchpad.sql` turned each former Scratchpad with content, tags or
-history into an Inbox note titled "Scratchpad" with its revisions, deleted empty
-ones and dropped `notes.kind`. A queued edit to a removed Scratchpad is kept as
-a conflict copy, and a Scratchpad in an older export imports as an ordinary
-note.
+Server saves use optimistic versions and a stable mutation ID. Normal saves
+retain only timestamps, version, note ID and a request digest. A retry with the
+same payload reconstructs the original response even after later edits.
+Conflicts retain both returned notes because the retry cannot supply the other
+device's version. Daily cleanup and sign-in prune records older than 30 days,
+and a retry after that is treated as a fresh save, so an outdated one becomes a
+conflict copy. The request body limit is four times the note content limit plus
+1 MiB, so a note at the limit saves even in three-byte characters, and the
+editor warns from 90% of the limit. The server preserves conflicting submissions
+as separate notes and revisions. A save that changes the title or content keeps
+the replaced version as a revision only if the same session has not recorded one
+for that note in the last 10 minutes (`revisions.session_id`, migration
+`006-revision-sessions.sql`), so typing yields one revision per pause rather
+than one per autosave. A save marked `checkpoint`, sent when a revision is
+restored or that restore is undone, always records one, as do tag rewrites and
+conflicts. Clients reconcile acknowledgements against the exact draft sent,
+retaining edits made during a request. Refresh and removal check the displayed
+note again after storage writes. An edit made while accepting a server version
+continues on that version. A draft the server refuses for good (a 4xx other than
+401, 408, 409 and 429) stays queued and journalled but no longer blocks the
+drafts after it; its note shows that it is saved on this device only. A draft
+whose folder was deleted on another device is sent again into the Inbox. Cached
+records are read one at a time: an unreadable cached note is dropped and fetched
+again, and an unreadable draft stays in storage, out of the queue, with a
+warning. JSON requests time out after 15 seconds; uploads and imports have no
+fixed timeout. Web Locks reserve each tab's draft keys until the workspace
+closes. A new workspace takes over abandoned keys and continues the displayed
+draft on the next edit. Without Web Locks a reload reuses the tab ID in session
+storage. Web Locks serialise synchronisation across tabs, and server versions
+are the last check between devices. A new note (Alt N, `+`, the capture button)
+is the only capture path. It stays in memory, unsaved, until its first edit, so
+closing an empty new note leaves nothing behind; anything typed is saved as
+usual. Migration `002-remove-scratchpad.sql` turned each former Scratchpad with
+content, tags or history into an Inbox note titled "Scratchpad" with its
+revisions, deleted empty ones and dropped `notes.kind`. A queued edit to a
+removed Scratchpad is kept as a conflict copy, and a Scratchpad in an older
+export imports as an ordinary note.
 
 Authentication is local and registration closes after the first account. Initial
 setup requires the operator's one-time setup token. Passwords use Argon2id.
@@ -127,8 +133,10 @@ authorised routes. A file can be deleted permanently once no note's current text
 refers to it. Only PNG, JPEG, GIF, WebP, and AVIF render inline; every other
 file, including SVG, downloads as an attachment.
 
-The backup interval accepts 1–596 whole hours to avoid timer overflow. Backups
-take an exclusive advisory lock while mutation transactions take its shared
+Settings and the worker health check warn when no valid backup status exists or
+the last completed backup is older than twice the configured interval. The
+backup interval accepts 1–596 whole hours to avoid timer overflow. Backups take
+an exclusive advisory lock while mutation transactions take its shared
 counterpart. The backup holds it for the database dump and the uploads copy
 only, which keeps them consistent; compression, encryption and retention run
 unlocked in a working folder outside the backup directory. A compressed archive,

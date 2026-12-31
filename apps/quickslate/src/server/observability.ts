@@ -24,13 +24,14 @@ export function initObservability(dsn: string, environment: string, release: str
   });
 }
 
-/**
- * Reports an error as its type, stack and the given event name. The message is left out
- * because it can quote a note or a credential, also from the copy that starts the stack.
- */
-export function reportError(event: string, error: unknown, tags: Record<string, string> = {}) {
-  const safe = new Error(event);
-  safe.name = error instanceof Error ? error.constructor.name : 'UnknownError';
+export function errorDetails(error: unknown) {
+  const code =
+    error instanceof Error &&
+    'code' in error &&
+    typeof error.code === 'string' &&
+    /^[A-Z0-9_]{2,32}$/.test(error.code)
+      ? error.code
+      : undefined;
   const frames =
     error instanceof Error
       ? (error.stack ?? '')
@@ -38,6 +39,17 @@ export function reportError(event: string, error: unknown, tags: Record<string, 
           .split('\n')
           .filter((line) => frame.test(line))
       : [];
+  return { code, frames };
+}
+
+/**
+ * Reports an error as its type, stack and the given event name. The message is left out
+ * because it can quote a note or a credential, also from the copy that starts the stack.
+ */
+export function reportError(event: string, error: unknown, tags: Record<string, string> = {}) {
+  const safe = new Error(event);
+  safe.name = error instanceof Error ? error.constructor.name : 'UnknownError';
+  const { frames } = errorDetails(error);
   safe.stack = [`${safe.name}: ${event}`, ...frames].join('\n');
   Sentry.captureException(safe, { tags: { event, ...tags } });
 }

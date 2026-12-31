@@ -129,7 +129,8 @@ export const preferencesSchema = z.object({
 export const idsSchema = z.object({ ids: z.array(uuid) });
 export const importResultSchema = z.object({ count: z.number() });
 export const backupStatusSchema = z.object({
-  last: z.looseObject({ completedAt: z.string(), nextAt: z.string().optional() }).nullable(),
+  overdue: z.boolean(),
+  last: z.looseObject({ completedAt: z.iso.datetime(), nextAt: z.string().optional() }).nullable(),
   retentionDays: z.number(),
   intervalHours: z.number(),
 });

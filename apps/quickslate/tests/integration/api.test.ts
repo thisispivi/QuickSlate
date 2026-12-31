@@ -945,6 +945,25 @@ describe.skipIf(!databaseUrl)('real PostgreSQL API', () => {
     expect(offline.map((note) => note.id)).toEqual(server.map((note) => note.id));
   });
 
+  it.each(['_', '%', '\\'])('matches %s literally in searches', async (character) => {
+    const word = 'literal' + randomUUID().slice(0, 8);
+    const title = word + character + 'text';
+    await db.query(
+      "INSERT INTO notes(id,user_id,title) SELECT gen_random_uuid(),id,unnest($1::text[]) FROM users WHERE username='tester'",
+      [[title, word + 'Xtext']],
+    );
+    for (const q of [character, title]) {
+      const response = await app.inject({
+        url: '/api/notes',
+        query: { view: 'all', q },
+        headers: headers(),
+      });
+      const titles = response.json<{ notes: NoteSummary[] }>().notes.map((note) => note.title);
+      expect(titles).toContain(title);
+      expect(titles).not.toContain(word + 'Xtext');
+    }
+  });
+
   it('searches every note unless the search is limited to a folder or tag', async () => {
     const userId = "(SELECT id FROM users WHERE username='tester')";
     const work = randomUUID();
@@ -1022,6 +1041,18 @@ describe.skipIf(!databaseUrl)('real PostgreSQL API', () => {
         headers: headers(),
         payload: {},
       });
+    await rm(join(uploads, id));
+    const missing = await app.inject({ url: '/api/attachments/' + id, headers: headers() });
+    expect(missing.statusCode).toBe(404);
+    expect(missing.json()).toEqual({ error: 'notFound' });
+    const archive = await app.inject({ url: '/api/export', headers: headers() });
+    expect(archive.statusCode).toBe(200);
+    const files = unzipSync(archive.rawPayload);
+    expect(files['attachments/' + id]).toBeUndefined();
+    expect(JSON.parse(new TextDecoder().decode(files['quickslate.json']))).toMatchObject({
+      missingAttachments: [{ id, name: 'receipt.txt' }],
+    });
+    await writeFile(join(uploads, id), 'Paid');
     const inUse = await remove();
     expect(inUse.statusCode).toBe(409);
     expect(inUse.json()).toEqual({ error: 'attachmentInUse' });
@@ -1515,7 +1546,16 @@ describe.skipIf(!databaseUrl)('real PostgreSQL API', () => {
     expect(await status()).toMatchObject({
       last: { completedAt: '2026-12-19T08:00:00.000Z', file: 'a.tar.gz' },
     });
-    await rm(join(uploads, 'status.json'));
+    const file = join(uploads, 'status.json');
+    await writeFile(
+      file,
+      JSON.stringify({ completedAt: new Date(Date.now() - 49 * 3600000).toISOString() }),
+    );
+    expect(await status()).toMatchObject({ overdue: true });
+    await writeFile(file, JSON.stringify({ completedAt: new Date().toISOString() }));
+    expect(await status()).toMatchObject({ overdue: false });
+    await rm(file);
+    expect(await status()).toMatchObject({ overdue: true, last: null });
   });
 
   it('expires a session left idle for seven days and refreshes active ones hourly', async () => {
@@ -1581,6 +1621,36 @@ describe.skipIf(!databaseUrl)('real PostgreSQL API', () => {
       "SELECT name FROM tags WHERE user_id=(SELECT id FROM users WHERE username='tester') AND name IN ('inlinework/x','Home','inlineexport') ORDER BY name",
     );
     expect(rows.rows.map((row) => row.name)).toEqual(['Home', 'inlineexport', 'inlinework/x']);
+  });
+
+  it('replays a compact receipt after later edits', async () => {
+    const id = randomUUID();
+    const first = randomUUID();
+    const put = (version: number) =>
+      app.inject({
+        method: 'PUT',
+        url: '/api/notes/' + id,
+        headers: headers(),
+        payload: {
+          ...blankNote(),
+          id,
+          content: 'x'.repeat(100000) + version,
+          baseVersion: version,
+          mutationId: version ? randomUUID() : first,
+        },
+      });
+    const original = await put(0);
+    expect(original.statusCode).toBe(200);
+    for (let i = 1; i < 60; i++) expect((await put(i)).statusCode).toBe(200);
+    const sizes = await db.query<{ bytes: number }>(
+      'SELECT sum(pg_column_size(m))::int AS bytes FROM mutations m WHERE $1=ANY(note_ids)',
+      [id],
+    );
+    expect(sizes.rows[0]?.bytes).toBeLessThan(100000);
+    expect((await put(0)).json()).toEqual(original.json());
+    expect((await db.query('SELECT version FROM notes WHERE id=$1', [id])).rows[0]).toEqual({
+      version: 60,
+    });
   });
 
   it('prunes old save records on sign-in and an old replay becomes a conflict copy', async () => {
@@ -1769,6 +1839,23 @@ describe.skipIf(!databaseUrl)('real PostgreSQL API', () => {
         checks: { database: 'up' },
       });
     });
+  });
+
+  it('replaces an idle database connection after a disconnect', async () => {
+    const pool = createPool(String(databaseUrl));
+    try {
+      const pid = async () =>
+        (await pool.query<{ pid: number }>('SELECT pg_backend_pid() AS pid')).rows[0]?.pid;
+      const previous = await pid();
+      await db.query('SELECT pg_terminate_backend($1)', [previous]);
+      await expect.poll(() => pool.totalCount).toBe(0);
+      expect(await pid()).not.toBe(previous);
+      expect((await app.inject({ url: '/api/auth/sessions', headers: headers() })).statusCode).toBe(
+        200,
+      );
+    } finally {
+      await pool.end();
+    }
   });
 
   it('answers 503 from the health route when the database is unreachable', async () => {

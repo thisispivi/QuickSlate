@@ -111,7 +111,10 @@ export function noteRoutes(app: FastifyInstance, db: Database, config: Config) {
         (_match, key: string, value: string) => {
           const clean = value.replace(/^"|"$/g, '');
           if (key === 'folder')
-            add('n.folder_id IN (SELECT id FROM folders WHERE user_id=$1 AND name ILIKE ?)', clean);
+            add(
+              'n.folder_id IN (SELECT id FROM folders WHERE user_id=$1 AND lower(name)=lower(?))',
+              clean,
+            );
           if (key === 'tag') add(tagSql, clean);
           if ((key === 'before' || key === 'after') && z.iso.date().safeParse(clean).success)
             add(`n.updated_at ${key === 'before' ? '<' : '>'} ?::timestamptz`, clean);
@@ -121,10 +124,12 @@ export function noteRoutes(app: FastifyInstance, db: Database, config: Config) {
       .replace(/is:(pinned|archived|trash)/g, '')
       .trim();
     if (terms) {
-      params.push(terms);
-      const index = params.length;
-      clauses.push(
-        `(n.search_document @@ websearch_to_tsquery('simple',$${index}) OR n.title ILIKE '%' || $${index} || '%' OR EXISTS(SELECT 1 FROM unnest(n.tags) tag WHERE tag ILIKE '%' || $${index} || '%') OR n.folder_id IN(SELECT id FROM folders WHERE user_id=$1 AND name ILIKE '%' || $${index} || '%'))`,
+      const body = /[%_\\]/.test(terms)
+        ? 'strpos(lower(n.content),lower(?))>0'
+        : "n.search_document @@ websearch_to_tsquery('simple',?)";
+      add(
+        `(${body} OR strpos(lower(n.title),lower(?))>0 OR EXISTS(SELECT 1 FROM unnest(n.tags) tag WHERE strpos(lower(tag),lower(?))>0) OR n.folder_id IN(SELECT id FROM folders WHERE user_id=$1 AND strpos(lower(name),lower(?))>0))`,
+        terms,
       );
     }
     params.push(input.offset);
