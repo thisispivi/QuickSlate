@@ -1,5 +1,19 @@
 const fence = /^ {0,3}(`{3,}|~{3,})/;
-const trailing = /(?:[ \t]|&#x(?:20|9);)*&#x(?:20|9);[ \t]*$/;
+function trimEntities(line: string) {
+  let end = line.length;
+  let found = false;
+  while (end) {
+    if (line[end - 1] === ' ' || line[end - 1] === '\t') {
+      end--;
+      continue;
+    }
+    if (line.endsWith('&#x20;', end)) end -= 6;
+    else if (line.endsWith('&#x9;', end)) end -= 5;
+    else break;
+    found = true;
+  }
+  return found ? line.slice(0, end) : line;
+}
 const leading = /^([ \t]*(?:(?:[>*+-]|\d{1,9}[.)]|#{1,6})[ \t]+)*)(?:&#x(?:20|9);[ \t]*)+/;
 
 /**
@@ -21,8 +35,7 @@ export function normaliseEditorMarkdown(markdown: string): string {
         open = marker;
         return line;
       }
-      return line
-        .replace(trailing, '')
+      return trimEntities(line)
         .replace(leading, '$1')
         .replace(/(^|\s)\\#(?=[\p{L}\p{N}_])/gu, '$1#');
     })

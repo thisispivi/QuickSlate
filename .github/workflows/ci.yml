@@ -36,8 +36,7 @@ jobs:
           if ! grep -qE '^chore\(deps\)' <<< "$TITLE" && grep -qE '^(docs|test|ci|style|build|chore)(\([^)]*\))?:' <<< "$TITLE"; then
             echo "\"$TITLE\" needs no release."; exit 0
           fi
-          # Reads the first version-like line, which is the project version in every manifest used here.
-          version() { git show "$1:$VERSION_FILE" | grep -m1 -E '^\s*"?(__)?version(__)?"?\s*[:=]' | grep -oE '[0-9]+(\.[0-9]+){2,3}' | head -n1; }
+          version() { git show "$1:$VERSION_FILE" | jq -er '.version | select(test("^[0-9]+([.][0-9]+){2}$"))'; }
           code=$(grep -vE '(\.md$|^docs/|^\.github/|^\.claude/|^\.agents/|^LICENSE$)' <<< "$changed" || true)
           if [ -z "$code" ]; then echo "Only docs, CI, or agent files changed: no bump needed."; exit 0; fi
           base=$(version "$BASE"); head=$(version HEAD)
@@ -55,7 +54,7 @@ jobs:
         working-directory: apps/quickslate
     services:
       postgres:
-        image: postgres:19-alpine@sha256:5486f5ec5895b1865a92723024e364ed90d09f3def5380251a0523df50608baa
+        image: postgres:19-alpine@sha256:6b82e2d3451fb17269ec8993e3aaad8e02f8d729c8c207a0a3cb83a3e938b6b8
         env:
           POSTGRES_USER: quickslate
           POSTGRES_PASSWORD: integration-only
@@ -77,14 +76,38 @@ jobs:
           cache: pnpm
           cache-dependency-path: pnpm-lock.yaml
       - run: pnpm install --frozen-lockfile
+      - name: Compare PostgreSQL images
+        working-directory: .
+        run: |
+          pattern='postgres:[^ ]+@sha256:[a-f0-9]{64}'
+          image=$(grep -oE "$pattern" docker-compose.yml)
+          for file in compose.ghcr.yml apps/quickslate/Dockerfile .github/workflows/ci.yml; do
+            test "$(grep -oE "$pattern" "$file")" = "$image" || { echo "PostgreSQL image differs in $file"; exit 1; }
+          done
+      - name: Validate workflows and shell steps
+        working-directory: .
+        run: >-
+          docker run --rm -v "$PWD:/repo:ro" -w /repo
+          rhysd/actionlint:1.7.12@sha256:b1934ee5f1c509618f2508e6eb47ee0d3520686341fec936f3b79331f9315667
+          .github/workflows/*.yml
+      - name: Check the settings table against the example environment
+        run: |
+          while IFS='=' read -r key _; do
+            [[ "$key" =~ ^[A-Z_]+$ ]] || continue
+            grep -F "| \`$key\`" README.md >/dev/null || { echo "Missing setting $key"; exit 1; }
+          done < ../../.env.example
       - run: pnpm lint
       - run: pnpm typecheck
-      - run: pnpm test
-      - run: pnpm test:integration
+      - run: pnpm exec vitest run tests/unit tests/integration --coverage
         env:
           TEST_DATABASE_URL: postgres://quickslate:integration-only@localhost:5432/quickslate_test
       - run: pnpm build
       - run: pnpm demo:build
+      - name: Check browser notices
+        run: |
+          for build in client demo; do
+            grep '^## react -' "dist/$build/third-party-notices.txt" >/dev/null
+          done
       - run: pnpm exec playwright install chromium
       - run: pnpm demo:test
   browser-and-container:
@@ -113,6 +136,9 @@ jobs:
       - run: docker compose -f compose.ghcr.yml config --quiet
         working-directory: .
       - run: docker compose up -d --build --wait
+      - name: Scan packages and the built image
+        working-directory: .
+        run: bash .github/scan.sh quickslate:local
       - run: |
           set -a
           . ../../.env

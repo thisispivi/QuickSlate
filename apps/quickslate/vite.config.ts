@@ -71,6 +71,8 @@ export default defineConfig(({ mode }) => ({
       : []),
   ],
   build: {
+    license: { fileName: 'third-party-notices.txt' },
+    target: 'baseline-widely-available',
     outDir: mode === 'demo' ? 'dist/demo' : 'dist/client',
     sourcemap: uploadsSourceMaps && mode === 'production' ? 'hidden' : false,
   },

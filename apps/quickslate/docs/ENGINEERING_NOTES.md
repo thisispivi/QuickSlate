@@ -8,8 +8,10 @@ tests and workflow changes can keep their version.
 
 Image builds verify the runtime against `.node-version`. Release rebuilds the
 runtime stage to fetch Alpine package updates while retaining the build cache.
-Image scanning is deferred until a scanner, update policy and triage process are
-agreed. Refreshing packages cannot detect vulnerabilities without fixes.
+Trivy checks the lockfile and built image on code pull requests. A weekly run
+checks the current lockfile and published latest image. Fixable high and
+critical findings block the check. Review the affected package and update the
+dependency or base image before merging. Scanner failures also fail the job.
 
 ## Deliberate boundaries
 
@@ -40,8 +42,8 @@ the entities from every visual edit before it reaches the draft store, skipping
 fenced code. Notes that already contain them are not rewritten until the next
 visual edit; they render as spaces.
 
-MDXEditor 4.6.2 renders table controls and checklists without accessible names:
-the add-row and add-column buttons have no label, table cells are unnamed
+MDXEditor renders table controls and checklists without accessible names: the
+add-row and add-column buttons have no label, table cells are unnamed
 `contenteditable` regions, and a checklist is a `ul` whose items have
 `role="checkbox"`. Until an upstream release fixes this, `visual-editor.tsx`
 watches the editor with a `MutationObserver` and adds localized names ("Add

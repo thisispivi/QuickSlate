@@ -56,7 +56,7 @@ Captured from the demo with fictional notes.
 ## Tech Stack
 
 - **App**: React 19, TypeScript 6, Vite 8.
-- **Editor**: MDXEditor 4 with CodeMirror, Mermaid 12 for diagrams.
+- **Editor**: MDXEditor with CodeMirror, Mermaid for diagrams.
 - **Interface**: Radix Select, Phosphor icons, an installable PWA through
   `vite-plugin-pwa`.
 - **Server**: Fastify 5, PostgreSQL 19 through `pg`, Argon2id password hashing
@@ -130,6 +130,10 @@ The [architecture](./apps/quickslate/docs/ARCHITECTURE.md) describes the data
 model and sync design in detail.
 
 ## Getting Started
+
+QuickSlate targets Baseline Widely Available browsers. The current build targets
+Chrome and Edge 111+, Firefox 114+ and Safari 16.4+. The main script budget is
+215 kB over Brotli, or 260 kB with optional browser error reporting enabled.
 
 **[Install QuickSlate from GHCR](#install-from-ghcr)** with Docker Compose.
 The [published image](https://github.com/thisispivi/QuickSlate/pkgs/container/quickslate)
@@ -224,10 +228,6 @@ New databases use a limited QuickSlate role. For an existing installation,
 [move to a fresh database directory](apps/quickslate/docs/BACKUP_AND_RESTORE.md#database-ownership)
 to apply the same permissions. Existing directories continue to work.
 
-Before upgrading to 6.0.0, check `BACKUP_INTERVAL_HOURS`. If it exceeds 596,
-reduce it to a whole number from 1 to 596 or the app and backup worker will
-refuse to start. The default remains 24.
-
 Pull the release you want, read its notes, then rebuild:
 `docker compose up -d --build` from the repository root. A release that starts
 with a **Breaking changes** section needs a step first:
@@ -239,6 +239,9 @@ with a **Breaking changes** section needs a step first:
 - **From 2.x to 3.0 or later:** with an HTTPS `APP_URL`, the app refuses to
   start until `TRUST_PROXY` is set to your proxy's address. See
   [Deployment](#deployment).
+- **From 3.x to 4.0 or later:** the Scratchpad is gone. A migration turns each
+  Scratchpad with content into an Inbox note titled "Scratchpad", so nothing is
+  lost.
 - **From 4.x to 5.0 or later:** `docker-compose.yml`, `.env` and the default data
   folders moved from `apps/quickslate/` to the repository root. Move your files
   before you start the new version, or it starts with an empty database:
@@ -252,9 +255,8 @@ with a **Breaking changes** section needs a step first:
 
   Skip `data` or `backups` if `.env` points them at absolute paths.
 
-- **From 3.x to 4.0 or later:** the Scratchpad is gone. A migration turns each
-  Scratchpad with content into an Inbox note titled "Scratchpad", so nothing is
-  lost.
+- **From 5.x to 6.0 or later:** set `BACKUP_INTERVAL_HOURS` to a whole number
+  between 1 and 596 before starting the app and worker. The default is 24.
 
 ## Security
 

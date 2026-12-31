@@ -63,6 +63,7 @@ file publishes no PostgreSQL port.
 | `POSTGRES_PATH`          | Host database directory                                          | `./data/postgres`                         |
 | `UPLOAD_PATH`            | Host attachment directory                                        | `./data/uploads`                          |
 | `BACKUP_PATH`            | Host backup directory, suitable for a NAS or separate disk       | `./backups`                               |
+| `BACKUP_WORK_PATH`       | Host directory for temporary backup files                        | `./data/backup-work`                      |
 | `MAX_UPLOAD_MB`          | Per-file upload and import limit, from 1 to 500                  | `25`                                      |
 | `BACKUP_INTERVAL_HOURS`  | Hours between backups (1–596)                                    | `24`                                      |
 | `BACKUP_RETENTION_DAYS`  | Completed backup retention                                       | `14`                                      |
