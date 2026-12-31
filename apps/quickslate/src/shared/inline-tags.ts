@@ -18,6 +18,7 @@ function clean(name: string) {
  * so `#123` is not one. Fenced code, inline code, links, URLs and heading lines are skipped.
  */
 export function inlineTags(markdown: string): string[] {
+  if (!markdown.includes('#')) return [];
   const found = new Map<string, string>();
   let open: string | null = null;
   for (const line of markdown.split('\n')) {

@@ -1,4 +1,6 @@
 import {
+  lazy,
+  Suspense,
   useCallback,
   useContext,
   useEffect,
@@ -9,7 +11,7 @@ import {
 } from 'react';
 import { z } from 'zod';
 import { SidebarSimpleIcon } from '@phosphor-icons/react';
-import { bootstrapSchema } from './shared/contracts';
+import { bootstrapSchema, noteTitle } from './shared/contracts';
 import type { Preferences, Folder } from './shared/contracts';
 import { LocaleContext, useI18n, errorKey } from './i18n/context';
 import { api, ApiError } from './features/sync/api';
@@ -22,7 +24,7 @@ import type { NoteLocation } from './features/notes/note-location';
 import { NoteList } from './features/notes/note-list';
 import { MoveFolderDialog } from './features/notes/organisation-dialogs';
 import { NotePanel } from './features/editor/note-panel';
-import { SettingsDialog } from './features/settings/settings-dialog';
+
 import { usePreferences } from './features/settings/use-preferences';
 import type { PreferenceChange } from './features/settings/use-preferences';
 import { CommandPalette } from './features/workspace/command-palette';
@@ -58,6 +60,12 @@ import { WorkspaceDialogs } from './features/workspace/workspace-dialogs';
 import { MobileBottomNav, SkipLinks, SyncBanner } from './features/workspace/workspace-chrome';
 
 type Bootstrap = z.infer<typeof bootstrapSchema>;
+
+const SettingsDialog = lazy(() =>
+  import('./features/settings/settings-dialog').then((module) => ({
+    default: module.SettingsDialog,
+  })),
+);
 
 export default function App() {
   const [preferences, onPreferences] = usePreferences();
@@ -232,7 +240,7 @@ function Workspace({
     },
     [setEditing],
   );
-  useStartup({
+  const restored = useStartup({
     store,
     lastNote: preferences.lastNote,
     openNote,
@@ -340,6 +348,24 @@ function Workspace({
     compact: () => onPreferences({ sidebarHidden: !preferences.sidebarHidden }),
   });
   const heading = viewHeading(location, data.folders, t);
+  const pageName = editing && selectedNote ? noteTitle(selectedNote, t('untitled')) : heading.title;
+  useEffect(() => {
+    document.title = pageName + ' – QuickSlate';
+    return () => {
+      document.title = 'QuickSlate';
+    };
+  }, [pageName]);
+  const keyboardRow = useRef<string | null>(null);
+  useEffect(() => {
+    const id = keyboardRow.current;
+    if (!id) return;
+    if (editing && id === selectedId) {
+      document.querySelector<HTMLElement>('.editor-panel .note-title')?.focus();
+    } else {
+      keyboardRow.current = null;
+      if (!editing) document.querySelector<HTMLElement>(`.note-list [data-note="${id}"]`)?.focus();
+    }
+  }, [editing, selectedId]);
   const listTab = { label: heading.title, icon: heading.icon, onShow: () => setEditing(false) };
   const panelProps = {
     store,
@@ -358,6 +384,7 @@ function Workspace({
       className={`workspace ${mobileNav ? 'nav-open' : ''} ${editing ? 'editing-note' : ''} ${preferences.sidebarHidden ? 'sidebar-hidden' : ''} ${compact && peek ? 'peek' : ''}`}
     >
       <SkipLinks
+        editorTarget={!restored ? null : selectedId ? 'note' : 'search'}
         onShowList={() => setEditing(false)}
         onShowEditor={() => {
           if (selectedId) setEditing(true);
@@ -453,6 +480,7 @@ function Workspace({
         </button>
       )}
       <main id="main" className="workspace-main">
+        {editing && selectedNote && <h1 className="visually-hidden">{pageName}</h1>}
         <NoteList
           queued={snapshot.queued}
           title={heading.title}
@@ -473,7 +501,10 @@ function Workspace({
                 }
               : undefined
           }
-          onOpen={(id, permanent) => void openNote(id, true, permanent ?? false)}
+          onOpen={(id, permanent, keyboard) => {
+            keyboardRow.current = keyboard ? id : null;
+            void openNote(id, true, permanent ?? false);
+          }}
           onTrash={actions.trash}
           onNew={create}
           onMenu={() => setMobileNav(true)}
@@ -537,20 +568,22 @@ function Workspace({
         onRetry={() => void store.sync()}
       />
       {settings && (
-        <SettingsDialog
-          preferences={preferences}
-          onPreferences={onPreferences}
-          onClose={() => setSettings(false)}
-          notify={notify}
-          onImported={reloadOrganisation}
-          onLogout={() => {
-            void signOut(store)
-              .then((done) =>
-                done ? onLoggedOut() : notify(t('pendingLogout'), undefined, 'error'),
-              )
-              .catch(fail);
-          }}
-        />
+        <Suspense fallback={null}>
+          <SettingsDialog
+            preferences={preferences}
+            onPreferences={onPreferences}
+            onClose={() => setSettings(false)}
+            notify={notify}
+            onImported={reloadOrganisation}
+            onLogout={() => {
+              void signOut(store)
+                .then((done) =>
+                  done ? onLoggedOut() : notify(t('pendingLogout'), undefined, 'error'),
+                )
+                .catch(fail);
+            }}
+          />
+        </Suspense>
       )}
       {commandsOpen && (
         <CommandPalette

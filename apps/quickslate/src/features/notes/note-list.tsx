@@ -35,6 +35,21 @@ import { TrashedFolders } from './trashed-folders';
 import { LoadError } from '../../components/load-error';
 import { ResultStatus } from '../../components/result-status';
 
+function focusableWhenScrolling(empty: HTMLDivElement | null) {
+  const area = empty?.parentElement;
+  if (!empty || !area) return;
+  const observer = new ResizeObserver(() => {
+    if (area.scrollHeight > area.clientHeight && !area.querySelector('button')) area.tabIndex = 0;
+    else area.removeAttribute('tabindex');
+  });
+  observer.observe(area);
+  observer.observe(empty);
+  return () => {
+    observer.disconnect();
+    area.removeAttribute('tabindex');
+  };
+}
+
 export function NoteList({
   title,
   view,
@@ -83,7 +98,7 @@ export function NoteList({
   tags: string[];
   onTags: (tags: string[]) => void;
   scope?: { name: string; active: boolean; onChange: (active: boolean) => void };
-  onOpen: (id: string, permanent?: boolean) => void;
+  onOpen: (id: string, permanent?: boolean, keyboard?: boolean) => void;
   onTrash: (id: string) => void;
   onNew: () => void;
   onMenu: () => void;
@@ -150,22 +165,6 @@ export function NoteList({
     name: 'sortName',
   } as const;
   const sortIcons = { modified: ClockIcon, created: CalendarBlankIcon, name: TextAaIcon };
-  const siblingsMenu = (parentId: string | null, current: string, opener: HTMLElement) => {
-    const parent = folders.find((folder) => folder.id === parentId);
-    openMenu(
-      t('foldersIn', { name: parent?.name ?? t('inbox') }),
-      folders
-        .filter((folder) => folder.parentId === parentId && !folder.deletedAt)
-        .map((folder) => ({
-          id: folder.id,
-          label: folder.name,
-          icon: FolderIcon,
-          checked: folder.id === current,
-          run: () => onNavigate({ view: 'all', folder: folder.id }),
-        })),
-      opener,
-    );
-  };
   const typed = useRef({ text: '', at: 0 });
   const [selectMode, setSelectMode] = useState(false);
   const hadSelection = useRef(false);
@@ -236,41 +235,7 @@ export function NoteList({
           <ListIcon />
         </button>
         {trail.length ? (
-          <nav className="breadcrumb" aria-label={t('breadcrumb')}>
-            <ol>
-              <li>
-                <button className="crumb" onClick={() => onNavigate({ view: 'inbox' })}>
-                  {t('inbox')}
-                </button>
-              </li>
-              {trail.map((folder, index) => (
-                <li key={folder.id}>
-                  <button
-                    className="crumb-separator"
-                    aria-label={t('foldersIn', {
-                      name: trail[index - 1]?.name ?? t('inbox'),
-                    })}
-                    aria-haspopup="menu"
-                    onClick={(event) =>
-                      siblingsMenu(folder.parentId, folder.id, event.currentTarget)
-                    }
-                  >
-                    <CaretRightIcon aria-hidden />
-                  </button>
-                  {index === trail.length - 1 ? (
-                    <h1 aria-current="page">{folder.name}</h1>
-                  ) : (
-                    <button
-                      className="crumb"
-                      onClick={() => onNavigate({ view: 'all', folder: folder.id })}
-                    >
-                      {folder.name}
-                    </button>
-                  )}
-                </li>
-              ))}
-            </ol>
-          </nav>
+          <Breadcrumb trail={trail} folders={folders} onNavigate={onNavigate} openMenu={openMenu} />
         ) : (
           <h1>{title}</h1>
         )}
@@ -529,7 +494,9 @@ export function NoteList({
                   tabIndex={note.id === tabbable ? 0 : -1}
                   aria-selected={selecting ? selected.has(note.id) : selectedId === note.id}
                   aria-describedby={`note-${note.id}-excerpt note-${note.id}-meta`}
-                  onClick={() => (selecting ? onSelect(note.id) : onOpen(note.id))}
+                  onClick={(event) =>
+                    selecting ? onSelect(note.id) : onOpen(note.id, false, event.detail === 0)
+                  }
                   onDoubleClick={() => onOpen(note.id, true)}
                   onFocus={() => setFocused(note.id)}
                   onKeyDown={(event) => keyDown(event, note.id)}
@@ -579,7 +546,7 @@ export function NoteList({
           !onRetry &&
           !notes.length &&
           !(view === 'trash' && folders.some((folder) => folder.deletedAt)) && (
-            <div className="list-empty">
+            <div className="list-empty" ref={focusableWhenScrolling}>
               <NotePencilIcon />
               <h2>
                 {t(
@@ -643,5 +610,70 @@ export function NoteList({
         />
       )}
     </section>
+  );
+}
+
+function Breadcrumb({
+  trail,
+  folders,
+  onNavigate,
+  openMenu,
+}: {
+  trail: Folder[];
+  folders: Folder[];
+  onNavigate: (location: NoteLocation) => void;
+  openMenu: (label: string, items: MenuItem[], opener: HTMLElement) => void;
+}) {
+  const { t } = useI18n();
+  const siblingsMenu = (parentId: string | null, current: string, opener: HTMLElement) => {
+    const parent = folders.find((folder) => folder.id === parentId);
+    openMenu(
+      t('foldersIn', { name: parent?.name ?? t('inbox') }),
+      folders
+        .filter((folder) => folder.parentId === parentId && !folder.deletedAt)
+        .map((folder) => ({
+          id: folder.id,
+          label: folder.name,
+          icon: FolderIcon,
+          checked: folder.id === current,
+          run: () => onNavigate({ view: 'all', folder: folder.id }),
+        })),
+      opener,
+    );
+  };
+  return (
+    <nav className="breadcrumb" aria-label={t('breadcrumb')}>
+      <ol>
+        <li>
+          <button className="crumb" onClick={() => onNavigate({ view: 'inbox' })}>
+            {t('inbox')}
+          </button>
+        </li>
+        {trail.map((folder, index) => (
+          <li key={folder.id}>
+            <button
+              className="crumb-separator"
+              aria-label={t('foldersIn', {
+                name: trail[index - 1]?.name ?? t('inbox'),
+              })}
+              aria-haspopup="menu"
+              onClick={(event) => siblingsMenu(folder.parentId, folder.id, event.currentTarget)}
+            >
+              <CaretRightIcon aria-hidden />
+            </button>
+            {index === trail.length - 1 ? (
+              <h1 aria-current="page">{folder.name}</h1>
+            ) : (
+              <button
+                className="crumb"
+                onClick={() => onNavigate({ view: 'all', folder: folder.id })}
+              >
+                {folder.name}
+              </button>
+            )}
+          </li>
+        ))}
+      </ol>
+    </nav>
   );
 }

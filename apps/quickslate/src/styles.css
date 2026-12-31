@@ -829,7 +829,7 @@
   }
   .tag-empty {
     margin: 0 12px 12px;
-    color: var(--faint);
+    color: var(--muted);
     font-size: var(--text-xs);
   }
   .section-toggle {
@@ -1581,7 +1581,7 @@
     color: var(--muted);
   }
   .select-trigger.metadata-select {
-    max-width: 200px;
+    max-width: 100%;
     gap: 5px;
     padding: 3px 6px;
     margin-left: -6px;

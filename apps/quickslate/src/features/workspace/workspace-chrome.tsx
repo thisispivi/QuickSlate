@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react';
 import {
   FolderIcon,
   MagnifyingGlassIcon,
@@ -17,13 +18,22 @@ function focusWhenVisible(selector: string, frames = 30) {
 }
 
 export function SkipLinks({
+  editorTarget,
   onShowList,
   onShowEditor,
 }: {
+  editorTarget: 'note' | 'search' | null;
   onShowList: () => void;
   onShowEditor: () => void;
 }) {
   const { t } = useI18n();
+  const waiting = useRef<HTMLAnchorElement | null>(null);
+  const target = editorTarget === 'note' ? '.markdown-editor, .prose-editor' : '#note-search';
+  useEffect(() => {
+    if (!editorTarget || !waiting.current) return;
+    if (document.activeElement === waiting.current) focusWhenVisible(target);
+    waiting.current = null;
+  }, [editorTarget, target]);
   return (
     <div className="skip-links">
       <a
@@ -41,7 +51,8 @@ export function SkipLinks({
         onClick={(event) => {
           event.preventDefault();
           onShowEditor();
-          focusWhenVisible('.markdown-editor, .prose-editor, .empty-editor .primary, #note-search');
+          if (editorTarget) focusWhenVisible(target);
+          else waiting.current = event.currentTarget;
         }}
       >
         {t('skipToEditor')}

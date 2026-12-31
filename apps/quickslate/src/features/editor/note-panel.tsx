@@ -5,6 +5,7 @@ import {
   useCallback,
   useEffect,
   useId,
+  useMemo,
   useRef,
   useState,
   useSyncExternalStore,
@@ -126,6 +127,16 @@ export function NotePanel({
   tagColours: Record<string, string>;
 }) {
   const { t, locale } = useI18n();
+  const editedDate = useMemo(
+    () =>
+      new Intl.DateTimeFormat(locale, {
+        day: 'numeric',
+        month: 'short',
+        hour: '2-digit',
+        minute: '2-digit',
+      }),
+    [locale],
+  );
   const rejected = useSyncExternalStore(store.subscribe, () => store.getSnapshot().rejected);
   const [menu, setMenu] = useState(false);
   const [history, setHistory] = useState(false);
@@ -322,7 +333,7 @@ export function NotePanel({
     );
   const title = noteTitle(note, t('untitled'));
   const folder = folders.find((folder) => folder.id === note.folderId);
-  const words = note.content.trim().split(/\s+/).filter(Boolean).length;
+  const words = note.content.match(/\S+/g)?.length ?? 0;
   return (
     <section
       className={`editor-panel ${onClose ? 'split-secondary' : ''}`}
@@ -667,42 +678,13 @@ export function NotePanel({
             />
           </Suspense>
         )}
-        {(attachmentList.length > 0 || attachmentsError) && (
-          <section className="attachments">
-            <h3>{t('attachments')}</h3>
-            {attachmentsError && (
-              <LoadError message={t(attachmentsError)} onRetry={() => loadAttachments(note.id)} />
-            )}
-            {attachmentList.map((file) => {
-              const unused = !note.content.includes(attachmentPath(file.id));
-              return (
-                <div className="attachment-row" key={file.id}>
-                  <a href={attachmentPath(file.id)} download={file.name}>
-                    <PaperclipIcon />
-                    <span>{file.name}</span>
-                    {unused && <em>{t('attachmentUnused')}</em>}
-                    <small>
-                      {new Intl.NumberFormat(locale, {
-                        style: 'unit',
-                        unit: 'kilobyte',
-                        maximumFractionDigits: 0,
-                      }).format(file.size / 1024)}
-                    </small>
-                  </a>
-                  {unused && !note.deletedAt && (
-                    <button
-                      className="icon-button"
-                      aria-label={`${t('deleteAttachment')}: ${file.name}`}
-                      onClick={() => setRemoving(file)}
-                    >
-                      <TrashIcon />
-                    </button>
-                  )}
-                </div>
-              );
-            })}
-          </section>
-        )}
+        <AttachmentList
+          note={note}
+          attachmentList={attachmentList}
+          attachmentsError={attachmentsError}
+          onRetry={() => loadAttachments(note.id)}
+          setRemoving={setRemoving}
+        />
       </div>
       <footer className="editor-footer">
         <div>
@@ -746,12 +728,7 @@ export function NotePanel({
         <span>{t('words_other', { count: words })}</span>
         <time className="editor-date">
           {t('edited', {
-            date: new Intl.DateTimeFormat(locale, {
-              day: 'numeric',
-              month: 'short',
-              hour: '2-digit',
-              minute: '2-digit',
-            }).format(new Date(note.updatedAt)),
+            date: editedDate.format(new Date(note.updatedAt)),
           })}
         </time>
       </footer>
@@ -824,5 +801,57 @@ export function NotePanel({
         </Dialog>
       )}
     </section>
+  );
+}
+
+function AttachmentList({
+  note,
+  attachmentList,
+  attachmentsError,
+  onRetry,
+  setRemoving,
+}: {
+  note: Note;
+  attachmentList: Attachment[];
+  attachmentsError: MessageKey | null;
+  onRetry: () => void;
+  setRemoving: (file: Attachment) => void;
+}) {
+  const { t, locale } = useI18n();
+  return (
+    (attachmentList.length > 0 || attachmentsError) && (
+      <section className="attachments">
+        <h3>{t('attachments')}</h3>
+        {attachmentsError && <LoadError message={t(attachmentsError)} onRetry={onRetry} />}
+        {attachmentList.map((file) => {
+          const unused = !note.content.includes(attachmentPath(file.id));
+          return (
+            <div className="attachment-row" key={file.id}>
+              <a href={attachmentPath(file.id)} download={file.name}>
+                <PaperclipIcon />
+                <span>{file.name}</span>
+                {unused && <em>{t('attachmentUnused')}</em>}
+                <small>
+                  {new Intl.NumberFormat(locale, {
+                    style: 'unit',
+                    unit: 'kilobyte',
+                    maximumFractionDigits: 0,
+                  }).format(file.size / 1024)}
+                </small>
+              </a>
+              {unused && !note.deletedAt && (
+                <button
+                  className="icon-button"
+                  aria-label={`${t('deleteAttachment')}: ${file.name}`}
+                  onClick={() => setRemoving(file)}
+                >
+                  <TrashIcon />
+                </button>
+              )}
+            </div>
+          );
+        })}
+      </section>
+    )
   );
 }

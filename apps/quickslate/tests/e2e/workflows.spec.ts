@@ -642,6 +642,9 @@ test('desktop and mobile visual review, dark theme, Italian and commands', async
   await page.getByRole('option', { name: 'Italiano' }).click();
   await expect(page.getByRole('heading', { name: 'Impostazioni' })).toBeVisible();
   await page.getByRole('button', { name: 'Chiudi', exact: true }).click();
+  const label = page.locator('.metadata-select > span').first();
+  await expect(label).toHaveText('Posta in arrivo · nessuna cartella');
+  expect(await label.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(page.getByRole('button', { name: 'Torna alle note' })).toBeVisible();
@@ -908,6 +911,28 @@ test('signing out removes offline notes from the browser', async ({ page }) => {
   await expect.poll(stored).toEqual({ databases: 0, journal: 0 });
 });
 
+test('sessions on the same day show sign-in and activity times', async ({ page }) => {
+  await login(page);
+  await page.route('**/api/auth/sessions', (route) =>
+    route.fulfill({
+      json: [1, 2].map((hour) => ({
+        current: false,
+        agent: 'Test browser',
+        createdAt: `2026-01-02T0${hour}:00:00.000Z`,
+        lastSeenAt: `2026-01-02T0${hour}:15:00.000Z`,
+        expiresAt: '2026-02-01T01:00:00.000Z',
+      })),
+    }),
+  );
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await page.getByRole('tab', { name: 'Account', exact: true }).click();
+  const times = page.locator('.session-list small');
+  await expect(times).toHaveCount(2);
+  await expect(times.first()).toContainText('Signed in');
+  await expect(times.first()).toContainText('Last active');
+  expect(new Set(await times.allTextContents()).size).toBe(2);
+});
+
 test('failed loads show an error with Retry instead of empty lists', async ({ page }) => {
   await login(page);
   await newMarkdownNote(page, `Load errors ${Date.now()}`, 'Load errors');
@@ -1036,6 +1061,24 @@ test('search finds filed notes from any view and can be limited to a folder', as
   await expect(list.getByRole('listbox').getByText(`Loose ${word}`)).toBeVisible();
 });
 
+test('the last visual key survives immediately closing the tab', async ({ page, context }) => {
+  await login(page);
+  const title = 'Close ' + Date.now();
+  await newMarkdownNote(page, title, 'start');
+  await page.getByRole('button', { name: 'Visual', exact: true }).click();
+  const editor = page.locator('.prose-editor[contenteditable]');
+  await editor.click();
+  await page.keyboard.press('End');
+  const url = page.url();
+  await context.setOffline(true);
+  await page.keyboard.type('XYZ');
+  await page.close();
+  await context.setOffline(false);
+  const reopened = await context.newPage();
+  await reopened.goto(url);
+  await expect(reopened.locator('.prose-editor[contenteditable]')).toHaveText('startXYZ');
+});
+
 test('visual typing never writes whitespace entities into the Markdown', async ({ page }) => {
   await login(page);
   await page.locator('.new-note').click();
@@ -1110,6 +1153,27 @@ test('attachments and note links are inserted at the cursor in both modes', asyn
   expect(markdown.indexOf('top.txt')).toBeLessThan(markdown.indexOf('mid.txt'));
 });
 
+test('Skip to editor waits for a linked note to load', async ({ page, browser }) => {
+  await login(page);
+  await newMarkdownNote(page, 'Slow restore', 'Editor focus');
+  const id = new URL(page.url()).searchParams.get('note');
+  const other = await browser.newPage({ storageState: { cookies, origins: [] } });
+  try {
+    await other.route(
+      `**/api/notes/${id}`,
+      async (route) => {
+        await other.getByRole('link', { name: 'Skip to editor' }).press('Enter');
+        await route.continue();
+      },
+      { times: 1 },
+    );
+    await other.goto(page.url());
+    await expect(other.locator('.markdown-editor, .prose-editor').first()).toBeFocused();
+  } finally {
+    await other.close();
+  }
+});
+
 test('keyboard users reach every area quickly and assistive technology hears names', async ({
   page,
 }) => {
@@ -1175,8 +1239,14 @@ test('keyboard users reach every area quickly and assistive technology hears nam
   await expect(list.getByRole('option', { name: `Beta ${word}` })).toBeFocused();
   await page.keyboard.press('Enter');
   await expect(page.getByLabel('Give it a title, if you like')).toHaveValue(`Beta ${word}`);
-  await showList(page);
-  await list.getByRole('option', { name: `Beta ${word}` }).focus();
+  await expect(page.getByLabel('Give it a title, if you like')).toBeFocused();
+  await expect(page).toHaveTitle(`Beta ${word} – QuickSlate`);
+  await expect(
+    page.getByRole('heading', { level: 1, name: `Beta ${word}`, exact: true }),
+  ).toBeVisible();
+  await page.locator('.list-tab[aria-pressed="false"]').press('Enter');
+  await expect(page).toHaveTitle('Inbox – QuickSlate');
+  await expect(list.getByRole('option', { name: `Beta ${word}` })).toBeFocused();
   await page.keyboard.press('Delete');
   await expect(list.getByRole('option')).toHaveCount(2);
   await expect(list.getByRole('option', { name: `Alpha ${word}` })).toBeFocused();
@@ -1202,7 +1272,7 @@ test('keyboard users reach every area quickly and assistive technology hears nam
     const results = await new AxeBuilder({ page })
       .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
       .analyze();
-    expect(results.violations.map((violation) => violation.id)).toEqual([]);
+    expect(results.violations).toEqual([]);
   }
   await page.keyboard.press('Escape');
   for (const scheme of ['light', 'dark'] as const) {
@@ -1210,7 +1280,7 @@ test('keyboard users reach every area quickly and assistive technology hears nam
     const results = await new AxeBuilder({ page })
       .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
       .analyze();
-    expect(results.violations.map((violation) => violation.id)).toEqual([]);
+    expect(results.violations).toEqual([]);
   }
 });
 
@@ -1319,6 +1389,7 @@ test('motion stays quiet: no list replay, delayed tooltips, an editor skeleton w
   });
   await page.clock.install();
   await login(page);
+  await expect(page.locator('.note-list')).toHaveAttribute('aria-busy', 'false');
   await page.evaluate(() => {
     (window as unknown as { layoutShift: number }).layoutShift = 0;
   });
@@ -2310,6 +2381,18 @@ test('a corrupt cached bootstrap shows Retry and stale list caches are cleared',
   await page.unroute('**/api/bootstrap');
   await page.getByRole('button', { name: 'Retry', exact: true }).click();
   await expect(page.locator('.workspace')).toBeVisible();
+});
+
+test('empty Trash supports keyboard scrolling at high zoom', async ({ page }) => {
+  await login(page);
+  await page.setViewportSize({ width: 720, height: 450 });
+  await page.route('**/api/notes?*', (route) => route.fulfill({ json: { notes: [], next: null } }));
+  await page.goto('/?view=trash');
+  await expect(page.locator('.list-empty')).toBeVisible();
+  const results = await new AxeBuilder({ page })
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+    .analyze();
+  expect(results.violations).toEqual([]);
 });
 
 test('a link to a list opens the list, and Load more survives the background refresh', async ({

@@ -138,6 +138,7 @@ export type BackupStatus = z.infer<typeof backupStatusSchema>;
 export const sessionsSchema = z.array(
   z.object({
     current: z.boolean(),
+    lastSeenAt: timestamp,
     createdAt: z.string(),
     expiresAt: z.string(),
     agent: z.string(),

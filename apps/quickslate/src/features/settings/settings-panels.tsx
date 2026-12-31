@@ -173,6 +173,7 @@ export function AccountPanel({ notify, onLogout }: { notify: Notify; onLogout: (
       .catch((caught: unknown) => setSessionsError(errorKey(caught)));
   }, []);
   useEffect(loadSessions, [loadSessions]);
+  const sessionDate = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'medium' });
   const sessionLabel = (session: DeviceSession) => {
     if (session.current) return t('thisSession');
     const device = deviceName(session.agent);
@@ -252,9 +253,9 @@ export function AccountPanel({ notify, onLogout }: { notify: Notify; onLogout: (
               <li key={index}>
                 <strong>{sessionLabel(session)}</strong>
                 <small>
-                  {new Intl.DateTimeFormat(locale, { dateStyle: 'medium' }).format(
-                    new Date(session.createdAt),
-                  )}
+                  {t('signedInAt', { date: sessionDate.format(new Date(session.createdAt)) })}
+                  <br />
+                  {t('lastSeenAt', { date: sessionDate.format(new Date(session.lastSeenAt)) })}
                 </small>
               </li>
             ))}
