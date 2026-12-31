@@ -1153,6 +1153,27 @@ test('attachments and note links are inserted at the cursor in both modes', asyn
   expect(markdown.indexOf('top.txt')).toBeLessThan(markdown.indexOf('mid.txt'));
 });
 
+test('Skip to editor waits for a linked note to load', async ({ page, browser }) => {
+  await login(page);
+  await newMarkdownNote(page, 'Slow restore', 'Editor focus');
+  const id = new URL(page.url()).searchParams.get('note');
+  const other = await browser.newPage({ storageState: { cookies, origins: [] } });
+  try {
+    await other.route(
+      `**/api/notes/${id}`,
+      async (route) => {
+        await other.getByRole('link', { name: 'Skip to editor' }).press('Enter');
+        await route.continue();
+      },
+      { times: 1 },
+    );
+    await other.goto(page.url());
+    await expect(other.locator('.markdown-editor, .prose-editor').first()).toBeFocused();
+  } finally {
+    await other.close();
+  }
+});
+
 test('keyboard users reach every area quickly and assistive technology hears names', async ({
   page,
 }) => {

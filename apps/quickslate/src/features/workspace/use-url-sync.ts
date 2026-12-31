@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { RefObject } from 'react';
 import { z } from 'zod';
 import { useI18n } from '../../i18n/context';
@@ -68,6 +68,7 @@ export function useStartup({
   onLocation: (location: NoteLocation) => void;
 }) {
   const { t } = useI18n();
+  const [restored, setRestored] = useState(false);
   const startup = useRef({ lastNote, openNote, notify, t, onReady, onShared, onLocation });
   useEffect(() => {
     const { lastNote, openNote, notify, t, onReady, onShared, onLocation } = startup.current;
@@ -101,10 +102,14 @@ export function useStartup({
             () => undefined,
           );
       })
-      .catch(() => notify(t('storageError'), undefined, 'error'));
+      .catch(() => notify(t('storageError'), undefined, 'error'))
+      .finally(() => {
+        if (alive) setRestored(true);
+      });
     return () => {
       alive = false;
       store.dispose();
     };
   }, [store]);
+  return restored;
 }

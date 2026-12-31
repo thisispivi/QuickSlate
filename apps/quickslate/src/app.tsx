@@ -240,7 +240,7 @@ function Workspace({
     },
     [setEditing],
   );
-  useStartup({
+  const restored = useStartup({
     store,
     lastNote: preferences.lastNote,
     openNote,
@@ -384,6 +384,7 @@ function Workspace({
       className={`workspace ${mobileNav ? 'nav-open' : ''} ${editing ? 'editing-note' : ''} ${preferences.sidebarHidden ? 'sidebar-hidden' : ''} ${compact && peek ? 'peek' : ''}`}
     >
       <SkipLinks
+        editorTarget={!restored ? null : selectedId ? 'note' : 'search'}
         onShowList={() => setEditing(false)}
         onShowEditor={() => {
           if (selectedId) setEditing(true);
