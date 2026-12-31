@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import type { KeyboardEvent } from 'react';
 import {
   CaretRightIcon,
@@ -128,10 +128,14 @@ export function TagTree({
   walk(tagTree(shown, counts, sort, locale), 0);
   const tabbable =
     rows.find(({ node }) => location.tags?.includes(node.path))?.node.path ?? rows[0]?.node.path;
-  const focusTag = (path: string) =>
-    requestAnimationFrame(() =>
-      list.current?.querySelector<HTMLElement>(`[data-tag="${CSS.escape(path)}"]`)?.focus(),
-    );
+  const [focusRequest, setFocusRequest] = useState<{ path: string } | null>(null);
+  const focusTag = (path: string) => setFocusRequest({ path });
+  useLayoutEffect(() => {
+    if (!focusRequest) return;
+    list.current
+      ?.querySelector<HTMLElement>(`[data-tag="${CSS.escape(focusRequest.path)}"]`)
+      ?.focus();
+  }, [focusRequest]);
   const toggle = (path: string) => {
     const current = location.tags ?? [];
     onFilter(current.includes(path) ? current.filter((tag) => tag !== path) : [...current, path]);
