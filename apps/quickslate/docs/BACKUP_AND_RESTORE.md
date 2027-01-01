@@ -6,7 +6,9 @@ Compose runs a backup scheduler using the same application image. It backs up on
 startup, then every 24 hours by default, and keeps archives for 14 days. Set
 `BACKUP_INTERVAL_HOURS` to a whole number from 1 to 596. Larger values overflow
 the scheduler timer and prevent startup. `BACKUP_RETENTION_DAYS` controls
-retention. Retention never touches Trash.
+retention. Retention never touches Trash. The worker waits up to ten minutes for
+active writes such as imports. After a failure it retries in 15 minutes. After a
+success it waits the configured interval. Scheduled runs never overlap.
 
 The snapshot is assembled in `BACKUP_WORK_PATH` (default `./data/backup-work`),
 next to the database and uploads. The worker writes the archive, checksum and

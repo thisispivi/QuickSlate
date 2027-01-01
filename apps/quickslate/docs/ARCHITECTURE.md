@@ -142,14 +142,16 @@ an attachment.
 Settings and the worker health check warn when no valid backup status exists or
 the last completed backup is older than twice the configured interval. The
 backup interval accepts 1–596 whole hours to avoid timer overflow. Backups take
-an exclusive advisory lock while mutation transactions take its shared
-counterpart. The backup holds it for the database dump and the uploads copy
-only, which keeps them consistent; compression, encryption and retention run
-unlocked. The dump and uploads are staged outside the backup directory. Partial
-files in the backup directory are removed on failure and at scheduler startup. A
-compressed archive, manifest, and checksum are completed before retention runs.
-The backup directory is a host bind mount. Restore verifies integrity and
-requires an explicit destructive confirmation; it is run with the app stopped.
+up to ten minutes to acquire an exclusive advisory lock. The scheduler retries
+failures after 15 minutes and waits the configured interval after success.
+Mutation transactions take the shared counterpart. The backup holds it for the
+database dump and the uploads copy only, which keeps them consistent;
+compression, encryption and retention run unlocked. The dump and uploads are
+staged outside the backup directory. Partial files in the backup directory are
+removed on failure and at scheduler startup. A compressed archive, manifest, and
+checksum are completed before retention runs. The backup directory is a host
+bind mount. Restore verifies integrity and requires an explicit destructive
+confirmation; it is run with the app stopped.
 
 Optional Bugsink DSNs enable error reporting through the Sentry-compatible SDK,
 one project each for the server (`BUGSINK_DSN`), the backup worker

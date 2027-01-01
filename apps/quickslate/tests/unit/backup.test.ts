@@ -2,11 +2,21 @@ import { describe, it, expect } from 'vitest';
 import { mkdir, mkdtemp, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { backupFailure, CommandError, expiredBackups, removeStaleWork } from '../../scripts/backup';
+import {
+  backupDelay,
+  backupFailure,
+  CommandError,
+  expiredBackups,
+  removeStaleWork,
+} from '../../scripts/backup';
 import { applicationVersion } from '../../src/server/config';
 import pkg from '../../package.json' with { type: 'json' };
 
 describe('backups', () => {
+  it('retries failed backups early and resumes the normal interval on success', () => {
+    expect(backupDelay(24, false)).toBe(15 * 60_000);
+    expect(backupDelay(24, true)).toBe(86_400_000);
+  });
   it('records the running application version in backups', async () => {
     expect(await applicationVersion()).toBe(pkg.version);
   });
