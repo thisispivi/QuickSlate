@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises';
+import { readFile, mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { assertRegularEntries } from '../../scripts/restore';
+import { assertRegularEntries, restoreUploads } from '../../scripts/restore';
 
 let directory = '';
 
@@ -18,6 +18,20 @@ async function extracted() {
 describe('backup restore', () => {
   afterEach(async () => {
     await rm(directory, { recursive: true, force: true });
+  });
+
+  it('repairs changed uploads and preserves unrelated files', async () => {
+    const root = await extracted();
+    const source = join(root, 'uploads');
+    const destination = join(root, 'live');
+    const file = join(destination, '00000000-0000-4000-8000-000000000001');
+    expect(await restoreUploads(source, destination)).toBe(0);
+    await writeFile(file, 'bad!');
+    await writeFile(join(destination, 'extra'), 'keep');
+    expect(await restoreUploads(source, destination)).toBe(1);
+    expect(await readFile(file, 'utf8')).toBe('file');
+    expect(await readFile(join(destination, 'extra'), 'utf8')).toBe('keep');
+    expect(await restoreUploads(source, destination)).toBe(0);
   });
 
   it('accepts regular files only', async () => {

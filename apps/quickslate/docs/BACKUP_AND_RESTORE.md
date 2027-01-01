@@ -90,8 +90,10 @@ directory. The sidecar must be next to it. Without `--confirm-restore`, the tool
 refuses to change data. It checks the checksum, archive paths, entry types, and
 manifest before restoration; links and other non-regular entries are rejected.
 PostgreSQL restore runs in one transaction. Uploaded files use immutable UUID
-names; existing extra files are retained rather than risking an unrelated
-deletion.
+names. Restore compares each existing file with the verified archive using
+SHA-256 and replaces a damaged copy by renaming a completed file into place. The
+`repaired` count in `restore_completed` excludes missing files copied from the
+archive. Extra files remain untouched.
 
 For a new host: copy the repository or build image, create a new `.env` with the
 correct origin and new database password, copy the archive and checksum into
