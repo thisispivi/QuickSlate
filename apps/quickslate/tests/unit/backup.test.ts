@@ -50,8 +50,16 @@ describe('backups', () => {
       await writeFile(join(root, '.working-abc', 'database.dump'), 'dump');
       await mkdir(join(root, '.restore-def'));
       await writeFile(join(root, 'quickslate-2026-01-01T00-00-00-000Z.tar.gz'), 'archive');
+      const archive = 'quickslate-2026-01-01T00-00-00-000Z.tar.gz';
+      for (const name of [
+        archive + '.partial',
+        archive + '.age.sha256.partial',
+        'status.json.partial',
+        'notes.partial',
+      ])
+        await writeFile(join(root, name), 'incomplete');
       await removeStaleWork([root, join(root, 'missing')]);
-      expect(await readdir(root)).toEqual(['quickslate-2026-01-01T00-00-00-000Z.tar.gz']);
+      expect(await readdir(root)).toEqual(['notes.partial', archive]);
     } finally {
       await rm(root, { recursive: true, force: true });
     }

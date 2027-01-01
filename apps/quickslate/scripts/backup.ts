@@ -41,10 +41,19 @@ export function backupFailure(step: string, error: unknown) {
   return { event: 'backup_failed', step, code };
 }
 
-/** Removes working folders that an interrupted backup or restore left behind. */
+/** Removes partial backup files and working folders that an interrupted backup or restore left behind. */
 export async function removeStaleWork(directories: string[]) {
   for (const directory of directories) {
     const names = await readdir(directory).catch(() => []);
+    for (const name of names) {
+      if (
+        name === 'status.json.partial' ||
+        /^quickslate-\d{4}-\d\d-\d\dT\d\d-\d\d-\d\d-\d{3}Z\.tar\.gz(?:\.age)?(?:\.sha256)?\.partial$/.test(
+          name,
+        )
+      )
+        await rm(join(directory, name), { force: true });
+    }
     for (const name of names.filter((entry) => /^\.(working|restore)-/.test(entry)))
       await rm(join(directory, name), { recursive: true, force: true });
   }
@@ -85,8 +94,8 @@ export function databaseEnvironment(url: string) {
 /**
  * Publishes a complete checksummed snapshot before removing expired archives. With
  * `BACKUP_AGE_RECIPIENT` set, the archive is encrypted to that age recipient as `.tar.gz.age`
- * and the checksum covers the encrypted file. The snapshot is staged in `BACKUP_WORK_DIR`, so
- * `BACKUP_DIR` only ever receives finished archives. The backup lock is held for the database
+ * and the checksum covers the encrypted file. The snapshot is staged in `BACKUP_WORK_DIR`, with
+ * partial archives published by rename in `BACKUP_DIR`. The backup lock is held for the database
  * dump and the uploads copy only. `progress.step` names the step running when it throws.
  */
 export async function backup(config: Config, progress = { step: 'prepare' }) {
@@ -192,8 +201,13 @@ export async function backup(config: Config, progress = { step: 'prepare' }) {
     return archive;
   } finally {
     client.release(!unlocked);
-    await db.end();
-    await rm(temporary, { recursive: true, force: true });
+    await Promise.all([
+      db.end(),
+      rm(temporary, { recursive: true, force: true }),
+      rm(`${archive}.partial`, { force: true }),
+      rm(`${archive}.sha256.partial`, { force: true }),
+      rm(join(config.BACKUP_DIR, 'status.json.partial'), { force: true }),
+    ]);
   }
 }
 

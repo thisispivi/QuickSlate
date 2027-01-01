@@ -139,10 +139,11 @@ backup interval accepts 1–596 whole hours to avoid timer overflow. Backups tak
 an exclusive advisory lock while mutation transactions take its shared
 counterpart. The backup holds it for the database dump and the uploads copy
 only, which keeps them consistent; compression, encryption and retention run
-unlocked in a working folder outside the backup directory. A compressed archive,
-manifest, and checksum are completed before retention runs. The backup directory
-is a host bind mount. Restore verifies integrity and requires an explicit
-destructive confirmation; it is run with the app stopped.
+unlocked. The dump and uploads are staged outside the backup directory. Partial
+files in the backup directory are removed on failure and at scheduler startup. A
+compressed archive, manifest, and checksum are completed before retention runs.
+The backup directory is a host bind mount. Restore verifies integrity and
+requires an explicit destructive confirmation; it is run with the app stopped.
 
 Optional Bugsink DSNs enable error reporting through the Sentry-compatible SDK,
 one project each for the server (`BUGSINK_DSN`), the backup worker
