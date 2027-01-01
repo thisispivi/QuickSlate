@@ -20,7 +20,7 @@ import { openAttachment, removeAttachmentFiles, sha256, storeAttachment } from '
 import { noteColumns, folderColumns, attachmentColumns } from './sql-columns.js';
 import { HttpError } from './http-error.js';
 import { ancestors, descendants } from '../shared/folders.js';
-import { ensureTags } from './note-service.js';
+import { ensureTags, linkAttachments } from './note-service.js';
 import { syncInlineTags } from '../shared/inline-tags.js';
 import { limits } from '../shared/contracts.js';
 
@@ -127,6 +127,8 @@ async function importWorkspace({ client, userId, files, written, uploadDir }: Im
   }
   for (const note of notes) {
     if (note.folderId && !folderIds.has(note.folderId)) throw new HttpError(400, 'invalidArchive');
+    const id = noteIds.get(note.id);
+    if (!id) throw new HttpError(400, 'invalidArchive');
     const content = replaceAttachmentReferences(note.content, (id) =>
       attachmentPath(newAttachmentIds.get(id) ?? id),
     );
@@ -134,7 +136,7 @@ async function importWorkspace({ client, userId, files, written, uploadDir }: Im
     await client.query(
       'INSERT INTO notes(id,user_id,title,content,folder_id,tags,pinned_at,archived_at,deleted_at,created_at,updated_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)',
       [
-        noteIds.get(note.id),
+        id,
         userId,
         note.kind === 'scratchpad' && !note.title.trim() ? 'Scratchpad' : note.title,
         content,
@@ -147,6 +149,7 @@ async function importWorkspace({ client, userId, files, written, uploadDir }: Im
         note.updatedAt,
       ],
     );
+    await linkAttachments(client, userId, id, content);
     await ensureTags(client, userId, tags);
   }
   for (const attachment of manifest.attachments) {
@@ -197,20 +200,15 @@ async function importMarkdown({ client, userId, files }: ImportRun) {
       }
       parent = id;
     }
+    const id = randomUUID();
     const content = strFromU8(bytes);
     const tags = syncInlineTags('', content, []);
     await client.query(
       'INSERT INTO notes(id,user_id,title,content,folder_id,tags) VALUES($1,$2,$3,$4,$5,$6)',
-      [
-        randomUUID(),
-        userId,
-        filename.replace(/\.md$/i, '').slice(0, limits.title),
-        content,
-        parent,
-        tags,
-      ],
+      [id, userId, filename.replace(/\.md$/i, '').slice(0, limits.title), content, parent, tags],
     );
     await ensureTags(client, userId, tags);
+    await linkAttachments(client, userId, id, content);
     count++;
   }
   if (!count) throw new HttpError(400, 'invalidArchive');

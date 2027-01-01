@@ -6,6 +6,20 @@ import { noteColumns } from './sql-columns.js';
 import { HttpError } from './http-error.js';
 import { lockScopes } from './db.js';
 
+export async function linkAttachments(
+  client: PoolClient,
+  userId: string,
+  noteId: string,
+  content: string,
+) {
+  const ids = attachmentIds(content);
+  if (!ids.length) return;
+  await client.query(
+    'INSERT INTO attachment_links(note_id,attachment_id) SELECT $1,id FROM attachments WHERE user_id=$2 AND id::text=ANY($3::text[]) ON CONFLICT DO NOTHING',
+    [noteId, userId, ids],
+  );
+}
+
 export async function getNote(client: PoolClient, userId: string, id: string, lock = false) {
   const result = await client.query<Note>(
     `SELECT ${noteColumns} FROM notes WHERE id=$1 AND user_id=$2${lock ? ' FOR UPDATE' : ''}`,
@@ -131,10 +145,7 @@ export async function saveNote(
     result = { note, conflict: null };
   }
   await ensureTags(client, userId, input.tags);
-  await client.query(
-    'INSERT INTO attachment_links(note_id,attachment_id) SELECT $1,id FROM attachments WHERE user_id=$2 AND id::text=ANY($3::text[]) ON CONFLICT DO NOTHING',
-    [(result.conflict ?? result.note).id, userId, attachmentIds(input.content)],
-  );
+  await linkAttachments(client, userId, (result.conflict ?? result.note).id, input.content);
   await client.query('INSERT INTO mutations(id,user_id,result,note_ids) VALUES($1,$2,$3,$4)', [
     input.mutationId,
     userId,

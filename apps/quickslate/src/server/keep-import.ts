@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { attachmentPath } from '../shared/contracts.js';
 import { attachmentName, storeAttachment } from './attachments.js';
 import type { ImportRun } from './transfer-routes.js';
-import { ensureTags } from './note-service.js';
+import { ensureTags, linkAttachments } from './note-service.js';
 import { syncInlineTags } from '../shared/inline-tags.js';
 
 import { keepNotes } from '../shared/keep-notes.js';
@@ -37,6 +37,7 @@ export async function importKeep({ client, userId, files, written, uploadDir }: 
         note.updatedAt,
       ],
     );
+    await linkAttachments(client, userId, id, content);
     await ensureTags(client, userId, tags);
     for (const file of stored)
       await storeAttachment(client, uploadDir, written, {
