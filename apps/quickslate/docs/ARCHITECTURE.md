@@ -4,7 +4,8 @@ QuickSlate is one application: Vite builds a React browser client; Fastify
 serves its static files and a same-origin REST API. PostgreSQL is the authority
 for accounts, sessions, notes, folders, tags, revisions, and attachment
 metadata. The database is accessible only on the Compose network. SQL migrations
-run under a database advisory lock before HTTP startup.
+run under a database advisory lock before HTTP startup. Both Compose files allow
+PostgreSQL two minutes to initialise before counting failed health checks.
 
 The Node 26 build writes gzip and Brotli copies of JavaScript, CSS and SVG.
 Fastify negotiates these for static files only. Fingerprinted assets are
