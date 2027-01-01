@@ -11,8 +11,10 @@ retention. Retention never touches Trash.
 The snapshot is assembled in `BACKUP_WORK_PATH` (default `./data/backup-work`),
 next to the database and uploads, so `BACKUP_PATH` only ever receives finished
 archives. The scheduler removes folders that an interrupted run left there when
-it starts. The working folder needs free space for one dump and one copy of the
-uploads.
+it starts. At startup the worker sets ownership and restores owner read, write
+and search permissions on the working directory only. The mount must support
+these changes. The working folder needs free space for one dump and one copy of
+the uploads.
 
 Set `BACKUP_PATH` to a directory on another disk or a mounted NAS so a failure
 of the application disk does not take the backups with it. Backups on the same

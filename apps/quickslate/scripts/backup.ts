@@ -98,6 +98,7 @@ export async function backup(config: Config, progress = { step: 'prepare' }) {
     await db.end();
     throw error;
   });
+  progress.step = 'staging';
   const temporary = await mkdtemp(join(config.BACKUP_WORK_DIR, '.working-')).catch(
     async (error: unknown) => {
       client.release();
