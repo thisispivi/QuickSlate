@@ -119,7 +119,20 @@ it.each([401, 429, 500, 422])('keeps unsent edits after status %i', async (statu
   expect(state.rejected.has(note.id)).toBe(status === 422);
 });
 
-it.each([422, 500])('sends the next change after status %i', async (status) => {
+it('continues after a timeout but stops after a network failure', async () => {
+  const first = store.create({ title: 'first' });
+  const second = store.create({ title: 'second' });
+  request.mockRejectedValueOnce(new TypeError('offline'));
+  await store.sync();
+  expect(request).toHaveBeenCalledTimes(1);
+  request
+    .mockRejectedValueOnce(new DOMException('late', 'TimeoutError'))
+    .mockResolvedValueOnce(Response.json({ note: second, conflict: null }));
+  await store.sync();
+  expect(store.getSnapshot().queued).toEqual(new Set([first.id]));
+});
+
+it.each([408, 409, 422, 500, 502])('sends the next change after status %i', async (status) => {
   const first = store.create({ title: 'first' });
   const note = store.create({ title: 'second' });
   request

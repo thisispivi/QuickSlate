@@ -18,6 +18,15 @@ describe('api', () => {
     expect(fetch.mock.calls[1]?.[1]?.signal).toBeUndefined();
   });
 
+  it('allows more time for larger saves', async () => {
+    vi.stubGlobal('fetch', () => Promise.resolve(okBody()));
+    using timeout = vi.spyOn(AbortSignal, 'timeout');
+    for (const body of ['{}', 'x'.repeat(2_000_000)])
+      await api('/notes/1', z.unknown(), { method: 'PUT', body });
+    expect(timeout.mock.calls[0]?.[0]).toBe(15000);
+    expect(timeout.mock.calls[1]?.[0]).toBeGreaterThan(15000);
+  });
+
   it('names timeouts and network failures', async () => {
     vi.stubGlobal('fetch', () => Promise.reject(new DOMException('late', 'TimeoutError')));
     await expect(api('/x', z.unknown())).rejects.toMatchObject({ status: 0, code: 'timeout' });

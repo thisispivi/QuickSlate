@@ -103,18 +103,20 @@ drafts after it; its note shows that it is saved on this device only. A draft
 whose folder was deleted on another device is sent again into the Inbox. Cached
 records are read one at a time: an unreadable cached note is dropped and fetched
 again, and an unreadable draft stays in storage, out of the queue, with a
-warning. JSON requests time out after 15 seconds; uploads and imports have no
-fixed timeout. Web Locks reserve each tab's draft keys until the workspace
-closes. A new workspace takes over abandoned keys and continues the displayed
-draft on the next edit. Without Web Locks a reload reuses the tab ID in session
-storage. Web Locks serialise synchronisation across tabs, and server versions
-are the last check between devices. A new note (Alt N, `+`, the capture button)
-is the only capture path. It stays in memory, unsaved, until its first edit, so
-closing an empty new note leaves nothing behind; anything typed is saved as
-usual. Migration `002-remove-scratchpad.sql` turned each former Scratchpad with
-content, tags or history into an Inbox note titled "Scratchpad" with its
-revisions, deleted empty ones and dropped `notes.kind`. A queued edit to a
-removed Scratchpad is kept as a conflict copy, and a Scratchpad in an older
+warning. Timeouts, HTTP 408, 409 and 5xx leave the draft queued and allow the
+next note to sync. Network failures, 401 and 429 stop the round. JSON requests
+allow at least 15 seconds and one second per 32 KiB of body, rounded up. Uploads
+and imports have no fixed timeout. Web Locks reserve each tab's draft keys until
+the workspace closes. A new workspace takes over abandoned keys and continues
+the displayed draft on the next edit. Without Web Locks a reload reuses the tab
+ID in session storage. Web Locks serialise synchronisation across tabs, and
+server versions are the last check between devices. A new note (Alt N, `+`, the
+capture button) is the only capture path. It stays in memory, unsaved, until its
+first edit, so closing an empty new note leaves nothing behind; anything typed
+is saved as usual. Migration `002-remove-scratchpad.sql` turned each former
+Scratchpad with content, tags or history into an Inbox note titled "Scratchpad"
+with its revisions, deleted empty ones and dropped `notes.kind`. A queued edit
+to a removed Scratchpad is kept as a conflict copy, and a Scratchpad in an older
 export imports as an ordinary note.
 
 Authentication is local and registration closes after the first account. Initial

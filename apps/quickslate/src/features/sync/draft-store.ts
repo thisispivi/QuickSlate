@@ -288,6 +288,12 @@ export function createDraftStore(userId: string) {
             ...(draft.checkpoint && { checkpoint: true }),
           }),
         });
+      const retryLater = (error: unknown) =>
+        error instanceof ApiError &&
+        ((error.status === 0 && error.code === 'timeout') ||
+          error.status === 408 ||
+          error.status === 409 ||
+          error.status >= 500);
       let serverError = false;
       for (const [key, queued] of [...drafts]) {
         publish(snapshot.notes, 'syncing');
@@ -310,7 +316,7 @@ export function createDraftStore(userId: string) {
         try {
           result = await save(sent);
         } catch (error) {
-          if (error instanceof ApiError && error.status === 500) {
+          if (retryLater(error)) {
             serverError = true;
             continue;
           }
@@ -331,7 +337,7 @@ export function createDraftStore(userId: string) {
           try {
             result = await save(sent);
           } catch (again) {
-            if (again instanceof ApiError && again.status === 500) {
+            if (retryLater(again)) {
               serverError = true;
               continue;
             }
