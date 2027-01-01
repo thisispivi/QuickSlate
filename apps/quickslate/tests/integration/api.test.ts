@@ -1144,6 +1144,70 @@ describe.skipIf(!databaseUrl)('real PostgreSQL API', () => {
     });
   };
 
+  it('keeps local files used by imported notes after deleting the original', async () => {
+    const original = blankNote();
+    const file = randomUUID();
+    const content = `[copy](${attachmentPath(file)})`;
+    await db.query(
+      "INSERT INTO notes(id,user_id,title,content,deleted_at) SELECT $1,id,'Original',$2,now() FROM users WHERE username='tester'",
+      [original.id, content],
+    );
+    await db.query(
+      "INSERT INTO attachments(id,user_id,note_id,name,mime,size,checksum) SELECT $1,id,$2,'test.txt','text/plain',4,$3 FROM users WHERE username='tester'",
+      [file, original.id, createHash('sha256').update('test').digest('hex')],
+    );
+    await writeFile(join(uploads, file), 'test');
+    await db.query('INSERT INTO attachment_links(note_id,attachment_id) VALUES($1,$2)', [
+      original.id,
+      file,
+    ]);
+    expect((await importArchive({ 'Copy.md': strToU8(content) })).statusCode).toBe(200);
+    expect(
+      (
+        await importArchive({
+          'Takeout/Keep/Copy.json': strToU8(
+            JSON.stringify({
+              title: 'Copy',
+              textContent: content,
+              userEditedTimestampUsec: 1600000060000000,
+            }),
+          ),
+        })
+      ).statusCode,
+    ).toBe(200);
+    expect(
+      (
+        await importArchive({
+          'quickslate.json': strToU8(
+            JSON.stringify({
+              format: 'quickslate',
+              version: 1,
+              exportedAt: new Date().toISOString(),
+              folders: [],
+              notes: [{ ...blankNote(), content, version: 1 }],
+              attachments: [],
+            }),
+          ),
+        })
+      ).statusCode,
+    ).toBe(200);
+    const deleted = await app.inject({
+      method: 'DELETE',
+      url: `/api/notes/${original.id}`,
+      headers: headers(),
+      payload: { confirmation: 'DELETE', version: 1 },
+    });
+    expect(deleted.statusCode).toBe(200);
+    const links = () =>
+      db.query('SELECT note_id FROM attachment_links WHERE attachment_id=$1', [file]);
+    expect((await links()).rowCount).toBe(3);
+    expect((await app.inject({ url: attachmentPath(file), headers: headers() })).body).toBe('test');
+    await db.query('DELETE FROM attachment_links WHERE attachment_id=$1', [file]);
+    await db.query("DELETE FROM migrations WHERE name='010-import-links.sql'");
+    await migrate(db);
+    expect((await links()).rowCount).toBe(3);
+  });
+
   it('restores a QuickSlate export as a copy with folders, state, tags and attachments', async () => {
     const userId = "(SELECT id FROM users WHERE username='tester')";
     const parent = randomUUID();

@@ -1,5 +1,6 @@
 import { spawn } from 'node:child_process';
-import { copyFile, cp, lstat, mkdir, mkdtemp, readdir, readFile, rm } from 'node:fs/promises';
+import { randomUUID } from 'node:crypto';
+import { copyFile, rename, lstat, mkdir, mkdtemp, readdir, readFile, rm } from 'node:fs/promises';
 import { basename, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { z } from 'zod';
@@ -25,6 +26,32 @@ export async function assertRegularEntries(directory: string) {
     uploads.some((entry) => !entry.isFile())
   )
     throw new Error('Unexpected archive entries');
+}
+
+export async function restoreUploads(source: string, destination: string) {
+  await mkdir(destination, { recursive: true });
+  let repaired = 0;
+  for (const name of await readdir(source)) {
+    const archived = join(source, name);
+    const target = join(destination, name);
+    const existing = await lstat(target).catch((error: unknown) => {
+      if (error instanceof Error && 'code' in error && error.code === 'ENOENT') return null;
+      throw error;
+    });
+    if (existing) {
+      if (!existing.isFile()) throw new Error('Unexpected upload destination');
+      if ((await checksum(target)) === (await checksum(archived))) continue;
+      repaired++;
+    }
+    const temporary = join(destination, randomUUID());
+    try {
+      await copyFile(archived, temporary);
+      await rename(temporary, target);
+    } finally {
+      await rm(temporary, { force: true });
+    }
+  }
+  return repaired;
 }
 
 /**
@@ -92,12 +119,7 @@ export async function restore(
       manifestSchema.parse(
         JSON.parse(await readFile(join(temporary, 'manifest.json'), 'utf8')) as unknown,
       );
-      await mkdir(config.UPLOAD_DIR, { recursive: true });
-      await cp(join(temporary, 'uploads'), config.UPLOAD_DIR, {
-        recursive: true,
-        force: false,
-        errorOnExist: false,
-      });
+      const repaired = await restoreUploads(join(temporary, 'uploads'), config.UPLOAD_DIR);
       await command(
         'pg_restore',
         [
@@ -112,7 +134,9 @@ export async function restore(
         ],
         databaseEnvironment(config.DATABASE_URL),
       );
-      console.log(JSON.stringify({ event: 'restore_completed', archive: basename(source) }));
+      console.log(
+        JSON.stringify({ event: 'restore_completed', archive: basename(source), repaired }),
+      );
       await copyFile(
         join(temporary, 'manifest.json'),
         join(config.BACKUP_DIR, 'last-restore.json'),

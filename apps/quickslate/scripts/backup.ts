@@ -41,10 +41,19 @@ export function backupFailure(step: string, error: unknown) {
   return { event: 'backup_failed', step, code };
 }
 
-/** Removes working folders that an interrupted backup or restore left behind. */
+/** Removes partial backup files and working folders that an interrupted backup or restore left behind. */
 export async function removeStaleWork(directories: string[]) {
   for (const directory of directories) {
     const names = await readdir(directory).catch(() => []);
+    for (const name of names) {
+      if (
+        name === 'status.json.partial' ||
+        /^quickslate-\d{4}-\d\d-\d\dT\d\d-\d\d-\d\d-\d{3}Z\.tar\.gz(?:\.age)?(?:\.sha256)?\.partial$/.test(
+          name,
+        )
+      )
+        await rm(join(directory, name), { force: true });
+    }
     for (const name of names.filter((entry) => /^\.(working|restore)-/.test(entry)))
       await rm(join(directory, name), { recursive: true, force: true });
   }
@@ -85,8 +94,8 @@ export function databaseEnvironment(url: string) {
 /**
  * Publishes a complete checksummed snapshot before removing expired archives. With
  * `BACKUP_AGE_RECIPIENT` set, the archive is encrypted to that age recipient as `.tar.gz.age`
- * and the checksum covers the encrypted file. The snapshot is staged in `BACKUP_WORK_DIR`, so
- * `BACKUP_DIR` only ever receives finished archives. The backup lock is held for the database
+ * and the checksum covers the encrypted file. The snapshot is staged in `BACKUP_WORK_DIR`, with
+ * partial archives published by rename in `BACKUP_DIR`. The backup lock is held for the database
  * dump and the uploads copy only. `progress.step` names the step running when it throws.
  */
 export async function backup(config: Config, progress = { step: 'prepare' }) {
@@ -114,6 +123,7 @@ export async function backup(config: Config, progress = { step: 'prepare' }) {
   let unlocked = false;
   try {
     progress.step = 'lock';
+    await client.query("SET lock_timeout = '10min'");
     await client.query('SELECT pg_advisory_lock($1)', [locks.backup]);
     let migrations;
     try {
@@ -192,9 +202,18 @@ export async function backup(config: Config, progress = { step: 'prepare' }) {
     return archive;
   } finally {
     client.release(!unlocked);
-    await db.end();
-    await rm(temporary, { recursive: true, force: true });
+    await Promise.all([
+      db.end(),
+      rm(temporary, { recursive: true, force: true }),
+      rm(`${archive}.partial`, { force: true }),
+      rm(`${archive}.sha256.partial`, { force: true }),
+      rm(join(config.BACKUP_DIR, 'status.json.partial'), { force: true }),
+    ]);
   }
+}
+
+export function backupDelay(intervalHours: number, succeeded: boolean) {
+  return succeeded ? intervalHours * 3_600_000 : 15 * 60_000;
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
@@ -206,22 +225,33 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     const progress = { step: 'prepare' };
     try {
       await backup(config, progress);
+      return true;
     } catch (error) {
       const failure = backupFailure(progress.step, error);
       console.error(JSON.stringify(failure));
       reportError(failure.event, error, { step: failure.step, code: String(failure.code) });
       await flushErrors();
-      if (!process.argv.includes('--schedule')) process.exitCode = 1;
+      return false;
     }
   };
-  if (process.argv.includes('--schedule'))
-    await removeStaleWork([config.BACKUP_DIR, config.BACKUP_WORK_DIR]);
-  await run();
   if (process.argv.includes('--schedule')) {
-    const interval = setInterval(() => {
-      void run();
-    }, config.BACKUP_INTERVAL_HOURS * 3_600_000);
-    process.on('SIGTERM', () => clearInterval(interval));
-    process.on('SIGINT', () => clearInterval(interval));
-  }
+    let stopped = false;
+    let timer: NodeJS.Timeout | undefined;
+    const stop = () => {
+      stopped = true;
+      clearTimeout(timer);
+    };
+    process.on('SIGTERM', stop);
+    process.on('SIGINT', stop);
+    await removeStaleWork([config.BACKUP_DIR, config.BACKUP_WORK_DIR]);
+    const schedule = async () => {
+      const succeeded = await run();
+      if (!stopped)
+        timer = setTimeout(
+          () => void schedule(),
+          backupDelay(config.BACKUP_INTERVAL_HOURS, succeeded),
+        );
+    };
+    if (!stopped) await schedule();
+  } else if (!(await run())) process.exitCode = 1;
 }

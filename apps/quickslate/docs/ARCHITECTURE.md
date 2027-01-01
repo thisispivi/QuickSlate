@@ -4,7 +4,8 @@ QuickSlate is one application: Vite builds a React browser client; Fastify
 serves its static files and a same-origin REST API. PostgreSQL is the authority
 for accounts, sessions, notes, folders, tags, revisions, and attachment
 metadata. The database is accessible only on the Compose network. SQL migrations
-run under a database advisory lock before HTTP startup.
+run under a database advisory lock before HTTP startup. Both Compose files allow
+PostgreSQL two minutes to initialise before counting failed health checks.
 
 The Node 26 build writes gzip and Brotli copies of JavaScript, CSS and SVG.
 Fastify negotiates these for static files only. Fingerprinted assets are
@@ -103,18 +104,20 @@ drafts after it; its note shows that it is saved on this device only. A draft
 whose folder was deleted on another device is sent again into the Inbox. Cached
 records are read one at a time: an unreadable cached note is dropped and fetched
 again, and an unreadable draft stays in storage, out of the queue, with a
-warning. JSON requests time out after 15 seconds; uploads and imports have no
-fixed timeout. Web Locks reserve each tab's draft keys until the workspace
-closes. A new workspace takes over abandoned keys and continues the displayed
-draft on the next edit. Without Web Locks a reload reuses the tab ID in session
-storage. Web Locks serialise synchronisation across tabs, and server versions
-are the last check between devices. A new note (Alt N, `+`, the capture button)
-is the only capture path. It stays in memory, unsaved, until its first edit, so
-closing an empty new note leaves nothing behind; anything typed is saved as
-usual. Migration `002-remove-scratchpad.sql` turned each former Scratchpad with
-content, tags or history into an Inbox note titled "Scratchpad" with its
-revisions, deleted empty ones and dropped `notes.kind`. A queued edit to a
-removed Scratchpad is kept as a conflict copy, and a Scratchpad in an older
+warning. Timeouts, HTTP 408, 409 and 5xx leave the draft queued and allow the
+next note to sync. Network failures, 401 and 429 stop the round. JSON requests
+allow at least 15 seconds and one second per 32 KiB of body, rounded up. Uploads
+and imports have no fixed timeout. Web Locks reserve each tab's draft keys until
+the workspace closes. A new workspace takes over abandoned keys and continues
+the displayed draft on the next edit. Without Web Locks a reload reuses the tab
+ID in session storage. Web Locks serialise synchronisation across tabs, and
+server versions are the last check between devices. A new note (Alt N, `+`, the
+capture button) is the only capture path. It stays in memory, unsaved, until its
+first edit, so closing an empty new note leaves nothing behind; anything typed
+is saved as usual. Migration `002-remove-scratchpad.sql` turned each former
+Scratchpad with content, tags or history into an Inbox note titled "Scratchpad"
+with its revisions, deleted empty ones and dropped `notes.kind`. A queued edit
+to a removed Scratchpad is kept as a conflict copy, and a Scratchpad in an older
 export imports as an ordinary note.
 
 Authentication is local and registration closes after the first account. Initial
@@ -129,20 +132,28 @@ and QuickSlate import all store files through `src/server/attachments.ts`, so
 names are cleaned the same way (control characters and DEL dropped, directories
 stripped, 200 characters at most) and the MIME type is always detected from the
 bytes rather than taken from an archive. Files are served only through
-authorised routes. A file can be deleted permanently once no note's current text
-refers to it. Only PNG, JPEG, GIF, WebP, and AVIF render inline; every other
-file, including SVG, downloads as an attachment.
+authorised routes. Saves and all three import formats record references to
+existing uploads owned by the account. Migration `010-import-links.sql`
+backfills missing links without removing any existing ones. A file can be
+deleted permanently once no note's current text refers to it. Only PNG, JPEG,
+GIF, WebP, and AVIF render inline; every other file, including SVG, downloads as
+an attachment.
 
 Settings and the worker health check warn when no valid backup status exists or
 the last completed backup is older than twice the configured interval. The
 backup interval accepts 1–596 whole hours to avoid timer overflow. Backups take
-an exclusive advisory lock while mutation transactions take its shared
-counterpart. The backup holds it for the database dump and the uploads copy
-only, which keeps them consistent; compression, encryption and retention run
-unlocked in a working folder outside the backup directory. A compressed archive,
-manifest, and checksum are completed before retention runs. The backup directory
-is a host bind mount. Restore verifies integrity and requires an explicit
-destructive confirmation; it is run with the app stopped.
+up to ten minutes to acquire an exclusive advisory lock. The scheduler retries
+failures after 15 minutes and waits the configured interval after success.
+Mutation transactions take the shared counterpart. The backup holds it for the
+database dump and the uploads copy only, which keeps them consistent;
+compression, encryption and retention run unlocked. The dump and uploads are
+staged outside the backup directory. Partial files in the backup directory are
+removed on failure and at scheduler startup. A compressed archive, manifest, and
+checksum are completed before retention runs. The backup directory is a host
+bind mount. Restore verifies integrity and requires an explicit destructive
+confirmation. With the app stopped, restore compares upload checksums against
+the verified archive, atomically replaces damaged copies and logs the repair
+count. It retains unrelated files.
 
 Optional Bugsink DSNs enable error reporting through the Sentry-compatible SDK,
 one project each for the server (`BUGSINK_DSN`), the backup worker

@@ -24,7 +24,7 @@ export function isPermanent(error: unknown) {
 }
 
 /**
- * Calls the API. JSON requests time out after 15 seconds; uploads (a `FormData` body) have no
+ * Calls the API. JSON requests allow at least 15 seconds and scale with body size; uploads (a `FormData` body) have no
  * fixed timeout. A timeout rejects with `ApiError(0, 'timeout')`, a network failure with
  * `ApiError(0, 'network')`.
  */
@@ -34,8 +34,10 @@ export async function api<T>(
   options: RequestInit = {},
 ): Promise<T> {
   const upload = options.body instanceof FormData;
+  const bytes = typeof options.body === 'string' ? new Blob([options.body]).size : 0;
+  const timeout = Math.max(15_000, Math.ceil(bytes / 32768) * 1000);
   const response = await fetch(`/api${path}`, {
-    ...(upload ? {} : { signal: AbortSignal.timeout(15_000) }),
+    ...(upload ? {} : { signal: AbortSignal.timeout(timeout) }),
     ...options,
     credentials: 'same-origin',
     headers: {

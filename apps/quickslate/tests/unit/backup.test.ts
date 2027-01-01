@@ -2,11 +2,21 @@ import { describe, it, expect } from 'vitest';
 import { mkdir, mkdtemp, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { backupFailure, CommandError, expiredBackups, removeStaleWork } from '../../scripts/backup';
+import {
+  backupDelay,
+  backupFailure,
+  CommandError,
+  expiredBackups,
+  removeStaleWork,
+} from '../../scripts/backup';
 import { applicationVersion } from '../../src/server/config';
 import pkg from '../../package.json' with { type: 'json' };
 
 describe('backups', () => {
+  it('retries failed backups early and resumes the normal interval on success', () => {
+    expect(backupDelay(24, false)).toBe(15 * 60_000);
+    expect(backupDelay(24, true)).toBe(86_400_000);
+  });
   it('records the running application version in backups', async () => {
     expect(await applicationVersion()).toBe(pkg.version);
   });
@@ -50,8 +60,16 @@ describe('backups', () => {
       await writeFile(join(root, '.working-abc', 'database.dump'), 'dump');
       await mkdir(join(root, '.restore-def'));
       await writeFile(join(root, 'quickslate-2026-01-01T00-00-00-000Z.tar.gz'), 'archive');
+      const archive = 'quickslate-2026-01-01T00-00-00-000Z.tar.gz';
+      for (const name of [
+        archive + '.partial',
+        archive + '.age.sha256.partial',
+        'status.json.partial',
+        'notes.partial',
+      ])
+        await writeFile(join(root, name), 'incomplete');
       await removeStaleWork([root, join(root, 'missing')]);
-      expect(await readdir(root)).toEqual(['quickslate-2026-01-01T00-00-00-000Z.tar.gz']);
+      expect(await readdir(root)).toEqual(['notes.partial', archive]);
     } finally {
       await rm(root, { recursive: true, force: true });
     }
