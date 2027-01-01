@@ -136,6 +136,10 @@ jobs:
       - run: docker compose -f compose.ghcr.yml config --quiet
         working-directory: .
       - run: docker compose up -d --build --wait
+      - name: Stage a backup on a mount missing owner write permission
+        run: >-
+          docker run --rm --tmpfs /work:mode=0500 -e BACKUP_WORKER=1
+          quickslate:local mktemp -d /work/.working-XXXXXX
       - name: Scan packages and the built image
         working-directory: .
         run: bash .github/scan.sh quickslate:local
