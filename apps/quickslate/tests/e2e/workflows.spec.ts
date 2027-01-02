@@ -1244,6 +1244,13 @@ test('keyboard users reach every area quickly and assistive technology hears nam
   await expect(
     page.getByRole('heading', { level: 1, name: `Beta ${word}`, exact: true }),
   ).toBeVisible();
+  await expect(page.getByRole('group', { name: 'Toggle editor mode' })).toBeVisible();
+  const editor = await new AxeBuilder({ page })
+    .include('.editor-panel')
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+    .analyze();
+  expect(editor.violations).toEqual([]);
+  expect(editor.incomplete).toEqual([]);
   await page.locator('.list-tab[aria-pressed="false"]').press('Enter');
   await expect(page).toHaveTitle('Inbox – QuickSlate');
   await expect(list.getByRole('option', { name: `Beta ${word}` })).toBeFocused();
@@ -2389,6 +2396,7 @@ test('empty Trash supports keyboard scrolling at high zoom', async ({ page }) =>
   await page.route('**/api/notes?*', (route) => route.fulfill({ json: { notes: [], next: null } }));
   await page.goto('/?view=trash');
   await expect(page.locator('.list-empty')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Clear Trash' })).toBeDisabled();
   const results = await new AxeBuilder({ page })
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
     .analyze();

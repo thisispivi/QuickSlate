@@ -127,6 +127,7 @@ export function NoteList({
   tabStrip?: ReactNode;
 }) {
   const { t, locale } = useI18n();
+  const empty = !notes.length && !(view === 'trash' && folders.some((folder) => folder.deletedAt));
   const formatDate = noteDateFormatter(locale);
   const list = useRef<HTMLDivElement>(null);
   const listKey = `${view}\n${title}\n${query}`;
@@ -371,6 +372,7 @@ export function NoteList({
         <div className="trash-actions">
           <button
             className="danger"
+            disabled={empty}
             onClick={onClearTrash}
             data-tooltip={t('clearTrashHint')}
             aria-description={t('clearTrashHint')}
@@ -540,45 +542,42 @@ export function NoteList({
             </div>
           ))}
         </div>
-        {!loading &&
-          !onRetry &&
-          !notes.length &&
-          !(view === 'trash' && folders.some((folder) => folder.deletedAt)) && (
-            <div className="list-empty" ref={focusableWhenScrolling}>
-              <NotePencilIcon />
-              <h2>
+        {!loading && !onRetry && empty && (
+          <div className="list-empty" ref={focusableWhenScrolling}>
+            <NotePencilIcon />
+            <h2>
+              {t(
+                query
+                  ? 'emptySearch'
+                  : view === 'trash'
+                    ? 'emptyTrash'
+                    : view === 'archive'
+                      ? 'emptyArchive'
+                      : 'emptyTitle',
+              )}
+            </h2>
+            {query && scope?.active ? (
+              <>
+                <p>{t('emptyScopedBody', { name: scope.name })}</p>
+                <button className="button" onClick={() => scope.onChange(false)}>
+                  {t('searchAllNotes')}
+                </button>
+              </>
+            ) : (
+              <p>
                 {t(
                   query
-                    ? 'emptySearch'
+                    ? 'emptySearchBody'
                     : view === 'trash'
-                      ? 'emptyTrash'
+                      ? 'trashHint'
                       : view === 'archive'
-                        ? 'emptyArchive'
-                        : 'emptyTitle',
+                        ? 'archiveHint'
+                        : 'emptyBody',
                 )}
-              </h2>
-              {query && scope?.active ? (
-                <>
-                  <p>{t('emptyScopedBody', { name: scope.name })}</p>
-                  <button className="button" onClick={() => scope.onChange(false)}>
-                    {t('searchAllNotes')}
-                  </button>
-                </>
-              ) : (
-                <p>
-                  {t(
-                    query
-                      ? 'emptySearchBody'
-                      : view === 'trash'
-                        ? 'trashHint'
-                        : view === 'archive'
-                          ? 'archiveHint'
-                          : 'emptyBody',
-                  )}
-                </p>
-              )}
-            </div>
-          )}
+              </p>
+            )}
+          </div>
+        )}
         {loading && !notes.length && (
           <div className="list-skeleton" role="status">
             <span className="visually-hidden">{t('loading')}</span>

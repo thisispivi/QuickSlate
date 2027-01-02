@@ -84,8 +84,9 @@ prints that page from a hidden frame through the browser's print dialog, and
 Word converts the same HTML and stylesheet with `docx/html`.
 
 Trash retains notes and folders until explicit permanent deletion. Clear Trash
-deletes an account's trashed notes and folders in one transaction, preserving
-active content and other accounts' data.
+is disabled when neither notes nor folders are in Trash. It deletes an account's
+trashed notes and folders in one transaction, preserving active content and
+other accounts' data.
 
 IndexedDB stores opened notes and pending changes per account. An immediate
 localStorage recovery journal closes the asynchronous IndexedDB write window.

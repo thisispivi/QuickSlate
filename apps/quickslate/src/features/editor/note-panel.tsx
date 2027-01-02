@@ -486,7 +486,7 @@ export function NotePanel({
         </div>
       </header>
       <div className="editor-mode-bar">
-        <div className="segmented" aria-label={t('toggleEditor')}>
+        <div className="segmented" role="group" aria-label={t('toggleEditor')}>
           <button
             className={preferences.mode === 'visual' ? 'active' : ''}
             aria-pressed={preferences.mode === 'visual'}
