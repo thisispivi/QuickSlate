@@ -329,7 +329,7 @@ export function transferRoutes(app: FastifyInstance, db: Database, config: Confi
           uploadDir: config.UPLOAD_DIR,
         };
         if (files['quickslate.json']) return importWorkspace(run);
-        const keep = await importKeep(run);
+        const keep = await importKeep(run, MAX_ARCHIVE_BYTES);
         return keep.count ? keep : importMarkdown(run);
       });
     } catch (error) {

@@ -665,7 +665,10 @@ describe.skipIf(!databaseUrl)('real PostgreSQL API', () => {
       title: 'Boiler service',
       textContent: 'Call the landlord',
       labels: [{ name: 'Home' }],
-      attachments: [{ filePath: 'photo.png', mimetype: 'image/png' }],
+      attachments: Array.from({ length: 3 }, () => ({
+        filePath: 'photo.png',
+        mimetype: 'image/png',
+      })),
       isArchived: true,
       createdTimestampUsec: 1_600_000_000_000_000,
       userEditedTimestampUsec: 1_600_000_060_000_000,
@@ -703,6 +706,7 @@ describe.skipIf(!databaseUrl)('real PostgreSQL API', () => {
       archived_at: string | null;
       created_at: string;
     };
+    expect(attachmentIds(row.content)).toHaveLength(1);
     expect(row.tags).toEqual(['Home']);
     expect(row.archived_at).not.toBeNull();
     expect(row.created_at).toBe('2020-09-13T12:26:40.000Z');

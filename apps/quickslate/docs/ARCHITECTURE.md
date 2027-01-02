@@ -64,7 +64,10 @@ source and show the diagram beneath it, rendered in the browser by Mermaid with
 the current theme tokens.
 
 Server ZIP imports feed the decoder 4 KiB at a time and check actual output
-against a 250 MiB total before retaining each chunk.
+against a 250 MiB total before retaining each chunk. Keep imports store one copy
+of each referenced file per note. The same size budget applies to the resulting
+text and file copies combined. Generated links count toward the note length
+limit.
 
 Workspace exports list absent uploads in `missingAttachments` in
 `quickslate.json` and include only available files in the importable attachment
