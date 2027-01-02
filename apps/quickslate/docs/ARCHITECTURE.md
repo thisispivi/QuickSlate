@@ -145,12 +145,15 @@ characters and DEL dropped, directories stripped, 200 characters at most) and
 the MIME type is always detected from the bytes rather than taken from an
 archive. Files are served only through authorised routes. Saves and all three
 import formats record references to existing uploads owned by the account.
-Migration `010-import-links.sql` backfills missing links without removing any
-existing ones. Linking takes a key-share lock on each upload. Trash cleanup
-locks candidate files in ID order and rechecks links in a separate statement
-after pending saves commit. A file can be deleted permanently once no note's
-current text refers to it. Only PNG, JPEG, GIF, WebP, and AVIF render inline;
-every other file, including SVG, downloads as an attachment.
+Workspace transfers collect links while rewriting each body once. Imports reject
+duplicate IDs within each collection. Exports check the selected body bytes
+before loading notes in the same repeatable-read snapshot. Migration
+`010-import-links.sql` backfills missing links without removing any existing
+ones. Linking takes a key-share lock on each upload. Trash cleanup locks
+candidate files in ID order and rechecks links in a separate statement after
+pending saves commit. A file can be deleted permanently once no note's current
+text refers to it. Only PNG, JPEG, GIF, WebP, and AVIF render inline; every
+other file, including SVG, downloads as an attachment.
 
 Settings and the worker health check warn when no valid backup status exists or
 the last completed backup is older than twice the configured interval. The

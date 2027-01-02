@@ -1428,6 +1428,15 @@ describe.skipIf(!databaseUrl)('real PostgreSQL API', () => {
     ])
       expect(response.statusCode).toBe(200);
 
+    const scoped = await app.inject({
+      url: `/api/export?folder=${parent.toUpperCase()}`,
+      headers: headers(),
+    });
+    expect(scoped.statusCode).toBe(200);
+    const archive = unzipSync(new Uint8Array(scoped.rawPayload));
+    expect(archive[`attachments/${imageId}`]).toBeDefined();
+    expect(Object.keys(archive).filter((path) => path.endsWith('.md'))).toHaveLength(2);
+
     const snapshot = async () =>
       (
         await db.query<{
@@ -1568,6 +1577,23 @@ describe.skipIf(!databaseUrl)('real PostgreSQL API', () => {
     expect(response.json()).toEqual({ error: 'invalidArchive' });
     expect(await count()).toEqual(rowsBefore);
     expect((await readdir(uploads)).sort()).toEqual(filesBefore);
+  });
+
+  it('rejects repeated note identifiers in a workspace', async () => {
+    const note = { ...blankNote(), version: 1 };
+    const response = await importArchive({
+      'quickslate.json': strToU8(
+        JSON.stringify({
+          format: 'quickslate',
+          version: 1,
+          exportedAt: new Date().toISOString(),
+          folders: [],
+          notes: [note, note],
+          attachments: [],
+        }),
+      ),
+    });
+    expect(response.statusCode).toBe(400);
   });
 
   it('imports an older export with a scratchpad as a normal Inbox note', async () => {

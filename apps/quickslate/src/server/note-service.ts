@@ -10,9 +10,8 @@ export async function linkAttachments(
   client: PoolClient,
   userId: string,
   noteId: string,
-  content: string,
+  ids: string[],
 ) {
-  const ids = attachmentIds(content);
   if (!ids.length) return;
   await client.query(
     'INSERT INTO attachment_links(note_id,attachment_id) SELECT $1,id FROM attachments WHERE user_id=$2 AND id::text=ANY($3::text[]) ORDER BY id FOR KEY SHARE ON CONFLICT DO NOTHING',
@@ -145,7 +144,12 @@ export async function saveNote(
     result = { note, conflict: null };
   }
   await ensureTags(client, userId, input.tags);
-  await linkAttachments(client, userId, (result.conflict ?? result.note).id, input.content);
+  await linkAttachments(
+    client,
+    userId,
+    (result.conflict ?? result.note).id,
+    attachmentIds(input.content),
+  );
   await client.query('INSERT INTO mutations(id,user_id,result,note_ids) VALUES($1,$2,$3,$4)', [
     input.mutationId,
     userId,

@@ -1,6 +1,8 @@
 import { describe, it, expect, vi } from 'vitest';
 import { zipSync, strToU8, UnzipInflate } from 'fflate';
-import { unpackArchive } from '../../src/server/transfer-routes';
+import { randomUUID } from 'node:crypto';
+import { attachmentPath } from '../../src/shared/contracts';
+import { rewriteNoteAttachments, unpackArchive } from '../../src/server/transfer-routes';
 
 function understate(archive: Uint8Array, size: number) {
   const view = new DataView(archive.buffer, archive.byteOffset, archive.byteLength);
@@ -51,4 +53,19 @@ describe('archive import', () => {
     archive.fill(255, 40, 60);
     expect(() => unpackArchive(archive)).toThrow('invalidArchive');
   });
+});
+
+it('reads a note once to rewrite and collect all its attachments', () => {
+  const ids = [randomUUID(), randomUUID()];
+  let reads = 0;
+  const note = {
+    get content() {
+      reads++;
+      return [...ids, ...ids].map(attachmentPath).join(' ');
+    },
+  };
+  const result = rewriteNoteAttachments(note, (id) => id);
+  expect(result.ids).toEqual(new Set(ids));
+  expect(result.content).toBe([...ids, ...ids].join(' '));
+  expect(reads).toBe(1);
 });
