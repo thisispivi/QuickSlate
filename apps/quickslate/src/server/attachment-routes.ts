@@ -8,7 +8,12 @@ import { attachmentPath, uuid } from '../shared/contracts.js';
 import { transaction, withBackupLock } from './db.js';
 import { attachmentColumns } from './sql-columns.js';
 import { HttpError } from './http-error.js';
-import { openAttachment, removeAttachmentFiles, storeAttachment } from './attachments.js';
+import {
+  openAttachment,
+  removeAttachmentFiles,
+  readUpload,
+  storeAttachment,
+} from './attachments.js';
 
 export function attachmentRoutes(app: FastifyInstance, db: Database, config: Config) {
   app.get('/api/notes/:id/attachments', async (request) => {
@@ -22,10 +27,7 @@ export function attachmentRoutes(app: FastifyInstance, db: Database, config: Con
 
   app.post('/api/notes/:id/attachments', async (request) => {
     const { id: noteId } = z.object({ id: uuid }).parse(request.params);
-    const file = await request.file();
-    if (!file) throw new HttpError(400, 'fileMissing');
-    const data = await file.toBuffer();
-    if (file.file.truncated) throw new HttpError(413, 'fileTooLarge');
+    const { filename, data } = await readUpload(request);
     const written: string[] = [];
     try {
       return await transaction(db, async (client) => {
@@ -39,7 +41,7 @@ export function attachmentRoutes(app: FastifyInstance, db: Database, config: Con
           userId: request.userId,
           noteId,
           links: [noteId],
-          name: file.filename,
+          name: filename,
           bytes: data,
         });
       });

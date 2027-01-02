@@ -2,10 +2,22 @@ import { createHash } from 'node:crypto';
 import { open, unlink, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fileTypeFromBuffer } from 'file-type';
-import type { FastifyBaseLogger } from 'fastify';
+import { HttpError } from './http-error.js';
+import type { FastifyRequest, FastifyBaseLogger } from 'fastify';
 import type { PoolClient } from 'pg';
 import type { Attachment } from '../shared/contracts.js';
 import { attachmentColumns } from './sql-columns.js';
+
+export async function readUpload(request: FastifyRequest) {
+  let upload;
+  for await (const file of request.files()) {
+    const data = await file.toBuffer();
+    if (file.file.truncated) throw new HttpError(413, 'fileTooLarge');
+    upload = { filename: file.filename, data };
+  }
+  if (!upload) throw new HttpError(400, 'fileMissing');
+  return upload;
+}
 
 /** Drops C0 controls and DEL, strips any directory part and keeps at most 200 characters. */
 export function attachmentName(raw: string) {

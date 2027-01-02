@@ -89,6 +89,45 @@ describe.skipIf(!databaseUrl)('real PostgreSQL API', () => {
     expect(response.headers['referrer-policy']).toBe('no-referrer');
   });
 
+  it('rejects unknown writes before parsing JSON', async () => {
+    const result = await app.inject({
+      method: 'POST',
+      url: '/unknown',
+      headers: { 'content-type': 'application/json' },
+      payload: 'x'.repeat(1_000_000),
+    });
+    expect(result.statusCode).toBe(404);
+  });
+
+  it('rate limits invalid sessions', async () => {
+    let status = 0;
+    for (let i = 0; i < 700; i++) {
+      const response = await app.inject({
+        url: '/api/notes',
+        remoteAddress: '192.0.2.128',
+        headers: { cookie: 'quickslate_session=expired' },
+      });
+      status = response.statusCode;
+      if (status === 429) break;
+    }
+    expect(status).toBe(429);
+  });
+
+  it('rejects extra multipart fields before and after the file', async () => {
+    const field = '--test\r\nContent-Disposition: form-data; name="label"\r\n\r\nx\r\n';
+    const file =
+      '--test\r\nContent-Disposition: form-data; name="file"; filename="note.md"\r\nContent-Type: text/plain\r\n\r\ntext\r\n';
+    for (const payload of [file + field, field + file]) {
+      const result = await app.inject({
+        method: 'POST',
+        url: '/api/import',
+        headers: { ...headers(), 'content-type': 'multipart/form-data; boundary=test' },
+        payload: payload + '--test--\r\n',
+      });
+      expect(result.statusCode).toBe(413);
+    }
+  });
+
   it('requires authentication, origin checks, and closes registration', async () => {
     expect((await app.inject({ url: '/api/notes' })).statusCode).toBe(401);
     expect(

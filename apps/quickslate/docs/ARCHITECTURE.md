@@ -126,8 +126,10 @@ export imports as an ordinary note.
 Authentication is local and registration closes after the first account. Initial
 setup requires the operator's one-time setup token. Passwords use Argon2id.
 Sessions are random HttpOnly cookies, and the server stores only their hashes.
-Unsafe methods require an exact configured origin and a custom header. Each
-query enforces account ownership.
+API rate limits run before session lookup and body parsing. Non-API routes serve
+only GET and HEAD. Multipart requests accept one file and no fields. Unsafe
+methods require an exact configured origin and a custom header. Each query
+enforces account ownership.
 
 Uploads use random UUID filenames in a persistent directory. Metadata retains
 original names, detected content type, length, and SHA-256. Upload, Keep import

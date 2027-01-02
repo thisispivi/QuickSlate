@@ -16,7 +16,13 @@ import {
 } from '../shared/contracts.js';
 import { transaction } from './db.js';
 import { importKeep } from './keep-import.js';
-import { openAttachment, removeAttachmentFiles, sha256, storeAttachment } from './attachments.js';
+import {
+  openAttachment,
+  removeAttachmentFiles,
+  sha256,
+  readUpload,
+  storeAttachment,
+} from './attachments.js';
 import { noteColumns, folderColumns, attachmentColumns } from './sql-columns.js';
 import { HttpError } from './http-error.js';
 import { ancestors, descendants } from '../shared/folders.js';
@@ -308,12 +314,10 @@ export function transferRoutes(app: FastifyInstance, db: Database, config: Confi
   });
 
   app.post('/api/import', async (request) => {
-    const file = await request.file();
-    if (!file) throw new HttpError(400, 'fileMissing');
-    const data = await file.toBuffer();
-    const files: Record<string, Uint8Array> = file.filename.toLowerCase().endsWith('.zip')
+    const { filename, data } = await readUpload(request);
+    const files: Record<string, Uint8Array> = filename.toLowerCase().endsWith('.zip')
       ? unpackArchive(data)
-      : { [safeName(file.filename)]: data };
+      : { [safeName(filename)]: data };
     const written: string[] = [];
     try {
       return await transaction(db, async (client) => {
