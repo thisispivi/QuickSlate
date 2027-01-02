@@ -31,6 +31,7 @@ import { moveFocus } from '../../components/roving';
 import type { NoteLocation, View } from './note-location';
 import { ContextMenu } from '../../components/context-menu';
 import type { MenuItem } from '../../components/context-menu';
+import { noteDateFormatter } from './note-date';
 import { TrashedFolders } from './trashed-folders';
 import { LoadError } from '../../components/load-error';
 import { ResultStatus } from '../../components/result-status';
@@ -126,6 +127,7 @@ export function NoteList({
   tabStrip?: ReactNode;
 }) {
   const { t, locale } = useI18n();
+  const formatDate = noteDateFormatter(locale);
   const list = useRef<HTMLDivElement>(null);
   const listKey = `${view}\n${title}\n${query}`;
   const [rows, setRows] = useState(() => ({
@@ -513,11 +515,7 @@ export function NoteList({
                 </p>
                 <div className="note-row-meta" id={`note-${note.id}-meta`}>
                   {queued.has(note.id) && <span>{t('unsavedChanges')}</span>}
-                  <time dateTime={note.updatedAt}>
-                    {new Intl.DateTimeFormat(locale, { month: 'short', day: 'numeric' }).format(
-                      new Date(note.updatedAt),
-                    )}
-                  </time>
+                  <time dateTime={note.updatedAt}>{formatDate(new Date(note.updatedAt))}</time>
                   <span className="note-tags">
                     {note.tags.slice(0, 3).map((tag) => (
                       <span
