@@ -32,6 +32,25 @@ describe('inlineTags', () => {
 });
 
 describe('syncInlineTags', () => {
+  it('handles a full note within one second per scan', () => {
+    const tags = Array.from({ length: 250000 }, (_, i) => `#t${String(i).padStart(5, '0')} `)
+      .join('')
+      .slice(0, 2000000);
+    for (const input of [tags, '<a:'.repeat(666665) + ' #end']) {
+      const start = performance.now();
+      const result = syncInlineTags('', input, []);
+      expect(performance.now() - start).toBeLessThan(1000);
+      expect(result).toHaveLength(input === tags ? 50 : 1);
+    }
+  });
+
+  it('preserves a selected tag beyond the first fifty matches', () => {
+    const text = Array.from({ length: 60 }, (_, i) => '#t' + i).join(' ');
+    const result = syncInlineTags('#t59', text, ['T59']);
+    expect(result[0]).toBe('T59');
+    expect(result).toHaveLength(50);
+  });
+
   it('adds tags typed in the text and removes ones deleted from it', () => {
     expect(syncInlineTags('', 'Plan #trip', ['manual'])).toEqual(['manual', 'trip']);
     expect(syncInlineTags('Plan #trip', 'Plan', ['manual', 'trip'])).toEqual(['manual']);

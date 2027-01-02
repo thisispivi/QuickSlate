@@ -3,7 +3,7 @@ const fence = /^ {0,3}(`{3,}|~{3,})/;
 const heading = /^ {0,3}#{1,6}(?:[ \t]|$)/;
 const tag = /(^|[^\p{L}\p{N}_&/\\#])#([\p{L}\p{N}_][\p{L}\p{N}_/-]*)/gu;
 const ignored =
-  /`[^`\n]*`|!?\[[^\][\n]*\]\([^)\n[]*\)|<[a-z][\w+.-]*:[^>\s]*>|(?<![\w+.-])[a-z][\w+.-]*:\/\/\S+/giu;
+  /`[^`\n]*`|!?\[[^\][\n]*\]\([^)\n[]*\)|<[a-z][\w+.-]*:[^<>\s]*>|(?<![\w+.-])[a-z][\w+.-]*:\/\/\S+/giu;
 
 function clean(name: string) {
   let end = name.length;
@@ -17,7 +17,7 @@ function clean(name: string) {
  * with `#` after a space or punctuation, may nest with `/` (`#work/meetings`), and needs a letter,
  * so `#123` is not one. Fenced code, inline code, links, URLs and heading lines are skipped.
  */
-export function inlineTags(markdown: string): string[] {
+export function inlineTags(markdown: string, maximum = Infinity): string[] {
   if (!markdown.includes('#')) return [];
   const found = new Map<string, string>();
   let open: string | null = null;
@@ -34,7 +34,10 @@ export function inlineTags(markdown: string): string[] {
     if (heading.test(line)) continue;
     for (const match of line.replace(ignored, ' ').matchAll(tag)) {
       const name = clean(match[2] ?? '');
-      if (name && !found.has(name.toLowerCase())) found.set(name.toLowerCase(), name);
+      if (!name) continue;
+      const key = name.toLowerCase();
+      if (!found.has(key)) found.set(key, name);
+      if (found.size >= maximum) return [...found.values()];
     }
   }
   return [...found.values()];
@@ -46,14 +49,17 @@ export function inlineTags(markdown: string): string[] {
  * added another way stay. Returns `tags` itself when nothing changes.
  */
 export function syncInlineTags(before: string, after: string, tags: string[]): string[] {
-  const previous = new Set(inlineTags(before).map((name) => name.toLowerCase()));
-  const current = inlineTags(after);
+  const previous = new Set(tags.length ? inlineTags(before).map((name) => name.toLowerCase()) : []);
+  const current = inlineTags(after, tags.length ? Infinity : limits.tags);
   const kept = new Set(current.map((name) => name.toLowerCase()));
   const next = tags.filter(
     (name) => !previous.has(name.toLowerCase()) || kept.has(name.toLowerCase()),
   );
-  for (const name of current)
-    if (!next.some((existing) => existing.toLowerCase() === name.toLowerCase())) next.push(name);
+  const selected = new Set(next.map((name) => name.toLowerCase()));
+  for (const name of current) {
+    if (next.length >= limits.tags) break;
+    if (!selected.has(name.toLowerCase())) next.push(name);
+  }
   const result = next.slice(0, limits.tags);
   return result.length === tags.length && result.every((name, index) => name === tags[index])
     ? tags
