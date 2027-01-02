@@ -42,15 +42,16 @@ theme colour follows the active theme.
 Markdown is the portable editor representation. MDXEditor supplies visual
 editing; a source textarea preserves arbitrary Markdown. The UI loads full
 bodies only for opened notes. List and full-text search requests are bounded.
-PostgreSQL indexes titles and the first 65,536 characters of each body. A server
-error on one save leaves it queued while other notes sync. Folder and tag
-filters remain metadata. A search query covers every note outside the Archive
-and Trash, whatever view is open; from a folder or tag the user can limit it to
-that folder, subfolders included, or that tag. `visible-notes.ts` applies the
-same rule to local drafts so offline results match. The sidebar shows how many
-active notes each folder holds directly, excluding archived and trashed notes;
-the counts arrive with the bootstrap, which the client refetches after each
-completed sync and during background refreshes.
+PostgreSQL indexes titles and the first 65,536 characters of each body. Search
+checks the remainder literally with an overlap for words spanning the index
+boundary. A server error on one save leaves it queued while other notes sync.
+Folder and tag filters remain metadata. A search query covers every note outside
+the Archive and Trash, whatever view is open; from a folder or tag the user can
+limit it to that folder, subfolders included, or that tag. `visible-notes.ts`
+applies the same rule to local drafts so offline results match. The sidebar
+shows how many active notes each folder holds directly, excluding archived and
+trashed notes; the counts arrive with the bootstrap, which the client refetches
+after each completed sync and during background refreshes.
 
 The visual and Markdown editors use the available panel width. Visual-editor
 formatting controls fit in a single horizontally scrollable row on mobile, with

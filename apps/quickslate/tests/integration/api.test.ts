@@ -1008,6 +1008,16 @@ describe.skipIf(!databaseUrl)('real PostgreSQL API', () => {
     }
   });
 
+  it('finds the last word of a long note', async () => {
+    const id = randomUUID();
+    await db.query(
+      "INSERT INTO notes(id,user_id,title,content) SELECT $1,id,'Long note',$2 FROM users WHERE username='tester'",
+      [id, 'word '.repeat(17000) + 'endmarker'],
+    );
+    const result = await app.inject({ url: '/api/notes?q=ENDMARKER', headers: headers() });
+    expect(result.json<{ notes: NoteSummary[] }>().notes.map((note) => note.id)).toContain(id);
+  });
+
   it('searches every note unless the search is limited to a folder or tag', async () => {
     const userId = "(SELECT id FROM users WHERE username='tester')";
     const work = randomUUID();
