@@ -182,6 +182,10 @@ and environment. Error messages and request, page or user data are excluded.
 Only production builds report, and never the demo. Without a DSN nothing is
 sent, and the browser bundle leaves the SDK out.
 
+The runtime image uses a separate production install for the server and worker.
+Browser libraries are build dependencies bundled by Vite with their third-party
+notices.
+
 Keyboard model: each composite widget has one Tab stop and moves with the arrow
 keys, following the WAI-ARIA Authoring Practices, through `moveFocus` in
 `src/components/roving.ts`. The note list is a listbox: ↑/↓/Home/End move,
