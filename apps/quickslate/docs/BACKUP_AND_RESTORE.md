@@ -89,11 +89,15 @@ touching any data. Replace the archive name with an actual file in your backup
 directory. The sidecar must be next to it. Without `--confirm-restore`, the tool
 refuses to change data. It checks the checksum, archive paths, entry types, and
 manifest before restoration; links and other non-regular entries are rejected.
-PostgreSQL restore runs in one transaction. Uploaded files use immutable UUID
-names. Restore compares each existing file with the verified archive using
-SHA-256 and replaces a damaged copy by renaming a completed file into place. The
-`repaired` count in `restore_completed` excludes missing files copied from the
-archive. Extra files remain untouched.
+PostgreSQL restore runs in one transaction. Every device must sign in again with
+the password in effect when the backup was made. If you changed that password
+after a theft or suspected compromise, change it again before reopening access
+to the server.
+
+Uploaded files use immutable UUID names. Restore compares each existing file
+with the verified archive using SHA-256 and replaces a damaged copy by renaming
+a completed file into place. The `repaired` count in `restore_completed`
+excludes missing files copied from the archive. Extra files remain untouched.
 
 For a new host: copy the repository or build image, create a new `.env` with the
 correct origin and new database password, copy the archive and checksum into

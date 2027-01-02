@@ -10,6 +10,7 @@ export const escape = (text: string) =>
  */
 export function safeUrl(href: string, image = false) {
   const value = [...href].filter((char) => char > ' ' && char !== '\u007f').join('');
+  if (/^[a-z0-9+.-]*&(?:#|[a-z][a-z0-9]*;)/i.test(value)) return false;
   const colon = value.indexOf(':');
   const scheme = value.slice(0, Math.max(colon, 0)).toLowerCase();
   const letter = (char: string) => char >= 'a' && char <= 'z';

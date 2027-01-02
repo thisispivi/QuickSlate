@@ -63,6 +63,12 @@ unchanged and portable. Fenced code blocks tagged `mermaid` keep their editable
 source and show the diagram beneath it, rendered in the browser by Mermaid with
 the current theme tokens.
 
+Server ZIP imports feed the decoder 4 KiB at a time and check actual output
+against a 250 MiB total before retaining each chunk. Keep imports store one copy
+of each referenced file per note. The same size budget applies to the resulting
+text and file copies combined. Generated links count toward the note length
+limit.
+
 Workspace exports list absent uploads in `missingAttachments` in
 `quickslate.json` and include only available files in the importable attachment
 list.
@@ -70,6 +76,7 @@ list.
 A note exports from the browser as Markdown, HTML, PDF or Word, always in the
 light theme. Marked turns the Markdown into HTML with raw HTML escaped, as in
 the editor; Mermaid blocks become SVG and attachments are embedded as data URLs.
+Links and images with HTML character references in the scheme export as text.
 The HTML file carries its own stylesheet built from the light theme tokens. PDF
 prints that page from a hidden frame through the browser's print dialog, and
 Word converts the same HTML and stylesheet with `docx/html`.
@@ -123,21 +130,25 @@ export imports as an ordinary note.
 Authentication is local and registration closes after the first account. Initial
 setup requires the operator's one-time setup token. Passwords use Argon2id.
 Sessions are random HttpOnly cookies, and the server stores only their hashes.
-Unsafe methods require an exact configured origin and a custom header. Each
-query enforces account ownership.
+API rate limits run before session lookup and body parsing. Non-API routes serve
+only GET and HEAD. Multipart requests accept one file and no fields. Unsafe
+methods require an exact configured origin and a custom header. Each query
+enforces account ownership.
 
-Uploads use random UUID filenames in a persistent directory. Metadata retains
-original names, detected content type, length, and SHA-256. Upload, Keep import
-and QuickSlate import all store files through `src/server/attachments.ts`, so
-names are cleaned the same way (control characters and DEL dropped, directories
-stripped, 200 characters at most) and the MIME type is always detected from the
-bytes rather than taken from an archive. Files are served only through
-authorised routes. Saves and all three import formats record references to
-existing uploads owned by the account. Migration `010-import-links.sql`
-backfills missing links without removing any existing ones. A file can be
-deleted permanently once no note's current text refers to it. Only PNG, JPEG,
-GIF, WebP, and AVIF render inline; every other file, including SVG, downloads as
-an attachment.
+Uploads use lowercase UUID filenames in a persistent directory. Attachment IDs
+are case-insensitive. Metadata retains original names, detected content type,
+length, and SHA-256. Upload, Keep import and QuickSlate import all store files
+through `src/server/attachments.ts`, so names are cleaned the same way (control
+characters and DEL dropped, directories stripped, 200 characters at most) and
+the MIME type is always detected from the bytes rather than taken from an
+archive. Files are served only through authorised routes. Saves and all three
+import formats record references to existing uploads owned by the account.
+Migration `010-import-links.sql` backfills missing links without removing any
+existing ones. Linking takes a key-share lock on each upload. Trash cleanup
+locks candidate files in ID order and rechecks links in a separate statement
+after pending saves commit. A file can be deleted permanently once no note's
+current text refers to it. Only PNG, JPEG, GIF, WebP, and AVIF render inline;
+every other file, including SVG, downloads as an attachment.
 
 Settings and the worker health check warn when no valid backup status exists or
 the last completed backup is older than twice the configured interval. The
@@ -151,9 +162,10 @@ staged outside the backup directory. Partial files in the backup directory are
 removed on failure and at scheduler startup. A compressed archive, manifest, and
 checksum are completed before retention runs. The backup directory is a host
 bind mount. Restore verifies integrity and requires an explicit destructive
-confirmation. With the app stopped, restore compares upload checksums against
-the verified archive, atomically replaces damaged copies and logs the repair
-count. It retains unrelated files.
+confirmation. The restore list retains the sessions table but omits its data, so
+all devices must sign in again. With the app stopped, restore compares upload
+checksums against the verified archive, atomically replaces damaged copies and
+logs the repair count. It retains unrelated files.
 
 Optional Bugsink DSNs enable error reporting through the Sentry-compatible SDK,
 one project each for the server (`BUGSINK_DSN`), the backup worker

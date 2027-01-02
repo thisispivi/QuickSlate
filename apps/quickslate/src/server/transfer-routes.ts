@@ -16,7 +16,13 @@ import {
 } from '../shared/contracts.js';
 import { transaction } from './db.js';
 import { importKeep } from './keep-import.js';
-import { openAttachment, removeAttachmentFiles, sha256, storeAttachment } from './attachments.js';
+import {
+  openAttachment,
+  removeAttachmentFiles,
+  sha256,
+  readUpload,
+  storeAttachment,
+} from './attachments.js';
 import { noteColumns, folderColumns, attachmentColumns } from './sql-columns.js';
 import { HttpError } from './http-error.js';
 import { ancestors, descendants } from '../shared/folders.js';
@@ -46,7 +52,8 @@ export interface ImportRun {
 /**
  * Unpacks a ZIP upload, rejecting it with `invalidArchive` when an entry escapes the archive
  * root, there are more than 20,000 entries, or the bytes actually inflated pass `limit`. Sizes
- * declared in the archive are not trusted, so an understated entry stops inflating at the limit.
+ * declared in the archive are not trusted. Check actual output after each bounded input chunk
+ * and discard the chunk that crosses the limit.
  */
 export function unpackArchive(data: Uint8Array, limit = MAX_ARCHIVE_BYTES) {
   const invalid = () => new HttpError(400, 'invalidArchive');
@@ -75,7 +82,11 @@ export function unpackArchive(data: Uint8Array, limit = MAX_ARCHIVE_BYTES) {
   });
   unzip.register(UnzipInflate);
   try {
-    unzip.push(data, true);
+    const chunkSize = 4096;
+    for (let offset = 0; offset < data.length; offset += chunkSize) {
+      const end = offset + chunkSize;
+      unzip.push(data.subarray(offset, end), end >= data.length);
+    }
   } catch (error) {
     if (error instanceof HttpError) throw error;
     throw invalid();
@@ -303,12 +314,10 @@ export function transferRoutes(app: FastifyInstance, db: Database, config: Confi
   });
 
   app.post('/api/import', async (request) => {
-    const file = await request.file();
-    if (!file) throw new HttpError(400, 'fileMissing');
-    const data = await file.toBuffer();
-    const files: Record<string, Uint8Array> = file.filename.toLowerCase().endsWith('.zip')
+    const { filename, data } = await readUpload(request);
+    const files: Record<string, Uint8Array> = filename.toLowerCase().endsWith('.zip')
       ? unpackArchive(data)
-      : { [safeName(file.filename)]: data };
+      : { [safeName(filename)]: data };
     const written: string[] = [];
     try {
       return await transaction(db, async (client) => {
@@ -320,7 +329,7 @@ export function transferRoutes(app: FastifyInstance, db: Database, config: Confi
           uploadDir: config.UPLOAD_DIR,
         };
         if (files['quickslate.json']) return importWorkspace(run);
-        const keep = await importKeep(run);
+        const keep = await importKeep(run, MAX_ARCHIVE_BYTES);
         return keep.count ? keep : importMarkdown(run);
       });
     } catch (error) {

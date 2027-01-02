@@ -95,7 +95,7 @@ export async function buildApp(
     });
   }
   await app.register(multipart, {
-    limits: { files: 1, fileSize: config.MAX_UPLOAD_MB * 1024 * 1024 },
+    limits: { fields: 0, files: 1, fileSize: config.MAX_UPLOAD_MB * 1024 * 1024 },
   });
   app.setErrorHandler((error, request, reply) => {
     if (error instanceof ZodError || isDataException(error))

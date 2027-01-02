@@ -81,7 +81,7 @@ export function keepNotes(files: Record<string, Uint8Array>): KeepNote[] {
       deletedAt: keep.isTrashed ? updatedAt : null,
       createdAt,
       updatedAt,
-      attachments,
+      attachments: [...new Set(attachments)],
     });
   }
   return notes;

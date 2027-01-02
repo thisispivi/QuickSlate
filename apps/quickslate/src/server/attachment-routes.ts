@@ -8,7 +8,14 @@ import { attachmentPath, uuid } from '../shared/contracts.js';
 import { transaction, withBackupLock } from './db.js';
 import { attachmentColumns } from './sql-columns.js';
 import { HttpError } from './http-error.js';
-import { openAttachment, removeAttachmentFiles, storeAttachment } from './attachments.js';
+import {
+  openAttachment,
+  removeAttachmentFiles,
+  readUpload,
+  storeAttachment,
+} from './attachments.js';
+
+const attachmentParams = z.object({ id: uuid.toLowerCase() });
 
 export function attachmentRoutes(app: FastifyInstance, db: Database, config: Config) {
   app.get('/api/notes/:id/attachments', async (request) => {
@@ -22,10 +29,7 @@ export function attachmentRoutes(app: FastifyInstance, db: Database, config: Con
 
   app.post('/api/notes/:id/attachments', async (request) => {
     const { id: noteId } = z.object({ id: uuid }).parse(request.params);
-    const file = await request.file();
-    if (!file) throw new HttpError(400, 'fileMissing');
-    const data = await file.toBuffer();
-    if (file.file.truncated) throw new HttpError(413, 'fileTooLarge');
+    const { filename, data } = await readUpload(request);
     const written: string[] = [];
     try {
       return await transaction(db, async (client) => {
@@ -39,7 +43,7 @@ export function attachmentRoutes(app: FastifyInstance, db: Database, config: Con
           userId: request.userId,
           noteId,
           links: [noteId],
-          name: file.filename,
+          name: filename,
           bytes: data,
         });
       });
@@ -50,7 +54,7 @@ export function attachmentRoutes(app: FastifyInstance, db: Database, config: Con
   });
 
   app.delete('/api/attachments/:id', async (request) => {
-    const { id } = z.object({ id: uuid }).parse(request.params);
+    const { id } = attachmentParams.parse(request.params);
     await withBackupLock(db, async (run) => {
       await run(async (client) => {
         const attachment = await client.query(
@@ -59,7 +63,7 @@ export function attachmentRoutes(app: FastifyInstance, db: Database, config: Con
         );
         if (!attachment.rowCount) throw new HttpError(404, 'notFound');
         const used = await client.query(
-          'SELECT 1 FROM notes WHERE user_id=$1 AND position($2 in content) > 0 LIMIT 1',
+          'SELECT 1 FROM notes WHERE user_id=$1 AND position($2 in lower(content)) > 0 LIMIT 1',
           [request.userId, attachmentPath(id)],
         );
         if (used.rowCount) throw new HttpError(409, 'attachmentInUse');
@@ -71,7 +75,7 @@ export function attachmentRoutes(app: FastifyInstance, db: Database, config: Con
   });
 
   app.get('/api/attachments/:id', async (request, reply) => {
-    const { id } = z.object({ id: uuid }).parse(request.params);
+    const { id } = attachmentParams.parse(request.params);
     const result = await db.query<Attachment>(
       `SELECT ${attachmentColumns} FROM attachments WHERE id=$1 AND user_id=$2`,
       [id, request.userId],

@@ -1,5 +1,5 @@
-import { describe, it, expect } from 'vitest';
-import { zipSync, strToU8 } from 'fflate';
+import { describe, it, expect, vi } from 'vitest';
+import { zipSync, strToU8, UnzipInflate } from 'fflate';
 import { unpackArchive } from '../../src/server/transfer-routes';
 
 function understate(archive: Uint8Array, size: number) {
@@ -33,6 +33,14 @@ describe('archive import', () => {
     const archive = zipSync({ 'notes\\..\\..\\escape.md': strToU8('unsafe') });
     expect(() => unpackArchive(archive)).toThrow('invalidArchive');
   });
+  it('stops the decoder before feeding it the whole oversized entry', () => {
+    const archive = understate(zipSync({ 'large.md': new Uint8Array(16_000_000) }), 1);
+    using push = vi.spyOn(UnzipInflate.prototype, 'push');
+    expect(() => unpackArchive(archive, 1_000_000)).toThrow('invalidArchive');
+    expect(push.mock.calls.some(([, final]) => final)).toBe(false);
+    expect(push).toHaveBeenCalled();
+  });
+
   it('counts inflated bytes, not the sizes the archive declares', () => {
     const archive = understate(zipSync({ 'big.md': new Uint8Array(4_000_000) }), 10);
     expect(() => unpackArchive(archive, 1_000_000)).toThrow('invalidArchive');

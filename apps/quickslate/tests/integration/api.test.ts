@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import type { FastifyInstance } from 'fastify';
 import type { Database } from '../../src/server/db';
 import { createPool, migrate, locks, withBackupLock } from '../../src/server/db';
+import { saveNote } from '../../src/server/note-service';
 import { buildApp } from '../../src/server/app';
 import { readConfig } from '../../src/server/config';
 import { attachmentIds, attachmentPath, blankNote, limits } from '../../src/shared/contracts';
@@ -87,6 +88,45 @@ describe.skipIf(!databaseUrl)('real PostgreSQL API', () => {
       "img-src 'self' blob: data: https:",
     );
     expect(response.headers['referrer-policy']).toBe('no-referrer');
+  });
+
+  it('rejects unknown writes before parsing JSON', async () => {
+    const result = await app.inject({
+      method: 'POST',
+      url: '/unknown',
+      headers: { 'content-type': 'application/json' },
+      payload: 'x'.repeat(1_000_000),
+    });
+    expect(result.statusCode).toBe(404);
+  });
+
+  it('rate limits invalid sessions', async () => {
+    let status = 0;
+    for (let i = 0; i < 700; i++) {
+      const response = await app.inject({
+        url: '/api/notes',
+        remoteAddress: '192.0.2.128',
+        headers: { cookie: 'quickslate_session=expired' },
+      });
+      status = response.statusCode;
+      if (status === 429) break;
+    }
+    expect(status).toBe(429);
+  });
+
+  it('rejects extra multipart fields before and after the file', async () => {
+    const field = '--test\r\nContent-Disposition: form-data; name="label"\r\n\r\nx\r\n';
+    const file =
+      '--test\r\nContent-Disposition: form-data; name="file"; filename="note.md"\r\nContent-Type: text/plain\r\n\r\ntext\r\n';
+    for (const payload of [file + field, field + file]) {
+      const result = await app.inject({
+        method: 'POST',
+        url: '/api/import',
+        headers: { ...headers(), 'content-type': 'multipart/form-data; boundary=test' },
+        payload: payload + '--test--\r\n',
+      });
+      expect(result.statusCode).toBe(413);
+    }
   });
 
   it('requires authentication, origin checks, and closes registration', async () => {
@@ -626,7 +666,10 @@ describe.skipIf(!databaseUrl)('real PostgreSQL API', () => {
       title: 'Boiler service',
       textContent: 'Call the landlord',
       labels: [{ name: 'Home' }],
-      attachments: [{ filePath: 'photo.png', mimetype: 'image/png' }],
+      attachments: Array.from({ length: 3 }, () => ({
+        filePath: 'photo.png',
+        mimetype: 'image/png',
+      })),
       isArchived: true,
       createdTimestampUsec: 1_600_000_000_000_000,
       userEditedTimestampUsec: 1_600_000_060_000_000,
@@ -664,6 +707,7 @@ describe.skipIf(!databaseUrl)('real PostgreSQL API', () => {
       archived_at: string | null;
       created_at: string;
     };
+    expect(attachmentIds(row.content)).toHaveLength(1);
     expect(row.tags).toEqual(['Home']);
     expect(row.archived_at).not.toBeNull();
     expect(row.created_at).toBe('2020-09-13T12:26:40.000Z');
@@ -1034,10 +1078,10 @@ describe.skipIf(!databaseUrl)('real PostgreSQL API', () => {
     expect(upload.statusCode).toBe(200);
     const id = upload.json<{ id: string }>().id;
     expect((await save(`Receipt [receipt.txt](/api/attachments/${id})`, 1)).statusCode).toBe(200);
-    const remove = () =>
+    const remove = (fileId = id) =>
       app.inject({
         method: 'DELETE',
-        url: `/api/attachments/${id}`,
+        url: `/api/attachments/${fileId}`,
         headers: headers(),
         payload: {},
       });
@@ -1056,6 +1100,10 @@ describe.skipIf(!databaseUrl)('real PostgreSQL API', () => {
     const inUse = await remove();
     expect(inUse.statusCode).toBe(409);
     expect(inUse.json()).toEqual({ error: 'attachmentInUse' });
+    expect((await remove(id.toUpperCase())).statusCode).toBe(409);
+    expect(
+      (await app.inject({ url: attachmentPath(id.toUpperCase()), headers: headers() })).body,
+    ).toBe('Paid');
     expect((await save('Receipt', 2)).statusCode).toBe(200);
     expect((await remove()).statusCode).toBe(200);
     expect(
@@ -1063,6 +1111,65 @@ describe.skipIf(!databaseUrl)('real PostgreSQL API', () => {
     ).toBe(404);
     await expect(access(join(uploads, id))).rejects.toThrow();
     expect((await remove()).statusCode).toBe(404);
+  });
+
+  it('preserves a file linked by a concurrent save during permanent deletion', async () => {
+    const file = randomUUID();
+    const original = randomUUID();
+    const user = (await db.query<{ id: string }>("SELECT id FROM users WHERE username='tester'"))
+      .rows[0];
+    if (!user) throw new Error('Missing test user');
+    await db.query(
+      "INSERT INTO notes(id,user_id,title,content,deleted_at) VALUES($1,$2,'Original','',now())",
+      [original, user.id],
+    );
+    await db.query(
+      "INSERT INTO attachments(id,user_id,name,mime,size,checksum) VALUES($1,$2,'shared.txt','text/plain',4,$3)",
+      [file, user.id, createHash('sha256').update('test').digest('hex')],
+    );
+    await writeFile(join(uploads, file), 'test');
+    await db.query('INSERT INTO attachment_links(note_id,attachment_id) VALUES($1,$2)', [
+      original,
+      file,
+    ]);
+    const writer = await db.connect();
+    try {
+      await writer.query('BEGIN');
+      const note = blankNote();
+      await saveNote(
+        writer,
+        user.id,
+        note.id,
+        { ...note, content: attachmentPath(file), mutationId: randomUUID(), baseVersion: 0 },
+        'test',
+      );
+      const deletion = app
+        .inject({
+          method: 'DELETE',
+          url: `/api/notes/${original}`,
+          headers: headers(),
+          payload: { confirmation: 'DELETE', version: 1 },
+        })
+        .then((response) => response.statusCode);
+      await expect
+        .poll(
+          async () =>
+            (
+              await writer.query(
+                'SELECT DISTINCT pid FROM pg_locks WHERE NOT granted AND pg_backend_pid()=ANY(pg_blocking_pids(pid))',
+              )
+            ).rowCount,
+          { timeout: 5000 },
+        )
+        .toBe(1);
+      await writer.query('COMMIT');
+      expect(await deletion).toBe(200);
+      expect((await app.inject({ url: attachmentPath(file), headers: headers() })).body).toBe(
+        'test',
+      );
+    } finally {
+      writer.release(true);
+    }
   });
 
   it('erases attachment files and replay records on permanent deletion', async () => {

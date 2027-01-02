@@ -75,16 +75,19 @@ export async function authRoutes(app: FastifyInstance, db: Database, config: Con
     return { ok: true };
   }
 
-  app.addHook('onRequest', async (request, reply) => {
+  app.addHook('preParsing', async (request, reply, payload) => {
     const path = request.routeOptions.url ?? request.url.split('?')[0] ?? '';
-    if (!path.startsWith('/api/')) return;
+    if (!path.startsWith('/api/')) {
+      if (!['GET', 'HEAD'].includes(request.method)) throw new HttpError(404, 'notFound');
+      return payload;
+    }
     reply.header('Cache-Control', 'no-store');
     if (!['GET', 'HEAD', 'OPTIONS'].includes(request.method)) {
       if (request.headers.origin !== config.APP_URL || request.headers['x-quickslate'] !== '1')
         throw new HttpError(403, 'origin');
     }
     if (['/api/health', '/api/auth/status', '/api/auth/setup', '/api/auth/login'].includes(path))
-      return;
+      return payload;
     const token = request.cookies[sessionCookie];
     if (!token) throw new HttpError(401, 'unauthorised');
     const session = await db.query<{ user_id: string; stale: boolean }>(
@@ -98,6 +101,7 @@ export async function authRoutes(app: FastifyInstance, db: Database, config: Con
       await db.query('UPDATE sessions SET last_seen_at=now() WHERE id=$1', [tokenHash(token)]);
     request.userId = user.user_id;
     request.sessionHash = tokenHash(token);
+    return payload;
   });
 
   app.get('/api/auth/status', async () => {
