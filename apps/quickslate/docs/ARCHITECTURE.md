@@ -156,9 +156,10 @@ staged outside the backup directory. Partial files in the backup directory are
 removed on failure and at scheduler startup. A compressed archive, manifest, and
 checksum are completed before retention runs. The backup directory is a host
 bind mount. Restore verifies integrity and requires an explicit destructive
-confirmation. With the app stopped, restore compares upload checksums against
-the verified archive, atomically replaces damaged copies and logs the repair
-count. It retains unrelated files.
+confirmation. The restore list retains the sessions table but omits its data, so
+all devices must sign in again. With the app stopped, restore compares upload
+checksums against the verified archive, atomically replaces damaged copies and
+logs the repair count. It retains unrelated files.
 
 Optional Bugsink DSNs enable error reporting through the Sentry-compatible SDK,
 one project each for the server (`BUGSINK_DSN`), the backup worker

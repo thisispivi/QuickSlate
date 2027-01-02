@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { readFile, mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { assertRegularEntries, restoreUploads } from '../../scripts/restore';
+import { assertRegularEntries, restoreUploads, restoreList } from '../../scripts/restore';
 
 let directory = '';
 
@@ -18,6 +18,14 @@ async function extracted() {
 describe('backup restore', () => {
   afterEach(async () => {
     await rm(directory, { recursive: true, force: true });
+  });
+
+  it('restores the sessions schema without restoring signed-in devices', () => {
+    const schema = '226; 1259 16851 TABLE public sessions quickslate';
+    const rows = '3500; 0 16851 TABLE DATA public sessions quickslate';
+    const notes = '3501; 0 16852 TABLE DATA public notes quickslate';
+    expect(restoreList([schema, rows, notes].join('\n'))).toBe([schema, notes].join('\n'));
+    expect(() => restoreList(notes)).toThrow('Unexpected session table');
   });
 
   it('repairs changed uploads and preserves unrelated files', async () => {

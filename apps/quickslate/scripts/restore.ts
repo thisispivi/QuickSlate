@@ -1,6 +1,16 @@
 import { spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { copyFile, rename, lstat, mkdir, mkdtemp, readdir, readFile, rm } from 'node:fs/promises';
+import {
+  copyFile,
+  rename,
+  lstat,
+  mkdir,
+  mkdtemp,
+  readdir,
+  readFile,
+  rm,
+  writeFile,
+} from 'node:fs/promises';
 import { basename, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { z } from 'zod';
@@ -26,6 +36,13 @@ export async function assertRegularEntries(directory: string) {
     uploads.some((entry) => !entry.isFile())
   )
     throw new Error('Unexpected archive entries');
+}
+
+export function restoreList(list: string) {
+  const entries = list.split('\n');
+  const data = entries.filter((entry) => /^\d+; \d+ \d+ TABLE DATA public sessions /.test(entry));
+  if (data.length !== 1) throw new Error('Unexpected session table in backup');
+  return entries.filter((entry) => entry !== data[0]).join('\n');
 }
 
 export async function restoreUploads(source: string, destination: string) {
@@ -119,6 +136,10 @@ export async function restore(
       manifestSchema.parse(
         JSON.parse(await readFile(join(temporary, 'manifest.json'), 'utf8')) as unknown,
       );
+      const dump = join(temporary, 'database.dump');
+      const list = join(temporary, 'restore.list');
+      await command('pg_restore', ['--list', '--file', list, dump]);
+      await writeFile(list, restoreList(await readFile(list, 'utf8')));
       const repaired = await restoreUploads(join(temporary, 'uploads'), config.UPLOAD_DIR);
       await command(
         'pg_restore',
@@ -128,9 +149,11 @@ export async function restore(
           '--no-owner',
           '--no-acl',
           '--single-transaction',
+          '--use-list',
+          list,
           '--dbname',
           new URL(config.DATABASE_URL).pathname.slice(1),
-          join(temporary, 'database.dump'),
+          dump,
         ],
         databaseEnvironment(config.DATABASE_URL),
       );
