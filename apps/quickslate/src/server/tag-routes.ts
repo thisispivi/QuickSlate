@@ -47,7 +47,7 @@ export function tagRoutes(app: FastifyInstance, db: Database) {
         lockScopes.tags,
       ]);
       const names = await client.query<{ name: string; colour: string | null }>(
-        `SELECT name,colour FROM tags WHERE user_id=$1 AND ${nestedTagMatch('name', '$2')}`,
+        `DELETE FROM tags WHERE user_id=$1 AND ${nestedTagMatch('name', '$2')} RETURNING name,colour`,
         [request.userId, input.name],
       );
       for (const row of names.rows) {
@@ -57,11 +57,6 @@ export function tagRoutes(app: FastifyInstance, db: Database) {
           'INSERT INTO tags(user_id,name,colour) VALUES($1,$2,$3) ON CONFLICT(user_id,name) DO UPDATE SET colour=COALESCE(tags.colour,EXCLUDED.colour)',
           [request.userId, next, row.colour],
         );
-        if (next !== row.name)
-          await client.query('DELETE FROM tags WHERE user_id=$1 AND name=$2', [
-            request.userId,
-            row.name,
-          ]);
       }
       const changed = await rewrite(client, request.userId, input.name, input.replacement);
       return { ids: changed.map((note) => note.id) };

@@ -827,6 +827,38 @@ describe.skipIf(!databaseUrl)('real PostgreSQL API', () => {
     ).toEqual([{ restored: true }]);
   });
 
+  it.each([true, false])(
+    'keeps both colours when renaming into a child, parent first %s',
+    async (parentFirst) => {
+      const name = `t${randomUUID().slice(0, 8)}`;
+      const replacement = name + '/x';
+      const tags = [
+        [name, 'teal'],
+        [replacement, 'blue'],
+      ];
+      for (const values of parentFirst ? tags : tags.reverse())
+        await db.query(
+          "INSERT INTO tags(user_id,name,colour) SELECT id,$1,$2 FROM users WHERE username='tester'",
+          values,
+        );
+      const response = await app.inject({
+        method: 'PATCH',
+        url: '/api/tags',
+        headers: headers(),
+        payload: { name, replacement },
+      });
+      expect(response.statusCode).toBe(200);
+      const rows = await db.query(
+        "SELECT name,colour FROM tags WHERE user_id=(SELECT id FROM users WHERE username='tester') AND name LIKE $1 ORDER BY name",
+        [name + '%'],
+      );
+      expect(rows.rows).toEqual([
+        { name: replacement, colour: 'teal' },
+        { name: replacement + '/x', colour: 'blue' },
+      ]);
+    },
+  );
+
   it('renames, colours, deletes and restores a tag across notes', async () => {
     const userId = "(SELECT id FROM users WHERE username='tester')";
     const word = `t${randomUUID().slice(0, 8)}`;

@@ -304,19 +304,20 @@ into parents, and hides tags no live note uses. Rename (F2), colour and delete
 (`src/server/tag-routes.ts`). Under a per-user advisory lock, they rewrite every
 affected note's tags and `#tag` text with `renameTag`, record a revision before
 any content change, and bump each note's version. Renaming moves nested tags
-with their parent. Deleting removes only that tag and keeps its word in the
-text. The delete response carries each changed note's previous tags, content and
-new version, and the toast's Undo sends it to `/api/tags/restore`, which
-restores only notes whose version still matches, so a later edit is never
-overwritten. Restores accept the same content length as saves. If the combined
-request exceeds the body or note count limit, Undo explains how to reapply the
-tag. The client flushes pending drafts before a tag change, reloads the list
-once and refreshes affected notes in the two visible editors. Other cached notes
-refresh on opening. "Edit tag…" in a tag's menu opens a dialog
-(`src/features/notes/tag-dialog.tsx`) with its note count, its name, a colour
-swatch radio group and Delete; saving renames first, which merges into an
-existing tag of that name, then sets the colour. Colours are a fixed set of
-thirteen theme tokens stored in `tags.colour` (migration
+with their parent. The transaction removes all source tags before inserting
+their new names so overlapping paths keep their colours. Deleting removes only
+that tag and keeps its word in the text. The delete response carries each
+changed note's previous tags, content and new version, and the toast's Undo
+sends it to `/api/tags/restore`, which restores only notes whose version still
+matches, so a later edit is never overwritten. Restores accept the same content
+length as saves. If the combined request exceeds the body or note count limit,
+Undo explains how to reapply the tag. The client flushes pending drafts before a
+tag change, reloads the list once and refreshes affected notes in the two
+visible editors. Other cached notes refresh on opening. "Edit tag…" in a tag's
+menu opens a dialog (`src/features/notes/tag-dialog.tsx`) with its note count,
+its name, a colour swatch radio group and Delete; saving renames first, which
+merges into an existing tag of that name, then sets the colour. Colours are a
+fixed set of thirteen theme tokens stored in `tags.colour` (migration
 `007-more-tag-colours.sql` widened the check) and tint the `#` of tag chips in
 the list and the editor as well as the sidebar dot.
 
