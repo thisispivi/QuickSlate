@@ -1073,10 +1073,10 @@ describe.skipIf(!databaseUrl)('real PostgreSQL API', () => {
     expect(upload.statusCode).toBe(200);
     const id = upload.json<{ id: string }>().id;
     expect((await save(`Receipt [receipt.txt](/api/attachments/${id})`, 1)).statusCode).toBe(200);
-    const remove = () =>
+    const remove = (fileId = id) =>
       app.inject({
         method: 'DELETE',
-        url: `/api/attachments/${id}`,
+        url: `/api/attachments/${fileId}`,
         headers: headers(),
         payload: {},
       });
@@ -1095,6 +1095,10 @@ describe.skipIf(!databaseUrl)('real PostgreSQL API', () => {
     const inUse = await remove();
     expect(inUse.statusCode).toBe(409);
     expect(inUse.json()).toEqual({ error: 'attachmentInUse' });
+    expect((await remove(id.toUpperCase())).statusCode).toBe(409);
+    expect(
+      (await app.inject({ url: attachmentPath(id.toUpperCase()), headers: headers() })).body,
+    ).toBe('Paid');
     expect((await save('Receipt', 2)).statusCode).toBe(200);
     expect((await remove()).statusCode).toBe(200);
     expect(
