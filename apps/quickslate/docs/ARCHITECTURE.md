@@ -76,6 +76,7 @@ list.
 A note exports from the browser as Markdown, HTML, PDF or Word, always in the
 light theme. Marked turns the Markdown into HTML with raw HTML escaped, as in
 the editor; Mermaid blocks become SVG and attachments are embedded as data URLs.
+Links and images with HTML character references in the scheme export as text.
 The HTML file carries its own stylesheet built from the light theme tokens. PDF
 prints that page from a hidden frame through the browser's print dialog, and
 Word converts the same HTML and stylesheet with `docx/html`.

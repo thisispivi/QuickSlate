@@ -18,6 +18,15 @@ describe('export links', () => {
       expect(render(`[x](<${href}>)`)).toBe('<p>x</p>\n');
     }
   });
+  it('renders ambiguous schemes as text and preserves query strings', () => {
+    for (const href of ['custom&colon;example', 'cust&#111;m:example', '&#x63;ustom:example']) {
+      expect(render(`[example](<${href}>)`)).toBe('<p>example</p>\n');
+      expect(render(`![example](<${href}>)`)).toBe('<p>example</p>\n');
+    }
+    expect(safeUrl('notes?q=home&amp;page=2')).toBe(true);
+    expect(safeUrl('R&D.md')).toBe(true);
+  });
+
   it('keeps web, mail, relative and anchor links', () => {
     expect(render('[a](https://example.com/x)')).toContain('href="https://example.com/x"');
     expect(render('[a](http://example.com)')).toContain('href="http://example.com"');
