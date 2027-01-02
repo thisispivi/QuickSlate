@@ -338,6 +338,12 @@ on, and the `fix-vulnerabilities` skill triages them.
 
 For public HTTPS access, see [Deployment](#deployment) before starting the service.
 
+The published image supports `BUGSINK_DSN` for server reports and
+`BUGSINK_DSN_BACKUP` for backup reports at runtime. Setting `VITE_BUGSINK_DSN`
+at runtime only changes the Content Security Policy. To enable browser reports,
+[build locally](#quick-start) with `VITE_BUGSINK_DSN` set. For source map uploads,
+also set `SENTRY_PROJECT` and `SENTRY_AUTH_TOKEN_FILE` before building.
+
 ### Update or roll back
 
 Back up your data and read the [release notes](https://github.com/thisispivi/QuickSlate/releases)

@@ -42,15 +42,17 @@ theme colour follows the active theme.
 Markdown is the portable editor representation. MDXEditor supplies visual
 editing; a source textarea preserves arbitrary Markdown. The UI loads full
 bodies only for opened notes. List and full-text search requests are bounded.
-PostgreSQL indexes titles and the first 65,536 characters of each body. A server
-error on one save leaves it queued while other notes sync. Folder and tag
-filters remain metadata. A search query covers every note outside the Archive
-and Trash, whatever view is open; from a folder or tag the user can limit it to
-that folder, subfolders included, or that tag. `visible-notes.ts` applies the
-same rule to local drafts so offline results match. The sidebar shows how many
-active notes each folder holds directly, excluding archived and trashed notes;
-the counts arrive with the bootstrap, which the client refetches after each
-completed sync and during background refreshes.
+PostgreSQL indexes titles and the first 65,536 characters of each body. Search
+checks the remainder literally with an overlap for words spanning the index
+boundary. A server error on one save leaves it queued while other notes sync.
+Folder and tag filters remain metadata. A search query covers every note outside
+the Archive and Trash, whatever view is open; from a folder or tag the user can
+limit it to that folder, subfolders included, or that tag. `visible-notes.ts`
+applies the same rule to local drafts so offline results match. The note list
+shows the year for dates outside the current local year. The sidebar shows how
+many active notes each folder holds directly, excluding archived and trashed
+notes; the counts arrive with the bootstrap, which the client refetches after
+each completed sync and during background refreshes.
 
 The visual and Markdown editors use the available panel width. Visual-editor
 formatting controls fit in a single horizontally scrollable row on mobile, with
@@ -82,8 +84,9 @@ prints that page from a hidden frame through the browser's print dialog, and
 Word converts the same HTML and stylesheet with `docx/html`.
 
 Trash retains notes and folders until explicit permanent deletion. Clear Trash
-deletes an account's trashed notes and folders in one transaction, preserving
-active content and other accounts' data.
+is disabled when neither notes nor folders are in Trash. It deletes an account's
+trashed notes and folders in one transaction, preserving active content and
+other accounts' data.
 
 IndexedDB stores opened notes and pending changes per account. An immediate
 localStorage recovery journal closes the asynchronous IndexedDB write window.
@@ -143,12 +146,15 @@ characters and DEL dropped, directories stripped, 200 characters at most) and
 the MIME type is always detected from the bytes rather than taken from an
 archive. Files are served only through authorised routes. Saves and all three
 import formats record references to existing uploads owned by the account.
-Migration `010-import-links.sql` backfills missing links without removing any
-existing ones. Linking takes a key-share lock on each upload. Trash cleanup
-locks candidate files in ID order and rechecks links in a separate statement
-after pending saves commit. A file can be deleted permanently once no note's
-current text refers to it. Only PNG, JPEG, GIF, WebP, and AVIF render inline;
-every other file, including SVG, downloads as an attachment.
+Workspace transfers collect links while rewriting each body once. Imports reject
+duplicate IDs within each collection. Exports check the selected body bytes
+before loading notes in the same repeatable-read snapshot. Migration
+`010-import-links.sql` backfills missing links without removing any existing
+ones. Linking takes a key-share lock on each upload. Trash cleanup locks
+candidate files in ID order and rechecks links in a separate statement after
+pending saves commit. A file can be deleted permanently once no note's current
+text refers to it. Only PNG, JPEG, GIF, WebP, and AVIF render inline; every
+other file, including SVG, downloads as an attachment.
 
 Settings and the worker health check warn when no valid backup status exists or
 the last completed backup is older than twice the configured interval. The
@@ -176,6 +182,10 @@ browser sends uncaught errors. Each report holds the error type, stack, version
 and environment. Error messages and request, page or user data are excluded.
 Only production builds report, and never the demo. Without a DSN nothing is
 sent, and the browser bundle leaves the SDK out.
+
+The runtime image uses a separate production install for the server and worker.
+Browser libraries are build dependencies bundled by Vite with their third-party
+notices.
 
 Keyboard model: each composite widget has one Tab stop and moves with the arrow
 keys, following the WAI-ARIA Authoring Practices, through `moveFocus` in
@@ -302,19 +312,20 @@ into parents, and hides tags no live note uses. Rename (F2), colour and delete
 (`src/server/tag-routes.ts`). Under a per-user advisory lock, they rewrite every
 affected note's tags and `#tag` text with `renameTag`, record a revision before
 any content change, and bump each note's version. Renaming moves nested tags
-with their parent. Deleting removes only that tag and keeps its word in the
-text. The delete response carries each changed note's previous tags, content and
-new version, and the toast's Undo sends it to `/api/tags/restore`, which
-restores only notes whose version still matches, so a later edit is never
-overwritten. Restores accept the same content length as saves. If the combined
-request exceeds the body or note count limit, Undo explains how to reapply the
-tag. The client flushes pending drafts before a tag change, reloads the list
-once and refreshes affected notes in the two visible editors. Other cached notes
-refresh on opening. "Edit tag…" in a tag's menu opens a dialog
-(`src/features/notes/tag-dialog.tsx`) with its note count, its name, a colour
-swatch radio group and Delete; saving renames first, which merges into an
-existing tag of that name, then sets the colour. Colours are a fixed set of
-thirteen theme tokens stored in `tags.colour` (migration
+with their parent. The transaction removes all source tags before inserting
+their new names so overlapping paths keep their colours. Deleting removes only
+that tag and keeps its word in the text. The delete response carries each
+changed note's previous tags, content and new version, and the toast's Undo
+sends it to `/api/tags/restore`, which restores only notes whose version still
+matches, so a later edit is never overwritten. Restores accept the same content
+length as saves. If the combined request exceeds the body or note count limit,
+Undo explains how to reapply the tag. The client flushes pending drafts before a
+tag change, reloads the list once and refreshes affected notes in the two
+visible editors. Other cached notes refresh on opening. "Edit tag…" in a tag's
+menu opens a dialog (`src/features/notes/tag-dialog.tsx`) with its note count,
+its name, a colour swatch radio group and Delete; saving renames first, which
+merges into an existing tag of that name, then sets the colour. Colours are a
+fixed set of thirteen theme tokens stored in `tags.colour` (migration
 `007-more-tag-colours.sql` widened the check) and tint the `#` of tag chips in
 the list and the editor as well as the sidebar dot.
 

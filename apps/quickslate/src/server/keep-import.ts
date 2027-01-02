@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { HttpError } from './http-error.js';
-import { limits, attachmentPath } from '../shared/contracts.js';
+import { limits, attachmentPath, attachmentIds } from '../shared/contracts.js';
 import { attachmentName, storeAttachment } from './attachments.js';
 import type { ImportRun } from './transfer-routes.js';
 import { ensureTags, linkAttachments } from './note-service.js';
@@ -50,7 +50,7 @@ export async function importKeep(
         note.updatedAt,
       ],
     );
-    await linkAttachments(client, userId, id, content);
+    await linkAttachments(client, userId, id, attachmentIds(content));
     await ensureTags(client, userId, tags);
     for (const file of stored)
       await storeAttachment(client, uploadDir, written, {

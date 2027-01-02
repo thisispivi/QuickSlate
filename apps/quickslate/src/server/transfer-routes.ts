@@ -102,17 +102,31 @@ function parseManifest(bytes: Uint8Array): unknown {
   }
 }
 
+export function rewriteNoteAttachments(note: Pick<Note, 'content'>, path: (id: string) => string) {
+  const ids = new Set<string>();
+  const content = replaceAttachmentReferences(note.content, (id) => {
+    ids.add(id);
+    return path(id);
+  });
+  return { content, ids };
+}
+
 async function importWorkspace({ client, userId, files, written, uploadDir }: ImportRun) {
   const manifest = workspaceSchema.parse(
     parseManifest(files['quickslate.json'] ?? new Uint8Array()),
   );
+  for (const entries of [manifest.notes, manifest.folders, manifest.attachments]) {
+    if (new Set(entries.map((entry) => entry.id.toLowerCase())).size !== entries.length)
+      throw new HttpError(400, 'invalidArchive');
+  }
+  const links = new Map<string, Set<string>>();
   const folderIds = new Map(manifest.folders.map((folder) => [folder.id, randomUUID()]));
   const notes = manifest.notes.filter(
     (note) => note.kind !== 'scratchpad' || note.title.trim() || note.content.trim(),
   );
   const noteIds = new Map(notes.map((note) => [note.id, randomUUID()]));
   const newAttachmentIds = new Map(
-    manifest.attachments.map((attachment) => [attachment.id, randomUUID()]),
+    manifest.attachments.map((attachment) => [attachment.id.toLowerCase(), randomUUID()]),
   );
   const remaining = [...manifest.folders];
   const inserted = new Set<string>();
@@ -140,9 +154,19 @@ async function importWorkspace({ client, userId, files, written, uploadDir }: Im
     if (note.folderId && !folderIds.has(note.folderId)) throw new HttpError(400, 'invalidArchive');
     const id = noteIds.get(note.id);
     if (!id) throw new HttpError(400, 'invalidArchive');
-    const content = replaceAttachmentReferences(note.content, (id) =>
-      attachmentPath(newAttachmentIds.get(id) ?? id),
+    const { content, ids } = rewriteNoteAttachments(note, (file) =>
+      attachmentPath(newAttachmentIds.get(file) ?? file),
     );
+    const existing: string[] = [];
+    for (const file of ids) {
+      if (!newAttachmentIds.has(file)) {
+        existing.push(file);
+        continue;
+      }
+      const linked = links.get(file) ?? new Set<string>();
+      linked.add(id);
+      links.set(file, linked);
+    }
     const tags = syncInlineTags('', content, note.tags);
     await client.query(
       'INSERT INTO notes(id,user_id,title,content,folder_id,tags,pinned_at,archived_at,deleted_at,created_at,updated_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)',
@@ -160,24 +184,23 @@ async function importWorkspace({ client, userId, files, written, uploadDir }: Im
         note.updatedAt,
       ],
     );
-    await linkAttachments(client, userId, id, content);
+    await linkAttachments(client, userId, id, existing);
     await ensureTags(client, userId, tags);
   }
   for (const attachment of manifest.attachments) {
     const bytes = files[`attachments/${attachment.id}`];
-    const id = newAttachmentIds.get(attachment.id);
+    const key = attachment.id.toLowerCase();
+    const id = newAttachmentIds.get(key);
+    const noteId = attachment.noteId ? (noteIds.get(attachment.noteId) ?? null) : null;
+    const linked = links.get(key) ?? new Set<string>();
+    if (noteId) linked.add(noteId);
     if (!bytes || !id || bytes.length !== attachment.size || sha256(bytes) !== attachment.checksum)
       throw new HttpError(400, 'invalidArchive');
     await storeAttachment(client, uploadDir, written, {
       id,
       userId,
-      noteId: attachment.noteId ? (noteIds.get(attachment.noteId) ?? null) : null,
-      links: notes
-        .filter(
-          (note) =>
-            note.id === attachment.noteId || attachmentIds(note.content).includes(attachment.id),
-        )
-        .flatMap((note) => noteIds.get(note.id) ?? []),
+      noteId,
+      links: [...linked],
       name: attachment.name,
       bytes,
       createdAt: attachment.createdAt,
@@ -219,7 +242,7 @@ async function importMarkdown({ client, userId, files }: ImportRun) {
       [id, userId, filename.replace(/\.md$/i, '').slice(0, limits.title), content, parent, tags],
     );
     await ensureTags(client, userId, tags);
-    await linkAttachments(client, userId, id, content);
+    await linkAttachments(client, userId, id, attachmentIds(content));
     count++;
   }
   if (!count) throw new HttpError(400, 'invalidArchive');
@@ -230,37 +253,39 @@ export function transferRoutes(app: FastifyInstance, db: Database, config: Confi
   app.get('/api/export', async (request, reply) => {
     const query = z.object({ folder: uuid.optional() }).parse(request.query);
     const snapshot = await transaction(db, async (client) => {
-      const notes = await client.query<Note>(
-        `SELECT ${noteColumns} FROM notes WHERE user_id=$1 ORDER BY created_at`,
-        [request.userId],
-      );
+      await client.query('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ');
       const folders = await client.query<Folder>(
         `SELECT ${folderColumns} FROM folders WHERE user_id=$1`,
         [request.userId],
+      );
+      const selected = query.folder ? descendants(query.folder.toLowerCase(), folders.rows) : null;
+      const params = [request.userId, selected ? [...selected] : null];
+      const scope = 'user_id=$1 AND ($2::uuid[] IS NULL OR folder_id=ANY($2::uuid[]))';
+      const size = await client.query<{ too_large: boolean }>(
+        `SELECT sum(octet_length(content))>$3 AS too_large FROM notes WHERE ${scope}`,
+        [...params, MAX_ARCHIVE_BYTES],
+      );
+      if (size.rows[0]?.too_large) throw new HttpError(413, 'exportTooLarge');
+      const notes = await client.query<Note>(
+        `SELECT ${noteColumns} FROM notes WHERE ${scope} ORDER BY created_at`,
+        params,
       );
       const attachments = await client.query<Attachment>(
         `SELECT ${attachmentColumns} FROM attachments WHERE user_id=$1`,
         [request.userId],
       );
-      return { notes: notes.rows, folders: folders.rows, attachments: attachments.rows };
+      const included = selected
+        ? folders.rows
+            .filter((folder) => selected.has(folder.id))
+            .map((folder) => ({
+              ...folder,
+              parentId: folder.parentId && selected.has(folder.parentId) ? folder.parentId : null,
+            }))
+        : folders.rows;
+      return { notes: notes.rows, folders: included, attachments: attachments.rows };
     });
-    if (query.folder) {
-      const selected = descendants(query.folder, snapshot.folders);
-      snapshot.folders = snapshot.folders
-        .filter((folder) => selected.has(folder.id))
-        .map((folder) => ({
-          ...folder,
-          parentId: folder.parentId && selected.has(folder.parentId) ? folder.parentId : null,
-        }));
-      snapshot.notes = snapshot.notes.filter(
-        (note) => note.folderId && selected.has(note.folderId),
-      );
-      snapshot.attachments = snapshot.attachments.filter((file) =>
-        snapshot.notes.some(
-          (note) => note.id === file.noteId || attachmentIds(note.content).includes(file.id),
-        ),
-      );
-    }
+    const noteIds = new Set(snapshot.notes.map((note) => note.id));
+    const referenced = new Set<string>();
     const files: Record<string, Uint8Array> = {};
     const folderPath = (id: string | null): string =>
       ancestors(id, snapshot.folders)
@@ -281,12 +306,19 @@ export function transferRoutes(app: FastifyInstance, db: Database, config: Confi
     for (const note of snapshot.notes) {
       const path = `${folderPath(note.folderId)}/${safeName(noteTitle(note, 'Untitled'))}-${note.id.slice(0, 8)}.md`;
       const prefix = '../'.repeat(path.split('/').length - 1);
-      files[path] = strToU8(
-        replaceAttachmentReferences(note.content, (id) => `${prefix}attachments/${id}`),
-      );
+      const { content, ids } = rewriteNoteAttachments(note, (id) => `${prefix}attachments/${id}`);
+      for (const id of ids) referenced.add(id);
+      files[path] = strToU8(content);
       size += files[path].length;
+      if (size > MAX_ARCHIVE_BYTES) throw new HttpError(413, 'exportTooLarge');
     }
     for (const attachment of snapshot.attachments) {
+      if (
+        query.folder &&
+        !(attachment.noteId && noteIds.has(attachment.noteId)) &&
+        !referenced.has(attachment.id)
+      )
+        continue;
       const file = await openAttachment(config.UPLOAD_DIR, attachment.id);
       if (!file) {
         missingAttachments.push(attachment);

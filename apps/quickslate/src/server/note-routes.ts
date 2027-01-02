@@ -126,7 +126,7 @@ export function noteRoutes(app: FastifyInstance, db: Database, config: Config) {
     if (terms) {
       const body = /[%_\\]/.test(terms)
         ? 'strpos(lower(n.content),lower(?))>0'
-        : "n.search_document @@ websearch_to_tsquery('simple',?)";
+        : "n.search_document @@ websearch_to_tsquery('simple',?) OR (octet_length(n.content)>65536 AND strpos(lower(substr(n.content,greatest(1,65537-char_length(?)))),lower(?))>0)";
       add(
         `(${body} OR strpos(lower(n.title),lower(?))>0 OR EXISTS(SELECT 1 FROM unnest(n.tags) tag WHERE strpos(lower(tag),lower(?))>0) OR n.folder_id IN(SELECT id FROM folders WHERE user_id=$1 AND strpos(lower(name),lower(?))>0))`,
         terms,

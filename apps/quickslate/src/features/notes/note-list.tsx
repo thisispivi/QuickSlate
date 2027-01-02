@@ -31,6 +31,7 @@ import { moveFocus } from '../../components/roving';
 import type { NoteLocation, View } from './note-location';
 import { ContextMenu } from '../../components/context-menu';
 import type { MenuItem } from '../../components/context-menu';
+import { noteDateFormatter } from './note-date';
 import { TrashedFolders } from './trashed-folders';
 import { LoadError } from '../../components/load-error';
 import { ResultStatus } from '../../components/result-status';
@@ -126,6 +127,8 @@ export function NoteList({
   tabStrip?: ReactNode;
 }) {
   const { t, locale } = useI18n();
+  const empty = !notes.length && !(view === 'trash' && folders.some((folder) => folder.deletedAt));
+  const formatDate = noteDateFormatter(locale);
   const list = useRef<HTMLDivElement>(null);
   const listKey = `${view}\n${title}\n${query}`;
   const [rows, setRows] = useState(() => ({
@@ -369,6 +372,7 @@ export function NoteList({
         <div className="trash-actions">
           <button
             className="danger"
+            disabled={empty}
             onClick={onClearTrash}
             data-tooltip={t('clearTrashHint')}
             aria-description={t('clearTrashHint')}
@@ -513,11 +517,7 @@ export function NoteList({
                 </p>
                 <div className="note-row-meta" id={`note-${note.id}-meta`}>
                   {queued.has(note.id) && <span>{t('unsavedChanges')}</span>}
-                  <time dateTime={note.updatedAt}>
-                    {new Intl.DateTimeFormat(locale, { month: 'short', day: 'numeric' }).format(
-                      new Date(note.updatedAt),
-                    )}
-                  </time>
+                  <time dateTime={note.updatedAt}>{formatDate(new Date(note.updatedAt))}</time>
                   <span className="note-tags">
                     {note.tags.slice(0, 3).map((tag) => (
                       <span
@@ -542,45 +542,42 @@ export function NoteList({
             </div>
           ))}
         </div>
-        {!loading &&
-          !onRetry &&
-          !notes.length &&
-          !(view === 'trash' && folders.some((folder) => folder.deletedAt)) && (
-            <div className="list-empty" ref={focusableWhenScrolling}>
-              <NotePencilIcon />
-              <h2>
+        {!loading && !onRetry && empty && (
+          <div className="list-empty" ref={focusableWhenScrolling}>
+            <NotePencilIcon />
+            <h2>
+              {t(
+                query
+                  ? 'emptySearch'
+                  : view === 'trash'
+                    ? 'emptyTrash'
+                    : view === 'archive'
+                      ? 'emptyArchive'
+                      : 'emptyTitle',
+              )}
+            </h2>
+            {query && scope?.active ? (
+              <>
+                <p>{t('emptyScopedBody', { name: scope.name })}</p>
+                <button className="button" onClick={() => scope.onChange(false)}>
+                  {t('searchAllNotes')}
+                </button>
+              </>
+            ) : (
+              <p>
                 {t(
                   query
-                    ? 'emptySearch'
+                    ? 'emptySearchBody'
                     : view === 'trash'
-                      ? 'emptyTrash'
+                      ? 'trashHint'
                       : view === 'archive'
-                        ? 'emptyArchive'
-                        : 'emptyTitle',
+                        ? 'archiveHint'
+                        : 'emptyBody',
                 )}
-              </h2>
-              {query && scope?.active ? (
-                <>
-                  <p>{t('emptyScopedBody', { name: scope.name })}</p>
-                  <button className="button" onClick={() => scope.onChange(false)}>
-                    {t('searchAllNotes')}
-                  </button>
-                </>
-              ) : (
-                <p>
-                  {t(
-                    query
-                      ? 'emptySearchBody'
-                      : view === 'trash'
-                        ? 'trashHint'
-                        : view === 'archive'
-                          ? 'archiveHint'
-                          : 'emptyBody',
-                  )}
-                </p>
-              )}
-            </div>
-          )}
+              </p>
+            )}
+          </div>
+        )}
         {loading && !notes.length && (
           <div className="list-skeleton" role="status">
             <span className="visually-hidden">{t('loading')}</span>

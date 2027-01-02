@@ -827,6 +827,38 @@ describe.skipIf(!databaseUrl)('real PostgreSQL API', () => {
     ).toEqual([{ restored: true }]);
   });
 
+  it.each([true, false])(
+    'keeps both colours when renaming into a child, parent first %s',
+    async (parentFirst) => {
+      const name = `t${randomUUID().slice(0, 8)}`;
+      const replacement = name + '/x';
+      const tags = [
+        [name, 'teal'],
+        [replacement, 'blue'],
+      ];
+      for (const values of parentFirst ? tags : tags.reverse())
+        await db.query(
+          "INSERT INTO tags(user_id,name,colour) SELECT id,$1,$2 FROM users WHERE username='tester'",
+          values,
+        );
+      const response = await app.inject({
+        method: 'PATCH',
+        url: '/api/tags',
+        headers: headers(),
+        payload: { name, replacement },
+      });
+      expect(response.statusCode).toBe(200);
+      const rows = await db.query(
+        "SELECT name,colour FROM tags WHERE user_id=(SELECT id FROM users WHERE username='tester') AND name LIKE $1 ORDER BY name",
+        [name + '%'],
+      );
+      expect(rows.rows).toEqual([
+        { name: replacement, colour: 'teal' },
+        { name: replacement + '/x', colour: 'blue' },
+      ]);
+    },
+  );
+
   it('renames, colours, deletes and restores a tag across notes', async () => {
     const userId = "(SELECT id FROM users WHERE username='tester')";
     const word = `t${randomUUID().slice(0, 8)}`;
@@ -1006,6 +1038,16 @@ describe.skipIf(!databaseUrl)('real PostgreSQL API', () => {
       expect(titles).toContain(title);
       expect(titles).not.toContain(word + 'Xtext');
     }
+  });
+
+  it('finds the last word of a long note', async () => {
+    const id = randomUUID();
+    await db.query(
+      "INSERT INTO notes(id,user_id,title,content) SELECT $1,id,'Long note',$2 FROM users WHERE username='tester'",
+      [id, 'word '.repeat(17000) + 'endmarker'],
+    );
+    const result = await app.inject({ url: '/api/notes?q=ENDMARKER', headers: headers() });
+    expect(result.json<{ notes: NoteSummary[] }>().notes.map((note) => note.id)).toContain(id);
   });
 
   it('searches every note unless the search is limited to a folder or tag', async () => {
@@ -1386,6 +1428,15 @@ describe.skipIf(!databaseUrl)('real PostgreSQL API', () => {
     ])
       expect(response.statusCode).toBe(200);
 
+    const scoped = await app.inject({
+      url: `/api/export?folder=${parent.toUpperCase()}`,
+      headers: headers(),
+    });
+    expect(scoped.statusCode).toBe(200);
+    const archive = unzipSync(new Uint8Array(scoped.rawPayload));
+    expect(archive[`attachments/${imageId}`]).toBeDefined();
+    expect(Object.keys(archive).filter((path) => path.endsWith('.md'))).toHaveLength(2);
+
     const snapshot = async () =>
       (
         await db.query<{
@@ -1526,6 +1577,23 @@ describe.skipIf(!databaseUrl)('real PostgreSQL API', () => {
     expect(response.json()).toEqual({ error: 'invalidArchive' });
     expect(await count()).toEqual(rowsBefore);
     expect((await readdir(uploads)).sort()).toEqual(filesBefore);
+  });
+
+  it('rejects repeated note identifiers in a workspace', async () => {
+    const note = { ...blankNote(), version: 1 };
+    const response = await importArchive({
+      'quickslate.json': strToU8(
+        JSON.stringify({
+          format: 'quickslate',
+          version: 1,
+          exportedAt: new Date().toISOString(),
+          folders: [],
+          notes: [note, note],
+          attachments: [],
+        }),
+      ),
+    });
+    expect(response.statusCode).toBe(400);
   });
 
   it('imports an older export with a scratchpad as a normal Inbox note', async () => {
