@@ -15,7 +15,7 @@ export async function linkAttachments(
   const ids = attachmentIds(content);
   if (!ids.length) return;
   await client.query(
-    'INSERT INTO attachment_links(note_id,attachment_id) SELECT $1,id FROM attachments WHERE user_id=$2 AND id::text=ANY($3::text[]) ON CONFLICT DO NOTHING',
+    'INSERT INTO attachment_links(note_id,attachment_id) SELECT $1,id FROM attachments WHERE user_id=$2 AND id::text=ANY($3::text[]) ORDER BY id FOR KEY SHARE ON CONFLICT DO NOTHING',
     [noteId, userId, ids],
   );
 }

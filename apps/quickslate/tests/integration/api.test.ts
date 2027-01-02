@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import type { FastifyInstance } from 'fastify';
 import type { Database } from '../../src/server/db';
 import { createPool, migrate, locks, withBackupLock } from '../../src/server/db';
+import { saveNote } from '../../src/server/note-service';
 import { buildApp } from '../../src/server/app';
 import { readConfig } from '../../src/server/config';
 import { attachmentIds, attachmentPath, blankNote, limits } from '../../src/shared/contracts';
@@ -1110,6 +1111,65 @@ describe.skipIf(!databaseUrl)('real PostgreSQL API', () => {
     ).toBe(404);
     await expect(access(join(uploads, id))).rejects.toThrow();
     expect((await remove()).statusCode).toBe(404);
+  });
+
+  it('preserves a file linked by a concurrent save during permanent deletion', async () => {
+    const file = randomUUID();
+    const original = randomUUID();
+    const user = (await db.query<{ id: string }>("SELECT id FROM users WHERE username='tester'"))
+      .rows[0];
+    if (!user) throw new Error('Missing test user');
+    await db.query(
+      "INSERT INTO notes(id,user_id,title,content,deleted_at) VALUES($1,$2,'Original','',now())",
+      [original, user.id],
+    );
+    await db.query(
+      "INSERT INTO attachments(id,user_id,name,mime,size,checksum) VALUES($1,$2,'shared.txt','text/plain',4,$3)",
+      [file, user.id, createHash('sha256').update('test').digest('hex')],
+    );
+    await writeFile(join(uploads, file), 'test');
+    await db.query('INSERT INTO attachment_links(note_id,attachment_id) VALUES($1,$2)', [
+      original,
+      file,
+    ]);
+    const writer = await db.connect();
+    try {
+      await writer.query('BEGIN');
+      const note = blankNote();
+      await saveNote(
+        writer,
+        user.id,
+        note.id,
+        { ...note, content: attachmentPath(file), mutationId: randomUUID(), baseVersion: 0 },
+        'test',
+      );
+      const deletion = app
+        .inject({
+          method: 'DELETE',
+          url: `/api/notes/${original}`,
+          headers: headers(),
+          payload: { confirmation: 'DELETE', version: 1 },
+        })
+        .then((response) => response.statusCode);
+      await expect
+        .poll(
+          async () =>
+            (
+              await writer.query(
+                'SELECT DISTINCT pid FROM pg_locks WHERE NOT granted AND pg_backend_pid()=ANY(pg_blocking_pids(pid))',
+              )
+            ).rowCount,
+          { timeout: 5000 },
+        )
+        .toBe(1);
+      await writer.query('COMMIT');
+      expect(await deletion).toBe(200);
+      expect((await app.inject({ url: attachmentPath(file), headers: headers() })).body).toBe(
+        'test',
+      );
+    } finally {
+      writer.release(true);
+    }
   });
 
   it('erases attachment files and replay records on permanent deletion', async () => {

@@ -76,6 +76,11 @@ export async function storeAttachment(
 
 /** Deletes the given attachments that no note links to any more and returns their ids. */
 export async function deleteUnlinkedAttachments(client: PoolClient, userId: string, ids: string[]) {
+  if (!ids.length) return [];
+  await client.query(
+    'SELECT id FROM attachments WHERE user_id=$1 AND id=ANY($2::uuid[]) ORDER BY id FOR UPDATE',
+    [userId, ids],
+  );
   const removed = await client.query<{ id: string }>(
     'DELETE FROM attachments WHERE user_id=$1 AND id=ANY($2::uuid[]) AND NOT EXISTS(SELECT 1 FROM attachment_links WHERE attachment_id=attachments.id) RETURNING id',
     [userId, ids],
