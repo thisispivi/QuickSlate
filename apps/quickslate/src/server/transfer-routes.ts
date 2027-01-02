@@ -46,7 +46,8 @@ export interface ImportRun {
 /**
  * Unpacks a ZIP upload, rejecting it with `invalidArchive` when an entry escapes the archive
  * root, there are more than 20,000 entries, or the bytes actually inflated pass `limit`. Sizes
- * declared in the archive are not trusted, so an understated entry stops inflating at the limit.
+ * declared in the archive are not trusted. Check actual output after each bounded input chunk
+ * and discard the chunk that crosses the limit.
  */
 export function unpackArchive(data: Uint8Array, limit = MAX_ARCHIVE_BYTES) {
   const invalid = () => new HttpError(400, 'invalidArchive');
@@ -75,7 +76,11 @@ export function unpackArchive(data: Uint8Array, limit = MAX_ARCHIVE_BYTES) {
   });
   unzip.register(UnzipInflate);
   try {
-    unzip.push(data, true);
+    const chunkSize = 4096;
+    for (let offset = 0; offset < data.length; offset += chunkSize) {
+      const end = offset + chunkSize;
+      unzip.push(data.subarray(offset, end), end >= data.length);
+    }
   } catch (error) {
     if (error instanceof HttpError) throw error;
     throw invalid();

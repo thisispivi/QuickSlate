@@ -63,6 +63,9 @@ unchanged and portable. Fenced code blocks tagged `mermaid` keep their editable
 source and show the diagram beneath it, rendered in the browser by Mermaid with
 the current theme tokens.
 
+Server ZIP imports feed the decoder 4 KiB at a time and check actual output
+against a 250 MiB total before retaining each chunk.
+
 Workspace exports list absent uploads in `missingAttachments` in
 `quickslate.json` and include only available files in the importable attachment
 list.
